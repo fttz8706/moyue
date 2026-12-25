@@ -19,6 +19,7 @@ export interface FolderEntry {path:string, name:string, directory:boolean}
 export type DirectoryResult = {entries:FolderEntry[]} | {error:string}
 export type OpenResult = {folders:string[]} | {file: DocumentData, recent: string[]} | {error: string} | null
 export interface ReaderBridge {
+  fonts():Promise<string[]>
   search(query:string,body:boolean,paths:string[]):Promise<Hit[]>
   cancelSearch():void
   peek(path:string,link?:boolean,base?:string):Promise<DocumentData|null>

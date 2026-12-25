@@ -19,6 +19,38 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   let visible = new Set<string>()
   let current = '',drag='',expand=''
 
+  const confirmation=document.querySelector<HTMLDialogElement>('#close-root')!
+  const confirm=confirmation.querySelector<HTMLButtonElement>('#remove-root')!
+  const cancel=confirmation.querySelector<HTMLButtonElement>('#keep-root')!
+  cancel.onclick=()=>confirmation.close()
+  confirmation.onclick=event=>{
+    if(event.target!==confirmation) return
+    const rect=confirmation.getBoundingClientRect()
+    if(event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom)
+      confirmation.close()
+  }
+  function askToClose(group:Group) {
+    if(confirmation.open) return
+    const path=group.root
+    const label=confirmation.querySelector('bdi')!
+    label.textContent=fileName(path)
+    label.title=path
+    confirm.onclick=()=>{
+      confirmation.close()
+      // A watcher can redraw the tree while the dialog is open. Match the original group.
+      if(groups.get(path)!==group) return
+      const index=[...groups.keys()].indexOf(path)
+      window.reader.closeFolder(path)
+      groups.delete(path)
+      save()
+      draw()
+      const remaining=tree.querySelectorAll<HTMLButtonElement>('.tree-root > .tree-folder')
+      const next=remaining[index]||remaining[index-1]||document.querySelector<HTMLButtonElement>('[data-action=folder]')
+      next?.focus({preventScroll:true})
+    }
+    confirmation.showModal()
+  }
+
   toggleOutline.onclick = () => {
     outline.hidden = !outline.hidden
     toggleOutline.ariaExpanded = String(!outline.hidden)
@@ -94,15 +126,10 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     if (root) {
       const close = document.createElement('button')
       close.className = 'close-folder'
-      close.title = '从侧边栏移除，不删除文件'
+      close.title = '关闭文件夹…'
       close.ariaLabel = '移除文件夹 '+name
       close.append(icon('X',14))
-      close.onclick = () => {
-        window.reader.closeFolder(path)
-        groups.delete(path)
-        save()
-        draw()
-      }
+      close.onclick = () => askToClose(group)
       const favorite=document.createElement('button')
       favorite.className='folder-star'
       favorite.dataset.favorite=path

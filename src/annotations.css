@@ -1,0 +1,86 @@
+/* Keep the selected passage visible, with a small pointer aligned to the line. */
+#selection{
+  --surface:color-mix(in srgb,var(--panel) 96%,transparent);
+  display:flex;align-items:center;gap:2px;padding:5px 8px;height:48px;
+  border-radius:16px;background:var(--surface);border:1px solid var(--hair);
+  box-shadow:0 10px 30px #142b211a,0 2px 6px #142b2112,inset 0 1px #ffffff40;
+  transform-origin:var(--pointer) bottom;color:var(--secondary)
+}
+#selection::after{
+  content:'';position:absolute;left:var(--pointer);bottom:-6px;transform:translateX(-50%) rotate(45deg);
+  background:var(--panel);width:10px;height:10px;border:solid var(--hair);border-width:0 1px 1px 0;
+  border-radius:0 0 2px;pointer-events:none
+}
+#selection[data-side=below]{transform-origin:var(--pointer) top}
+#selection[data-side=below]::after{top:-6px;bottom:auto;rotate:180deg;translate:-100%}
+#selection[data-side=inside]::after{display:none}
+#selection button{width:32px;height:33px;gap:5px;border-radius:9px}
+#selection button.annotate{width:auto;padding:0 9px;font-size:13px;font-weight:550;color:var(--ink)}
+#selection .divider{height:21px;margin:0 4px 0 6px}
+#selection .pens{display:flex;overflow:hidden;align-items:flex-end;height:46px;align-self:center;padding:0 1px}
+#selection .marker{height:43px;width:30px;border-radius:8px;background:transparent;align-items:flex-start}
+.marker[data-color=jade]{--ink-tip:#23a47e}
+.marker[data-color=honey]{--ink-tip:#efa618}
+.marker[data-color=rose]{--ink-tip:#e96d80}
+.marker[data-color=sky]{--ink-tip:#5297e8}
+.pen{display:block;position:relative;width:20px;height:46px;pointer-events:none;translate:0 7px;
+  filter:drop-shadow(0 1px 1px #293c3526);transition:translate .22s cubic-bezier(.23,.95,.34,1.35)}
+.pen i{display:block;position:absolute}
+.pen .nib{top:0;left:5px;width:10px;height:10px;border-radius:1.8px;
+  background:linear-gradient(95deg,var(--ink-tip),var(--swatch) 70%,var(--ink-tip));
+  clip-path:polygon(0 42%,90% 0,100% 4%,100% 100%,0 100%)}
+.pen .neck{top:8px;left:2px;width:16px;height:10px;clip-path:polygon(12% 0,88% 0,100% 100%,0 100%);
+  background:linear-gradient(90deg,#abaead,#e2e6e4 18%,#fff 42%,#f2f5f3 59%,#bdc6c1 94%);border-top:1px solid #babebb}
+.pen .barrel{top:17px;inset-inline:0;height:30px;border-radius:3px;background:
+  linear-gradient(90deg,#11251f26,transparent 19%,#ffffff61 31%,transparent 56%,#22392e24 97%),
+  linear-gradient(var(--swatch) 0 2px,var(--ink-tip) 2px 6px,#f6f7f6 6px 10px,var(--swatch) 10px);
+  border:1px solid #11251f12}
+#selection .marker:is(:hover,:focus-visible) .pen{translate:0 1px}
+#selection .marker:active .pen{translate:0 4px}
+#selection>button:is(:hover,:focus-visible){color:var(--accent);background:var(--selected)}
+[data-theme=dark] #selection{box-shadow:0 12px 34px #0005,0 2px 6px #0004,inset 0 1px #ffffff0f}
+
+/* Notes use the paper colour of the reader and the ink chosen for this passage. */
+dialog#note.sheet{
+  --tint:var(--swatch,var(--quote-line));
+  width:min(458px,88vw);max-height:calc(100vh - 42px);overflow:auto;scrollbar-width:thin;
+  padding:18px 20px 15px;border-radius:20px;
+  background:linear-gradient(155deg,color-mix(in srgb,var(--tint) 7%,transparent),transparent 44%),var(--panel);
+  box-shadow:0 24px 80px #091f1930,0 3px 10px #0f261b0d,inset 0 1px #fff2
+}
+dialog#note::backdrop{background:#172b2630;backdrop-filter:blur(2px)}
+[data-theme=dark] dialog#note::backdrop{background:#060b0a64}
+.sheet-head{display:flex;align-items:center;gap:9px;font-size:15px;margin-bottom:15px}
+.sheet-head strong{font-weight:600;flex:none}
+.note-badge{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:10px;background:var(--selected);color:var(--accent)}
+.sheet-head button{color:var(--dim);width:26px;height:26px;border-radius:50%;background:var(--hover)}
+.sheet-head small{margin-left:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+#note blockquote{
+  margin:0;padding:11px 15px;background:color-mix(in srgb,var(--tint) 15%,transparent);
+  border-radius:4px 10px 10px 4px;border-left:3px solid var(--tint);
+  font:15px/1.75 var(--font);color:var(--ink);transition:background .2s,border-color .2s
+}
+#note blockquote,.translation{max-height:min(132px,22vh);overflow:auto;scrollbar-width:thin;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+#note textarea{
+  display:block;width:100%;resize:none;min-height:88px;max-height:24vh;field-sizing:content;outline:none;
+  padding:13px 3px 12px;color:var(--ink);font:15px/1.75 var(--sans);background:transparent;
+  border:0;caret-color:var(--accent);user-select:text;scrollbar-width:thin
+}
+#note textarea::placeholder{color:var(--dim)}
+.sheet-actions{display:flex;align-items:center;gap:5px;padding-top:13px;border-top:1px solid var(--hair)}
+.sheet-actions button{height:32px;padding:0 10px;font-size:13px;color:var(--secondary);border-radius:9px}
+.sheet-actions .cancel{margin-left:auto}
+.sheet-actions .primary{background:var(--accent);color:var(--paper);padding-inline:15px;gap:9px;font-weight:550}
+.sheet-actions .primary:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 90%,var(--ink));color:var(--paper)}
+.sheet-actions .primary kbd{font:12px var(--sans);opacity:.8}
+.sheet-actions [title=删除]:hover{background:#df5f5312;color:#df5f53}
+.note-colors{display:flex;gap:2px}
+.note-colors .swatch{height:30px;width:30px;padding:0;border-radius:50%;position:relative}
+.swatch:before{content:'';width:19px;height:19px;background:var(--swatch);border-radius:50%;box-shadow:inset 0 0 0 1px #0001}
+.swatch[aria-pressed=true]:before{outline:1.5px solid var(--swatch);outline-offset:2px}
+.swatch svg{position:absolute;stroke:#21332c;stroke-width:2.4;opacity:0}
+.swatch[aria-pressed=true] svg{opacity:1}
+.translation{font:15px/1.75 var(--font);min-height:30px;margin:12px 0}
+#note[data-kind=translation] .sheet-actions{margin-top:14px}
+#note[data-kind=translation] .primary{margin-left:auto}
+@media(prefers-reduced-motion:reduce){.pen{transition:none}}

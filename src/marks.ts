@@ -1,4 +1,6 @@
-import { $,el,control,nameOf,pop,read } from './ui'
+import { $,el,control,nameOf,read } from './ui'
+import {icon} from './icons'
+import {marker,placeSelection} from './selection'
 import {reveal} from './motion'
 import {unfold} from './reading'
 
@@ -101,39 +103,66 @@ export function annotations(main:HTMLElement,article:HTMLElement,toast:(s:string
     if(!m) return toast('请先选中要添加书签的文字')
     store(m)
   }
-  function sheet(title:string,m:Mark) {
+  function sheet(title:string,m:Mark,kind:'note'|'translation'='note') {
     bar.hidden=true
-    const head=el('div',title,'sheet-head')
-    head.append(control('X','关闭',()=>dialog.close(),17))
-    dialog.replaceChildren(head,el('small',nameOf(m.path)),el('blockquote',m.quote))
-    dialog.showModal()
+    dialog.dataset.kind=kind
+    dialog.dataset.color=m.bookmark?'':m.color
+    dialog.ariaLabel=title
+    const head=el('div','','sheet-head')
+    const badge=el('span','','note-badge')
+    badge.append(icon(kind==='translation'?'Languages':m.bookmark?'Bookmark':'NotebookPen',17))
+    const name=el('small',nameOf(m.path))
+    name.title=name.textContent || ''
+    head.append(badge,el('strong',title),name,control('X','关闭',()=>dialog.close(),16))
+    const excerpt=el('blockquote',m.quote)
+    excerpt.dir='auto'
+    dialog.replaceChildren(head,excerpt)
   }
   function edit(mark:Mark) {
     const m={...mark}
     const existing=marks.some(n=>n.id===m.id)
-    sheet(m.bookmark?'编辑书签':'写批注',m)
+    sheet(m.bookmark?'编辑书签':existing?'高亮与批注':'写批注',m)
     const input=el('textarea')
     input.placeholder='记下你的想法…'
+    input.ariaLabel='批注内容'
     input.maxLength=10000
     input.value=m.note
+    input.autofocus=true
+    input.dir='auto'
     const tools=el('div','','sheet-actions')
     const save=el('button','保存','primary')
+    save.append(el('kbd','⌘ ↵'))
+    save.title='保存批注  ⌘ Enter'
     save.onclick=()=>store({...m,note:input.value.trim()})
-    if(existing) tools.append(control('Trash2','删除',()=>store(m,true),17))
-    if(!m.bookmark) colors.forEach((c,i)=>{
-      const b=el('button','','swatch')
-      b.dataset.color=c;b.title=labels[i];b.ariaLabel=b.title
-      b.ariaPressed=String(c===m.color)
-      b.onclick=()=>{m.color=c;tools.querySelectorAll('.swatch').forEach(n=>n.ariaPressed=String(n===b))}
-      tools.append(b)
-    })
-    tools.append(save)
+    if(!m.bookmark) {
+      const choices=el('div','','note-colors')
+      choices.role='group'
+      choices.ariaLabel='高亮颜色'
+      colors.forEach((c,i)=>{
+        const b=el('button','','swatch')
+        b.dataset.color=c;b.title=labels[i];b.ariaLabel=b.title
+        b.ariaPressed=String(c===m.color)
+        b.append(icon('Check',14))
+        b.onclick=()=>{
+          dialog.dataset.color=m.color=c
+          choices.querySelectorAll('button').forEach(n=>n.ariaPressed=String(n===b))
+          input.focus({preventScroll:true})
+        }
+        choices.append(b)
+      })
+      tools.append(choices)
+    }
+    if(existing) tools.append(control('Trash2','删除',()=>store(m,true),16))
+    const cancel=el('button','取消','cancel')
+    cancel.onclick=()=>dialog.close()
+    tools.append(cancel,save)
     dialog.append(input,tools)
+    dialog.showModal()
     input.focus()
     input.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.isComposing) save.click()}
   }
   function translate(m:Mark) {
-    sheet('中英对照',m)
+    sheet('中英对照',m,'translation')
     const local=el('button','本机翻译','primary')
     const online=el('button','发送选段并翻译')
     const direction=el('button')
@@ -161,6 +190,7 @@ export function annotations(main:HTMLElement,article:HTMLElement,toast:(s:string
     const tools=el('div','','sheet-actions')
     tools.append(direction,online,local)
     dialog.append(message,note,tools)
+    dialog.showModal()
   }
   function show() {
     const sel=getSelection()
@@ -169,39 +199,34 @@ export function annotations(main:HTMLElement,article:HTMLElement,toast:(s:string
       return
     }
     pending=sel.getRangeAt(0).cloneRange()
-    const rect=pending.getBoundingClientRect()
-    if(!rect.width || rect.bottom<main.getBoundingClientRect().top) return
-    bar.replaceChildren()
+    const pens=el('div','','pens')
+    pens.role='group'
+    pens.ariaLabel='高亮颜色'
     colors.forEach((c,i)=>{
-      const b=el('button','','swatch')
-      b.dataset.color=c;b.title=labels[i]+'高亮';b.ariaLabel=b.title
+      const b=marker(c,labels[i]+'高亮')
       b.onclick=()=>{const m=create();if(m)store({...m,color:c})}
-      bar.append(b)
+      pens.append(b)
     })
-    bar.append(el('span','','divider'),control('NotebookPen','写批注',()=>{const m=create();if(m) edit(m)},17),
+    const write=control('NotebookPen','写批注',()=>{const m=create();if(m) edit(m)},16)
+    write.append('批注')
+    write.className='annotate'
+    bar.replaceChildren(pens,el('span','','divider'),write,
       control('BookmarkPlus','添加书签',bookmark,17),control('Languages','中英对照',()=>{const m=create();if(m)translate(m)},18),
       control('Copy','复制选文',()=>{window.reader.write(sel.toString());bar.hidden=true;toast('选文已复制')},16))
-    pop(bar,rect)
-    // If the preceding line is a short heading, shift along the selection before covering it.
-    const block=pending.startContainer.parentElement?.closest('p,li,blockquote')
-    const prev=block?.previousElementSibling
-    if(prev && /^H[1-6]$/.test(prev.tagName)) {
-      const title=new Range()
-      title.selectNodeContents(prev)
-      const end=title.getBoundingClientRect().right+12
-      if(end+bar.offsetWidth<innerWidth-15 && end<rect.right+60)
-        bar.style.left=Math.max(parseFloat(bar.style.left),end)+'px'
-    }
-    reveal(bar,[{opacity:0,translate:'0 5px',scale:'.96'},{opacity:1,translate:'none',scale:'1'}],200)
+    placeSelection(bar,pending,main)
+    if(!bar.hidden) reveal(bar,[{opacity:0,translate:bar.dataset.side==='below'?'0 -4px':'0 4px',scale:'.965'},
+      {opacity:1,translate:'none',scale:'1'}],175)
   }
   bar.onmousedown=e=>e.preventDefault()
   document.addEventListener('pointerup',e=>{
     if(article.contains(e.target as Node)) requestAnimationFrame(show)
   })
-  document.addEventListener('keydown',e=>{if(e.key==='Escape') bar.hidden=true})
   document.addEventListener('keyup',e=>{if(e.shiftKey && e.key.startsWith('Arrow')) show()})
   document.addEventListener('pointerdown',e=>{if(!bar.contains(e.target as Node)) bar.hidden=true})
-  main.addEventListener('scroll',()=>bar.hidden=true)
+  main.addEventListener('scroll',()=>bar.hidden=true,true)
+  document.addEventListener('selectionchange',()=>{
+    if(getSelection()?.isCollapsed) bar.hidden=true
+  })
   window.addEventListener('resize',()=>bar.hidden=true)
   article.addEventListener('click',e=>{
     if(!getSelection()?.isCollapsed || (e.target as Element).closest('button,a,img,summary')) return

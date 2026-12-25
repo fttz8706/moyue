@@ -17,12 +17,18 @@ export function initMotion() {
     const ink = document.createElement('span')
     ink.className = 'ink-response'
     ink.ariaHidden = 'true'
-    Object.assign(ink.style,{left:rect.x+'px',top:rect.y+'px',width:rect.width+'px',height:rect.height+'px',
-      borderRadius:getComputedStyle(btn).borderRadius})
+    // Dialogs live in the top layer. Viewport offsets inside a blurred dialog can
+    // extend its scroll area, so draw the feedback in its own coordinate system.
+    const dialog=btn.closest('dialog')
+    const frame=dialog?.getBoundingClientRect()
+    const left=dialog && frame ? (rect.x-frame.x)*dialog.offsetWidth/frame.width + dialog.scrollLeft-dialog.clientLeft : rect.x
+    const top=dialog && frame ? (rect.y-frame.y)*dialog.offsetHeight/frame.height + dialog.scrollTop-dialog.clientTop : rect.y
+    Object.assign(ink.style,{position:dialog?'absolute':'fixed',left:left+'px',top:top+'px',
+      width:btn.offsetWidth+'px',height:btn.offsetHeight+'px',borderRadius:getComputedStyle(btn).borderRadius})
     const circle = document.createElement('span')
     Object.assign(circle.style,{left:x-radius+'px',top:y-radius+'px',width:radius*2+'px',height:radius*2+'px'})
     ink.append(circle)
-    ;(btn.closest('dialog') ?? document.body).append(ink)
+    ;(dialog ?? document.body).append(ink)
     const action = circle.animate([
       {transform:'scale(.04)',opacity:.18},
       {opacity:.1,offset:.35},

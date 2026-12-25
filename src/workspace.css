@@ -58,7 +58,6 @@ main,#secondary{overflow-x:hidden}
 article{line-height:var(--leading);text-autospace:normal}
 article p{text-wrap:pretty;hanging-punctuation:allow-end}
 article a{text-decoration-thickness:1px}
-#selection{box-shadow:0 8px 25px #132b241c,0 1px 5px #1922220e}
 @media screen and (max-width:760px){
   header .right [data-action=split],header [data-action=star]{display:none}
   .split header .right [data-action=split]{display:flex}
@@ -94,11 +93,6 @@ article pre.contrast{background:#1e2633;color:#d6e1eb;--dim:#a9b9cb;--keyword:#d
 #excerpt strong{color:var(--ink);font-size:16px;margin:4px 0}
 #excerpt :is(div,strong){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 #excerpt strong{-webkit-line-clamp:2}
-#selection{display:flex;align-items:center;padding:5px 7px;gap:3px;border-radius:13px}
-#selection button,.sheet-actions .swatch{width:30px;height:30px}
-#selection .divider{margin:0 2px}
-.swatch:before{content:'';width:17px;height:17px;background:var(--swatch);border-radius:50%;box-shadow:inset 0 0 0 1px #0001}
-.swatch[aria-pressed=true]:before{outline:1.5px solid var(--swatch);outline-offset:2px}
 [data-color=jade]{--swatch:#78caaa}
 [data-color=honey]{--swatch:#efc566}
 [data-color=rose]{--swatch:#ed999a}
@@ -136,15 +130,8 @@ dialog:is(#palette,.sheet,#wide)::backdrop{background:#14292226;backdrop-filter:
 .no-results{color:var(--dim);padding:42px 12px;text-align:center}
 .no-results strong{display:block;font-weight:450;margin:12px}
 .no-results button{color:var(--accent);padding:4px 12px}
-dialog.sheet{width:min(500px,85vw);padding:20px 24px;overflow-y:auto}
-.sheet-head,#wide>div{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;margin-bottom:12px}
-.sheet-head button,#wide>div button{margin-left:auto;width:28px;height:28px}
-.sheet blockquote,.translation{margin:9px 0 16px;padding:9px 14px;border-left:2px solid var(--accent);color:var(--secondary);background:var(--subtle);border-radius:0 9px 9px 0;max-height:22vh;overflow:auto;overflow-wrap:anywhere;line-height:1.8;user-select:text;white-space:pre-wrap}
-.sheet textarea{display:block;width:100%;resize:vertical;min-height:104px;font:15px/1.8 var(--sans);color:var(--text);background:var(--paper);border:1px solid var(--hair);border-radius:10px;padding:10px 13px;outline-color:var(--accent);user-select:text}
-.sheet-actions{display:flex;align-items:center;gap:4px;margin-top:16px}
-.sheet-actions button{padding:0 10px;height:33px;font-size:13px}
-.sheet-actions .primary{background:var(--accent);color:var(--paper);margin-left:auto;padding:0 18px}
-.translation{background:none;color:var(--ink);border:none;padding:0;min-height:35px}
+#wide>div{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
+#wide>div button{margin-left:auto;width:28px;height:28px}
 #wide{width:92vw;height:88vh}
 #wide>div{height:58px;margin:0;padding:0 20px}
 #wide>div span{color:var(--dim);font-size:13px;font-weight:400}
@@ -186,3 +173,17 @@ dialog.sheet{width:min(500px,85vw);padding:20px 24px;overflow-y:auto}
   #tabs,#compare,#map,#selection,#excerpt,.table-box>button,.section-toggle{display:none!important}
   .split article,.focused article{width:auto;padding:0}
 }
+
+dialog#close-root{
+  width:min(364px,86vw);padding:24px 24px 20px;text-align:center;background:var(--panel);
+  overflow:auto;scrollbar-width:thin;box-shadow:0 18px 70px #10291e30,0 3px 10px #11271c12
+}
+.folder-symbol{margin:0 auto;display:grid;place-items:center;width:54px;height:54px;background:linear-gradient(155deg,var(--selected),var(--subtle));border-radius:16px;color:var(--accent)}
+.folder-symbol svg{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke-width:1.6}
+#close-root-title{margin:14px 0 7px;font-size:17px;font-weight:620;line-height:1.5;overflow-wrap:anywhere;text-wrap:balance}
+#close-root-info{margin:0 auto 21px;font-size:13px;line-height:1.75;color:var(--secondary);text-wrap:balance}
+.root-actions{display:flex;gap:10px}
+.root-actions button{height:35px;flex:1;font-size:13.5px;font-weight:520;background:var(--hover);border:1px solid var(--hair);border-radius:9px}
+.root-actions #remove-root{background:var(--accent);color:var(--paper);border-color:transparent}
+.root-actions #remove-root:hover{background:color-mix(in srgb,var(--accent) 86%,var(--ink))}
+.root-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

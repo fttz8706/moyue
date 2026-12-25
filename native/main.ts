@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { installedFonts } from './fonts'
 import { search } from './search'
 import { windowBounds,exportPage,translate } from './services'
 import { app, ShareMenu, BrowserWindow, dialog, ipcMain, Menu, shell, clipboard, session, nativeTheme, type MenuItemConstructorOptions } from 'electron'
@@ -129,6 +130,7 @@ async function output(pdf: boolean) {
 }
 
 function registerBridge() {
+  ipcMain.handle('installed-fonts',installedFonts)
   let queryId = 0
   ipcMain.on('cancel-search',()=>queryId++)
   ipcMain.handle('search',(_,query:string,body:boolean,paths:string[])=>{

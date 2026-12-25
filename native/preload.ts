@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { ReaderBridge } from './shared'
 const reader: ReaderBridge = {
+  fonts: ()=>ipcRenderer.invoke('installed-fonts'),
   search: (query,body,paths)=>ipcRenderer.invoke('search',query,body,paths),
   cancelSearch: ()=>ipcRenderer.send('cancel-search'),
   peek: (path,link,base)=>ipcRenderer.invoke('peek',path,link,base),

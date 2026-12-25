@@ -1,3 +1,7 @@
+import {resolveFont} from './fonts'
+import {chooseFont} from './font-picker'
+import {mountIcons} from './icons'
+
 export const defaults = {theme:'system', font:'sans', size:17, spacing:1.9, width:800,
   map:true,previews:true,gestures:true,remember:true, refresh:true, restore:true, sidebar:true}
 
@@ -12,7 +16,9 @@ const system = matchMedia('(prefers-color-scheme: dark)')
 export function style() {
   root.dataset.theme = prefs.theme === 'system' ? (system.matches?'dark':'light') : prefs.theme
   root.dataset.map=String(prefs.map)
-  root.dataset.font = prefs.font
+  const font = resolveFont(prefs.font)
+  root.dataset.font = prefs.font = font.id
+  root.style.setProperty('--font',font.family)
   root.style.setProperty('--size',prefs.size+'px')
   root.style.setProperty('--leading',String(prefs.spacing))
   root.style.setProperty('--measure',prefs.width+'px')
@@ -35,9 +41,10 @@ export function appearance(menu:HTMLElement) {
       <button data-theme-name="paper"><i data-icon="NotebookText"></i>暖纸</button>
       <button data-theme-name="dark"><i data-icon="Moon"></i>深色</button>
     </div>
-    <label>字体<span class="segments">
+    <div class="font-row">字体<span class="segments">
       <button data-font-name="sans">黑体</button><button data-font-name="serif">宋体</button>
-    </span></label>
+      <button id="more-fonts" title="选择本机字体"><span>更多</span><i data-icon="ChevronDown" data-size="12"></i></button>
+    </span></div>
     <label>字号<span class="sizes"><button data-size-delta="-1" aria-label="缩小文字"><i data-icon="Minus" data-size="15"></i></button>
     <button data-size-delta="0" title="默认字号"></button><button data-size-delta="1" aria-label="放大文字"><i data-icon="Plus" data-size="15"></i></button></span></label>
     <label>行距<span class="segments">
@@ -48,7 +55,19 @@ export function appearance(menu:HTMLElement) {
     </span></label>`
   function refresh() {
     menu.querySelector('[data-size-delta="0"]')!.textContent = prefs.size+' px'
-    for (const btn of menu.querySelectorAll('button')) {
+    const picker=menu.querySelector<HTMLButtonElement>('#more-fonts')!
+    const local=!['sans','serif'].includes(prefs.font)
+    const title=local?resolveFont(prefs.font).name:'更多'
+    picker.ariaPressed=String(local)
+    picker.querySelector('span')!.textContent=title
+    picker.title=local?title+' · 更换字体':'选择本机字体'
+    picker.onclick=()=>chooseFont(menu,prefs.font,id=>{
+      if(id) {prefs.font=id;style()}
+      appearance(menu)
+      mountIcons(menu)
+      menu.querySelector<HTMLButtonElement>('#more-fonts')!.focus({preventScroll:true})
+    })
+    for (const btn of menu.querySelectorAll<HTMLButtonElement>('button:not(#more-fonts)')) {
       const {themeName,fontName,space,width,sizeDelta} = btn.dataset
       if (themeName || fontName || space || width)
         btn.ariaPressed = String(themeName === prefs.theme || fontName === prefs.font ||
