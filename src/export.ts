@@ -1,0 +1,38 @@
+import type {DocumentView} from './render'
+import {el} from './ui'
+export async function standalone(article:HTMLElement,view:DocumentView,name:string) {
+  const clone=article.cloneNode(true) as HTMLElement
+  const nodes=[...article.querySelectorAll('*')]
+  const copies=clone.querySelectorAll('*')
+  for(const [slug,node] of view.anchors) {
+    const index=nodes.indexOf(node)
+    if(index>=0 && !copies[index].id) copies[index].id=slug
+  }
+  clone.querySelectorAll('button,.code-head').forEach(b=>b.remove())
+  clone.querySelectorAll('details').forEach(d=>d.open=true)
+  clone.querySelectorAll('.folded,.closed,.contrast,.numbered').forEach(n=>n.classList.remove('folded','closed','contrast','numbered'))
+  for(const a of clone.querySelectorAll('a')) {
+    if(!/^(#|https?:|mailto:)/i.test(a.getAttribute('href')||'')) a.removeAttribute('href')
+    a.rel='noreferrer'
+  }
+  for(const img of clone.querySelectorAll('img')) {
+    if(img.src.startsWith('blob:')) {
+      const data=await (await fetch(img.src)).blob()
+      const reader=new FileReader()
+      img.src=await new Promise<string>((resolve,reject)=>{
+        reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(data)
+      })
+    } else if(!img.src.startsWith('data:')) img.replaceWith(el('span',img.alt||'网络图片'))
+  }
+  const html=el('html')
+  html.lang='zh-CN'
+  for(const attr of ['data-theme','data-font','style']) html.setAttribute(attr,document.documentElement.getAttribute(attr) || '')
+  const head=el('head')
+  head.innerHTML='<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src data:; style-src \'unsafe-inline\'; base-uri \'none\'">'
+  const css=[...document.styleSheets].flatMap(sheet=>[...sheet.cssRules]).map(rule=>rule.cssText).join('\n')
+  head.append(el('title',name),el('style',css+'\nbody{overflow:visible;user-select:text}article pre code{white-space:pre-wrap;overflow-wrap:anywhere}article table{table-layout:fixed;overflow-wrap:anywhere}article th{white-space:normal}article img{cursor:auto}article{padding-bottom:60px}'))
+  const body=el('body')
+  body.append(clone)
+  html.append(head,body)
+  return '<!doctype html>'+html.outerHTML
+}

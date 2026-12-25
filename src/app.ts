@@ -1,0 +1,452 @@
+import 'katex/dist/katex.min.css'
+import './style.css'
+import './article.css'
+import './motion.css'
+import './workspace.css'
+import { library } from './library'
+import { annotations } from './marks'
+import { enhance,unfold,previews,minimap } from './reading'
+import { standalone } from './export'
+import {initMotion,relayout,reveal} from './motion'
+import { mountIcons } from './icons'
+import { changeSize, prefs, style } from './appearance'
+import { panels } from './panels'
+import { renderDocument, type DocumentView } from './render'
+import { initFind } from './find'
+import { folderPanel } from './folders'
+import { outline } from './outline'
+import { previewer } from './preview'
+import guide from './guide.md?raw'
+import type { Command, DocumentData, OpenRequest } from '../native/shared'
+
+const $ = <T extends HTMLElement = HTMLElement>(selector:string) => document.querySelector<T>(selector)!
+const main = $('main')
+const article = $('article')
+const bridge = window.reader
+mountIcons()
+initMotion()
+style()
+const find = initFind(main,article)
+const toc = outline(main)
+
+const preview = previewer()
+let file: DocumentData
+let view: DocumentView | undefined
+let recent:string[] = []
+let source = false
+let pages:string[] = []
+let cursor = -1
+let toastTimer = 0
+let scrollTimer = 0
+let opening = 0
+
+const map = minimap(main,article)
+const marks = annotations(main,article,toast,()=>workspace.save())
+const workspace = library({
+  open:path=>navigate(path),compare,toast,marks:marks.all,jump:marks.jump,edit:marks.edit,
+  locate(term,nth) {
+    if(!find.locate(term,nth) && !source) {
+      source=true
+      draw(0)
+      find.locate(term,nth)
+      toast('在 Markdown 原文中定位')
+    }
+  }
+})
+const folders = folderPanel((path,right)=>right?compare(path):navigate(path),path=>workspace.star(path,true),workspace.isStar)
+previews(()=>view)
+const right=$('#compare'), secondary=$('#secondary')
+let paired:DocumentView|undefined,other='',pairId=0
+function endSplit(){
+  pairId++
+  paired?.dispose()
+  paired=undefined
+  other=''
+  secondary.firstElementChild!.replaceChildren()
+  right.hidden=true
+  document.body.classList.remove('split')
+  $('header [data-action=split]').ariaPressed='false'
+  localStorage.removeItem('compare')
+}
+async function compare(path:string,link?:string) {
+  const request=++pairId
+  const data=link ? await bridge.peek(link,true,path) : await bridge.peek(path)
+  if(request!==pairId) return
+  if(!data) return toast('无法读取对照文档')
+  paired?.dispose()
+  other=path=data.path
+  localStorage.setItem('compare',path)
+  workspace.save()
+  $('#compare-name').textContent=data.name
+  $('#compare-name').title=path
+  relayout(article,()=>{right.hidden=false;document.body.classList.add('split')})
+  $('header [data-action=split]').ariaPressed='true'
+  const content=secondary.firstElementChild as HTMLElement
+  paired=renderDocument(content,data,false,toast)
+  enhance(content,()=>{})
+  secondary.scrollTop=0
+  const hash=link?.split('#')[1]
+  if(hash) {
+    const snapshot=paired
+    void snapshot.loaded.then(()=>{
+      if(snapshot===paired) {
+        try {snapshot.anchors.get(decodeURIComponent(hash))?.scrollIntoView()} catch {toast('无效链接')}
+      }
+    })
+  }
+  reveal(content,[{opacity:0,translate:'12px 0'},{opacity:1,translate:'none'}])
+}
+$('#compare-name').onclick=()=>workspace.show('quick',true)
+$('#swap').onclick=async()=>{
+  if(!file.path) return toast('打开本地文件后可交换')
+  const path=file.path,prev=main.scrollTop,next=secondary.scrollTop
+  await navigate(other)
+  if(file.path!==other) return
+  await compare(path)
+  await Promise.all([view?.loaded,paired?.loaded])
+  main.scrollTop=next;secondary.scrollTop=prev
+}
+secondary.onclick=e=>{
+  const target=e.target as HTMLElement
+  const a=target.closest('a')
+  if(a) {
+    e.preventDefault()
+    const href=a.getAttribute('href')||''
+    if(href.startsWith('#')) {
+      try{const to=paired?.anchors.get(decodeURIComponent(href.slice(1)));if(to){unfold(to);to.scrollIntoView()}}catch{toast('无效链接')}
+    } else if(/^https?:|^mailto:/i.test(href)) void bridge.external(href)
+    else if(href) void compare(other,href)
+  } else if(target instanceof HTMLImageElement && target.naturalWidth) preview(target)
+}
+function toast(text:string) {
+  const el = $('#toast')
+  clearTimeout(toastTimer)
+  el.textContent = text
+  el.hidden = !text
+  toastTimer = window.setTimeout(() => el.hidden=true,2600)
+}
+
+const menu = panels({
+  command, file:() => file, source:()=>source, recent:()=>recent,
+  open:path => void navigate(path),
+  async remove(path) {
+    recent = await bridge.remove(path)
+    const positions = getPositions()
+    if (path) delete positions[path]
+    localStorage.setItem('positions',JSON.stringify(path ? positions : {}))
+  }
+})
+function ratio() {
+  const max = main.scrollHeight-main.clientHeight
+  return max > 0 ? main.scrollTop/max : 0
+}
+function getPositions():Record<string,number> {
+  try { return JSON.parse(localStorage.getItem('positions') || '{}') ?? {} } catch {return {}}
+}
+function remember() {
+  clearTimeout(scrollTimer)
+  if (!prefs.remember || !file?.path || !recent.includes(file.path)) return
+  const positions = getPositions()
+  positions[file.path] = ratio()
+  localStorage.setItem('positions',JSON.stringify(
+    Object.fromEntries(Object.entries(positions).filter(([path]) => recent.includes(path)))
+  ))
+}
+main.addEventListener('scroll',() => {
+  clearTimeout(scrollTimer)
+  scrollTimer = window.setTimeout(remember,350)
+})
+window.addEventListener('beforeunload',remember)
+
+function jump(el:HTMLElement, smooth = true) {
+  unfold(el)
+  for (let p = el.parentElement?.closest('details'); p; p=p.parentElement?.closest('details')) p.open=true
+  const top = el.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop
+  main.scrollTo({top:el===view?.headings[0]?.element && top < 90 ? 0 : Math.max(0,top-30),
+    behavior:smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth':'instant'})
+}
+function anchor(href:string, smooth = true) {
+  try {
+    if (href === '#') {main.scrollTop=0;return}
+    const key = decodeURIComponent(href.slice(1))
+    const target = view?.anchors.get(key) || view?.anchors.get(key.toLowerCase()) ||
+      view?.anchors.get(key.toLowerCase().replaceAll(' ','-'))
+    if (target) { jump(target,smooth);return }
+  } catch { /* malformed URL */ }
+  toast('未找到链接指向的章节')
+}
+function draw(position:number,hash='') {
+  view?.dispose()
+  if ($<HTMLDialogElement>('dialog').open) $<HTMLDialogElement>('dialog').close()
+  try {view = renderDocument(article,file,source,toast)}
+  catch {
+    source = true
+    view = renderDocument(article,file,true,toast)
+    toast('排版失败，已显示原始文本')
+  }
+  const current = view
+  enhance(article,()=>{marks.paint();toc.resize();map();if(find.visible())find.search()})
+  marks.set(file.path,!source)
+  workspace.activate(file.path)
+  map()
+  $('#filename span').textContent = file.name
+  $('#filename').title = file.path || '快速入门'
+  $('#count').textContent = view.words.toLocaleString('zh-CN')+' 字'
+  $('#time').textContent = '约 '+Math.max(1,Math.ceil(view.words/350))+' 分钟'
+  $<HTMLButtonElement>('[data-action=back]').disabled = cursor<=0
+  $<HTMLButtonElement>('[data-action=forward]').disabled = cursor>=pages.length-1
+  $('[data-menu=more]').classList.toggle('code-mode',source)
+  main.scrollTop = (main.scrollHeight-main.clientHeight)*position
+  toc.set(view.headings,source || /\.txt$/i.test(file.name),jump)
+  if (find.visible()) find.search()
+  const initial = main.scrollTop
+  void current.loaded.then(() => {
+    if (current !== view) return
+    if (Math.abs(main.scrollTop-initial)<2) {
+      if (hash) anchor(hash,false)
+      else if (position) main.scrollTop = (main.scrollHeight-main.clientHeight)*position
+    }
+    toc.resize();map();marks.paint()
+  })
+}
+
+async function navigate(target:string | OpenRequest | File, index?:number, refresh = false, hash='') {
+  const request:OpenRequest | File = typeof target === 'string'
+    ? (target ? {kind:'path',path:target} : {kind:'guide'}) : target
+  const id = ++opening
+  const result = await (request instanceof File ? bridge.drop(request) : bridge.open(request))
+  if (id !== opening || !result) return
+  if ('error' in result) {
+    if (!file) await navigate('')
+    toast(result.error)
+    return
+  }
+  if ('folders' in result) {
+    if (!file) await navigate('')
+    menu.close()
+    if (find.visible()) find.close()
+    if (document.body.classList.contains('focused')) focus(false)
+    if (!prefs.sidebar) { prefs.sidebar=true; relayout(article,style) }
+    toast('')
+    folders.add(result.folders)
+    return
+  }
+  const previous = ratio()
+  remember()
+  if (!refresh) {
+    toast('')
+    menu.close()
+    find.close()
+    source = false
+  }
+  file = result.file
+  if (!file.path) file.text = guide
+  recent = result.recent
+  if (!refresh) folders.markCurrent(file.path)
+  if (index !== undefined) cursor = index
+  else if (pages[cursor] !== file.path) {
+    pages = pages.slice(0,cursor+1).concat(file.path).slice(-100)
+    cursor = pages.length-1
+  }
+  const position = refresh ? previous : (file.path && prefs.remember ? getPositions()[file.path] || 0 : 0)
+  draw(position,hash)
+  if (!refresh) reveal(article,[{opacity:.48,translate:'0 5px'},{opacity:1,translate:'none'}],215)
+}
+
+function focus(on:boolean) {
+  relayout(article,()=>document.body.classList.toggle('focused',on))
+  main.focus({preventScroll:true})
+}
+async function command(cmd:Command) {
+  if (!file) return
+  const modal=document.querySelector<HTMLDialogElement>('dialog[open]')
+  if(modal) {if(cmd==='closeTab')modal.close();return}
+  if (cmd === 'appearance' || cmd === 'recent' || cmd === 'settings') {
+    if (find.visible()) find.close()
+    menu.show(cmd)
+    return
+  }
+  if (cmd !== 'reload') menu.close()
+  switch (cmd) {
+    case 'quick': case 'global':case 'notes':case 'stars':workspace.show(cmd);break
+    case 'star': workspace.star(file.path);break
+    case 'bookmark':marks.bookmark();break
+    case 'split':
+      if(document.body.classList.contains('focused'))focus(false)
+      if(right.hidden) workspace.show('quick',true)
+      else relayout(article,endSplit)
+      break
+    case 'closeTab': if(!file.path && !$('#tabs').childElementCount) window.close();else await workspace.close();break
+    case 'editor':menu.show('editor');break
+    case 'VSCode':case 'TextEdit':case 'Cursor':case 'Typora':
+      if(!await bridge.editor(cmd)) toast('无法打开，请检查是否已安装该编辑器')
+      break
+    case 'share':bridge.share();break
+    case 'html':case 'png':{
+      const snapshot=view
+      if(!snapshot)return
+      try{
+        await snapshot.loaded
+        if(view!==snapshot)return
+        const html=await standalone(article,snapshot,file.name)
+        if(view!==snapshot)return
+        const result=await bridge.exportPage(cmd,html)
+        if(result) toast(result)
+      }catch{toast('导出失败，请重试')}
+      break
+    }
+    case 'folder': await navigate({kind:'folder'}); break
+    case 'open': await navigate({kind:'picker'}); break
+    case 'guide': await navigate('');break
+    case 'reload': if (file.path) await navigate(file.path,cursor,true); break
+    case 'back': if (cursor>0) await navigate(pages[cursor-1],cursor-1); break
+    case 'forward': if (cursor+1<pages.length) await navigate(pages[cursor+1],cursor+1); break
+    case 'source': source=!source; draw(ratio());break
+    case 'sidebar':
+      if (document.body.classList.contains('focused')) focus(false)
+      prefs.sidebar=!prefs.sidebar
+      relayout(article,style)
+      break
+    case 'focus': focus(!document.body.classList.contains('focused'));break
+    case 'find': case 'prev': case 'next': find.command(cmd);break
+    case 'resetSize':case 'larger':case 'smaller':
+      changeSize(cmd==='resetSize'?0:cmd==='larger'?1:-1)
+      toast('字号 '+prefs.size+' px')
+      break
+    case 'top': main.scrollTo({top:0,behavior:'smooth'}); break
+    case 'reveal': if (file.path) bridge.reveal();break
+    case 'copyPath': bridge.write(file.path); toast('路径已复制');break
+    case 'copyText': bridge.write(file.text); toast('原文已复制');break
+    case 'print':case 'pdf': {
+      const snapshot = view
+      await snapshot?.loaded
+      await document.fonts.ready
+      if (snapshot !== view) return
+      const message = await bridge.output(cmd==='pdf')
+      if (message) toast(message)
+      break
+    }
+  }
+}
+
+article.addEventListener('click',async e => {
+  const target = e.target as Element
+  const link = target.closest('a')
+  if (!link) {
+    if (target instanceof HTMLImageElement && target.naturalWidth) preview(target)
+    return
+  }
+  e.preventDefault()
+  const href = link.getAttribute('href')
+  if (!href) return
+  if (href.startsWith('#')) anchor(href)
+  else if (/^(?:https?:\/\/|mailto:)/i.test(href)) {
+    if (!await bridge.external(href)) toast('无法打开此链接')
+  } else {
+    const offset = href.indexOf('#')
+    await navigate({kind:'link',path:href},undefined,false,offset>=0?href.slice(offset):'')
+  }
+})
+article.onauxclick = e => e.preventDefault()
+document.addEventListener('click',e => {
+  const button = (e.target as Element).closest<HTMLElement>('[data-action],[data-menu]')
+  if (!button || article.contains(button)) return
+  if (button.dataset.action) void command(button.dataset.action as Command)
+  if (button.dataset.menu) {
+    if (find.visible()) find.close()
+    menu.show(button.dataset.menu)
+  }
+})
+const shortcuts: Record<string,Command> = {
+  k:'quick','shift+k':'global','shift+m':'notes',d:'bookmark',w:'closeTab',o:'open', 'shift+o':'recent', f:'find', g:'next', 'shift+g':'prev', 'shift+f':'focus',
+  '/':'source', '\\':'sidebar', t:'appearance', ',':'settings', p:'print', 'shift+e':'pdf',
+  '[':'back', ']':'forward', r:'reload', 'shift+r':'reveal', '=':'larger', '+':'larger',
+  'shift++':'larger', '-':'smaller','0':'resetSize', arrowup:'top'
+}
+document.addEventListener('keydown',e => {
+  if (e.isComposing || document.querySelector('dialog[open]')) return
+  if(e.key==='Escape' && !$('#selection').hidden) {$('#selection').hidden=true;return}
+  if(e.ctrlKey && e.key==='Tab'){e.preventDefault();workspace.cycle(e.shiftKey?-1:1);return}
+  if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='KeyS'){e.preventDefault();void command('split');return}
+  if(secondary.contains(e.target as Node) && !e.metaKey && !e.ctrlKey && e.key!=='Escape') return
+  if (e.key === 'Escape') {
+    if (menu.visible()) menu.close()
+    else if (find.visible()) find.close()
+    else if(document.body.classList.contains('focused')) focus(false)
+    else if(!right.hidden) relayout(article,endSplit)
+  }
+  if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === 'KeyO') {
+    e.preventDefault()
+    void command('folder')
+    return
+  }
+  if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+    const key = (e.shiftKey ? 'shift+' : '') + e.key.toLowerCase()
+    if (Object.hasOwn(shortcuts,key)) {
+      e.preventDefault()
+      void command(shortcuts[key])
+      return
+    }
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==='a' && !(e.target instanceof HTMLInputElement)) {
+    e.preventDefault()
+    window.getSelection()?.selectAllChildren(secondary.contains(e.target as Node)?secondary.firstElementChild!:article)
+  }
+  if (['PageDown','PageUp','ArrowUp','ArrowDown','Home','End',' '].includes(e.key) &&
+      !e.ctrlKey && !e.metaKey && !e.altKey && !menu.visible() &&
+      !(e.target instanceof HTMLInputElement) && !(e.key===' ' && (e.target as Element).closest('button'))) {
+    main.focus({preventScroll:true})
+  }
+})
+let wheel=0,zoom=0,reset=0
+main.addEventListener('wheel',e=>{
+  if(!prefs.gestures) return
+  clearTimeout(reset)
+  reset=window.setTimeout(()=>{wheel=zoom=0},230)
+  if(e.ctrlKey || e.metaKey){
+    e.preventDefault()
+    zoom+=e.deltaY
+    if(Math.abs(zoom)>7){changeSize(zoom<0?1:-1);zoom=0}
+  } else if(Math.abs(e.deltaX)>Math.abs(e.deltaY)*2 && !(e.target as Element).closest('.table-scroll,pre,.katex-block')) {
+    wheel+=e.deltaX
+    if(Math.abs(wheel)>125){void command(wheel<0?'back':'forward');wheel=NaN}
+  }
+},{passive:false})
+const drop = $('#drop')
+document.addEventListener('dragover',e => {
+  e.preventDefault()
+  if (e.dataTransfer?.types.includes('Files')) {
+    if (drop.hidden) toast('')
+    drop.hidden = false
+    e.dataTransfer.dropEffect='copy'
+  }
+})
+document.addEventListener('dragleave',e => { if (!e.relatedTarget) drop.hidden=true })
+document.addEventListener('drop',async e => {
+  e.preventDefault()
+  drop.hidden=true
+  if (!e.dataTransfer) return
+  const directories = [...e.dataTransfer.items].filter(item=>item.webkitGetAsEntry()?.isDirectory)
+    .map(item=>item.getAsFile()).filter((file):file is File=>!!file)
+  if (directories.length) {
+    for (const folder of directories) await navigate(folder)
+  } else if (e.dataTransfer.files.length) await navigate(e.dataTransfer.files[0])
+})
+
+let queued:Command | undefined
+bridge.onAction(action => {
+  if ('path' in action) void navigate(action.path)
+  else if ('folderChanged' in action) folders.changed(action.folderChanged)
+  else if ('changed' in action) {
+    if (file?.path === action.changed && prefs.refresh) void navigate(file.path,cursor,true)
+  } else if (file) void command(action.command)
+  else queued = action.command
+})
+folders.restore().then(()=>bridge.start(prefs.restore)).then(async path => {
+  await navigate(path)
+  const pair=localStorage.getItem('compare')
+  if(prefs.restore && pair) await compare(pair)
+  else if(!prefs.restore) localStorage.removeItem('compare')
+  if (queued) void command(queued)
+  bridge.mounted()
+})

@@ -1,0 +1,246 @@
+import type {DirectoryResult, FolderEntry} from '../native/shared'
+import {icon} from './icons'
+import {reveal} from './motion'
+
+type Group = {root:string, expanded:Set<string>}
+const storageKey = 'openFolders'
+const fileName = (path:string) => path.split('/').at(-1) || '/'
+
+export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise<void>,star:(path:string)=>void,isStar:(path:string)=>boolean) {
+  const panel = document.querySelector<HTMLElement>('#folder-panel')!
+  const tree = document.querySelector<HTMLElement>('#folders')!
+  const fold = document.querySelector<HTMLButtonElement>('#fold-folders')!
+  const refresh = document.querySelector<HTMLButtonElement>('#refresh-folders')!
+  const outline = document.querySelector<HTMLElement>('#outline')!
+  const toggleOutline = document.querySelector<HTMLButtonElement>('#toggle-outline')!
+  const groups = new Map<string,Group>()
+  const listings = new Map<string,DirectoryResult>()
+  const pending = new Map<string,Promise<void>>()
+  let visible = new Set<string>()
+  let current = '',drag='',expand=''
+
+  toggleOutline.onclick = () => {
+    outline.hidden = !outline.hidden
+    toggleOutline.ariaExpanded = String(!outline.hidden)
+    if (!outline.hidden) outline.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'})
+  }
+
+  function save() {
+    const state = [...groups.values()].map(g=>[g.root,[...g.expanded]])
+    localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(state)))
+  }
+
+  function read(path:string) {
+    const job = window.reader.listFolder(path).then(result=>{
+      if (pending.get(path) !== job) return
+      pending.delete(path)
+      if (!visible.has(path)) {
+        window.reader.watchVisible([...visible])
+        return
+      }
+      const before = listings.get(path)
+      listings.set(path,result)
+      if (JSON.stringify(before) !== JSON.stringify(result)) draw()
+    })
+    pending.set(path,job)
+    return job
+  }
+
+  function markCurrent(path:string) {
+    current = path
+    let selected:HTMLButtonElement | undefined
+    for (const row of tree.querySelectorAll<HTMLButtonElement>('.tree-file')) {
+      if (row.dataset.path === path) {
+        row.setAttribute('aria-current','page')
+        selected ??= row
+      } else row.removeAttribute('aria-current')
+    }
+    selected?.scrollIntoView({block:'nearest'})
+  }
+
+  function node(group:Group, entry:FolderEntry, depth:number, host:ParentNode) {
+    const {path,name,directory} = entry
+    const root = depth === 0
+    const open = directory && group.expanded.has(path)
+    const row = document.createElement('div')
+    row.className = 'tree-row' + (root ? ' tree-root':'')
+    row.style.setProperty('--level', String(Math.min(depth,7)))
+    const button = document.createElement('button')
+    button.className = directory ? 'tree-folder' : 'tree-file'
+    button.dataset.path = path
+    button.dataset.root = group.root
+    button.title = path
+    const label = document.createElement('span')
+    label.textContent = name
+    if (directory) {
+      button.ariaExpanded = String(open)
+      button.append(icon('ChevronRight',13),icon(open?'FolderOpen':'Folder',16))
+      button.onclick = () => {
+        if (open) group.expanded.delete(path)
+        else {group.expanded.add(path);expand=path}
+        save()
+        draw()
+      }
+    } else {
+      if (path===current) button.setAttribute('aria-current','page')
+      button.append(icon('FileText',15))
+      button.onclick = async event => {
+        await openDocument(path,event.altKey)
+        if (event.detail===0 && button.isConnected) button.focus({preventScroll:true})
+      }
+    }
+    button.append(label)
+    row.append(button)
+    if (root) {
+      const close = document.createElement('button')
+      close.className = 'close-folder'
+      close.title = '从侧边栏移除，不删除文件'
+      close.ariaLabel = '移除文件夹 '+name
+      close.append(icon('X',14))
+      close.onclick = () => {
+        window.reader.closeFolder(path)
+        groups.delete(path)
+        save()
+        draw()
+      }
+      const favorite=document.createElement('button')
+      favorite.className='folder-star'
+      favorite.dataset.favorite=path
+      favorite.title='收藏文件夹'
+      favorite.ariaLabel='收藏文件夹 '+name
+      favorite.ariaPressed=String(isStar(path))
+      favorite.append(icon('Star',13))
+      favorite.onclick=()=>star(path)
+      row.append(favorite,close)
+      row.draggable=true
+      row.ondragstart=e=>{drag=path;e.dataTransfer!.setData('application/x-moyue-root',path)}
+      row.ondragover=e=>{if(drag && path!==drag){e.preventDefault();row.classList.add('target')}}
+      row.ondragleave=()=>row.classList.remove('target')
+      row.ondragend=()=>{drag='';row.classList.remove('target')}
+      row.ondrop=e=>{
+        if(!drag) return
+        e.preventDefault();e.stopPropagation()
+        const order=[...groups.keys()]
+        const to=order.indexOf(path)
+        order.splice(to,0,...order.splice(order.indexOf(drag),1))
+        for(const p of order){const g=groups.get(p)!;groups.delete(p);groups.set(p,g)}
+        drag=''
+        save();draw()
+      }
+    }
+    host.append(row)
+    if (!open) return
+    visible.add(path)
+    const result = listings.get(path)
+    if (result && 'entries' in result && result.entries.length) {
+      for (const child of result.entries) node(group,child,depth+1,host)
+    } else {
+      const hint = document.createElement('div')
+      hint.className = 'tree-hint'
+      hint.textContent = !result ? '正在读取…' : 'error' in result ? result.error : '没有 Markdown 文件'
+      hint.style.setProperty('--level',String(Math.min(depth,7)))
+      host.append(hint)
+    }
+  }
+
+  function draw() {
+    const focused = document.activeElement as HTMLElement | null
+    const fragment = document.createDocumentFragment()
+    visible = new Set()
+    for (const group of groups.values()) {
+      const path = group.root
+      node(group,{path,name:fileName(path),directory:true},0,fragment)
+    }
+    panel.hidden = groups.size === 0
+    const top = tree.scrollTop
+    tree.replaceChildren(fragment)
+    tree.scrollTop = top
+    if(expand && listings.has(expand)) {
+      const children=[...tree.querySelectorAll<HTMLElement>('.tree-row')].filter(n=>n.querySelector<HTMLElement>('button')?.dataset.path?.startsWith(expand+'/'))
+      for(const row of children.slice(0,18)) reveal(row,[{translate:'0 -7px',opacity:0},{translate:'0 1px',opacity:1,offset:.7},{translate:'none'}],265)
+      expand=''
+    }
+    if (focused?.dataset.root) {
+      const same = [...tree.querySelectorAll<HTMLButtonElement>('[data-path]')].find(el =>
+        el.dataset.root === focused.dataset.root && el.dataset.path === focused.dataset.path)
+      same?.focus({preventScroll:true})
+    }
+    const anyOpen = visible.size > 0
+    fold.title = anyOpen ? '折叠所有文件夹':'展开所有根文件夹'
+    fold.ariaLabel = fold.title
+    fold.replaceChildren(icon(anyOpen?'ChevronsDownUp':'ChevronsUpDown',16))
+    window.reader.watchVisible([...visible])
+    for (const path of listings.keys()) if (!visible.has(path)) listings.delete(path)
+    for (const path of visible) if (!listings.has(path) && !pending.has(path)) void read(path)
+  }
+
+  tree.onkeydown = event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-path]')
+    if (!button || event.altKey || event.ctrlKey || event.metaKey ||
+      !['Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return
+    event.stopPropagation()
+    event.preventDefault()
+    const buttons = [...tree.querySelectorAll<HTMLButtonElement>('[data-path]')]
+    const index = buttons.indexOf(button)
+    const path = button.dataset.path!
+    const root = button.dataset.root!
+    switch(event.key) {
+      case 'Home': buttons[0]?.focus(); break
+      case 'End': buttons.at(-1)?.focus(); break
+      case 'ArrowDown': buttons[index+1]?.focus(); break
+      case 'ArrowUp': buttons[index-1]?.focus(); break
+      case 'ArrowRight':
+        if (button.ariaExpanded==='false') button.click()
+        else if (button.ariaExpanded==='true' && buttons[index+1]?.dataset.root===root &&
+          buttons[index+1].dataset.path!.startsWith(path.endsWith('/') ? path : path+'/'))
+          buttons[index+1].focus()
+        break
+      case 'ArrowLeft':
+        if (button.ariaExpanded==='true') button.click()
+        else if (path!==root) {
+          const parent = path.slice(0,path.lastIndexOf('/')) || '/'
+          buttons.find(other => other.dataset.root===root && other.dataset.path===parent)?.focus()
+        }
+        break
+    }
+  }
+  fold.onclick = () => {
+    const close = visible.size>0
+    for (const g of groups.values()) {
+      if (close) g.expanded.delete(g.root)
+      else g.expanded.add(g.root)
+    }
+    save()
+    draw()
+  }
+  refresh.onclick = async () => {
+    reveal(refresh.firstElementChild!,[{rotate:'0deg'},{rotate:'360deg'}],390)
+    await Promise.all([...visible].map(read))
+  }
+  function add(paths:string[]) {
+    for (const root of paths) {
+      const group = groups.get(root) ?? {root,expanded:new Set<string>()}
+      group.expanded.add(root)
+      groups.set(root,group)
+      if (visible.has(root)) void read(root)
+    }
+    save()
+    draw()
+    const row = [...tree.querySelectorAll<HTMLButtonElement>('.tree-root [data-path]')].find(b=>b.dataset.path===paths[0])
+    row?.scrollIntoView({block:'nearest'})
+    if (row) reveal(row,[{backgroundColor:'var(--selected)'},{backgroundColor:'transparent'}],560)
+  }
+  async function restore() {
+    const paths = await window.reader.roots()
+    let saved:Record<string,string[]> = {}
+    try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}') ?? {} } catch { /* Use defaults. */ }
+    const order=Object.keys(saved)
+    for (const root of [...new Set([...order.filter(p=>paths.includes(p)),...paths])]) {
+      const expanded = new Set(Array.isArray(saved[root]) ? saved[root] : [root])
+      groups.set(root,{root,expanded})
+    }
+    draw()
+  }
+  function changed(path:string) { if (visible.has(path)) void read(path) }
+  return {add,restore,changed,markCurrent}
+}

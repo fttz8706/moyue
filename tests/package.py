@@ -1,0 +1,92 @@
+"""Static checks on the distributed ZIPs. Gatekeeper and codesign still require a Mac."""
+from pathlib import Path
+from hashlib import sha256
+from struct import unpack_from
+from zipfile import ZipFile
+from plistlib import loads
+from stat import S_ISLNK, S_ISREG
+
+
+def check_executable(data, cpu):
+    magic, actual_cpu, _, _, count = unpack_from('<5I', data)
+    assert magic == 0xFEEDFACF and actual_cpu == cpu
+    offset = 32
+    for _ in range(count):
+        cmd, size = unpack_from('<II', data, offset)
+        if cmd == 0x1D:  # LC_CODE_SIGNATURE
+            start, length = unpack_from('<II', data, offset + 8)
+            break
+        offset += size
+    else:
+        raise AssertionError('No Mach-O signature found')
+    sig = data[start:start+length]
+    magic, _, entries = unpack_from('>3I', sig)
+    assert magic == 0xFADE0CC0
+    for i in range(entries):
+        kind, addr = unpack_from('>II', sig, 12 + i * 8)
+        if kind == 0:  # CodeDirectory
+            break
+    else:
+        raise AssertionError('No code directory found')
+    magic, total, _, _, first, _, _, slots, code_limit, unit, algo, _, exponent = unpack_from('>9I4B', sig, addr)
+    assert magic == 0xFADE0C02 and algo == 2 and unit == 32
+    page_size = 1 << exponent
+    assert code_limit == start and slots == (code_limit + page_size - 1) // page_size
+    for i in range(slots):
+        pos = addr + first + i * unit
+        page = data[i * page_size:min((i+1)*page_size, code_limit)]
+        assert sig[pos:pos+unit] == sha256(page).digest()
+    return sha256(sig[addr:addr+total]).digest()[:20]
+
+
+def check(path, cpu):
+    with ZipFile(path) as z:
+        assert z.testzip() is None
+        base = '墨阅.app/Contents/'
+        plist = loads(z.read(base+'Info.plist'))
+        assert plist['CFBundleIdentifier'] == 'app.moyue.reader'
+        assert plist['CFBundleDocumentTypes'][0]['CFBundleTypeRole'] == 'Viewer'
+        assert 'md' in plist['CFBundleDocumentTypes'][0]['CFBundleTypeExtensions']
+        assert any('public.folder' in t['LSItemContentTypes'] for t in plist['CFBundleDocumentTypes'])
+        assert z.read(base+'Resources/'+plist['CFBundleIconFile']).startswith(b'icns')
+        app = z.read(base+'Resources/app.asar')
+        assert b'dist/native/main.cjs' in app and b'preload.cjs' in app
+        assert b'node_modules/' not in app[:5000]
+        ext = base + 'PlugIns/MoyuePreview.appex/Contents/'
+        info = loads(z.read(ext+'Info.plist'))['NSExtension']
+        assert info['NSExtensionPointIdentifier'] == 'com.apple.quicklook.preview'
+        assert info['NSExtensionAttributes']['QLIsDataBasedPreview']
+        assert info['NSExtensionAttributes']['QLSupportedContentTypes'] == ['net.daringfireball.markdown']
+        preview = z.read(ext+'MacOS/MoyuePreview')
+        assert b'com.apple.security.app-sandbox' in preview
+        assert b'providePreviewForFileRequest:completionHandler:' in preview
+        assert b'globalThis.result' in z.read(ext+'Resources/preview.js')
+        directory = loads(z.read(base+'_CodeSignature/CodeResources'))['files2']
+        executables = {}
+        links = 0
+        for entry in z.infolist():
+            mode = entry.external_attr >> 16
+            if S_ISLNK(mode):
+                links += 1
+            elif S_ISREG(mode) and mode & 0o111:
+                executables[entry.filename] = check_executable(z.read(entry),cpu)
+        assert links >= 10 and len(executables) >= 12
+        assert base+'MacOS/'+plist['CFBundleExecutable'] in executables
+        for name, record in directory.items():
+            if 'hash2' in record:
+                assert sha256(z.read(base+name)).digest() == record['hash2']
+            if 'cdhash' in record:
+                assert record['cdhash'] in executables.values(), name
+        print(path.name, 'OK,',len(executables),'Mach-O files,',links,'symlinks, deployment',plist['LSMinimumSystemVersion'])
+        return sha256(app).digest()
+
+
+if __name__ == '__main__':
+    folder = Path(__file__).resolve().parents[1]/'release'
+    content = set()
+    for line in (folder/'SHA256SUMS').read_text().splitlines():
+        expected, filename = line.split()
+        path = folder/filename
+        assert sha256(path.read_bytes()).hexdigest() == expected
+        content.add(check(path,0x100000C if 'arm64' in filename else 0x1000007))
+    assert len(content) == 1

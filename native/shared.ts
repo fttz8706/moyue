@@ -1,0 +1,46 @@
+export const markdownExtensions = ['md', 'markdown', 'mdown', 'mkd', 'mkdn', 'mdwn', 'mdtxt']
+export const extensions = [...markdownExtensions,'txt']
+export type Hit = {path:string,snippet?:string,nth?:number}
+export type Command = 'quick' | 'global' | 'star' | 'stars' | 'notes' | 'bookmark' | 'split' | 'closeTab' |
+  'html' | 'png' | 'share' | 'editor' | 'VSCode' | 'Cursor' | 'Typora' | 'TextEdit' |
+  'open' | 'folder' | 'recent' | 'guide' | 'reload' | 'find' | 'next' | 'prev' | 'source' |
+  'settings' | 'appearance' | 'back' | 'forward' | 'sidebar' | 'focus' | 'print' | 'pdf' |
+  'larger' | 'smaller' | 'resetSize' | 'reveal' | 'copyPath' | 'copyText' | 'top'
+export type Action = {command: Command} | {path: string} | {changed: string} | {folderChanged:string}
+export type OpenRequest = {kind:'picker' | 'guide' | 'folder'} | {kind:'path'|'link', path:string}
+export interface DocumentData {
+  path: string
+  name: string
+  text: string
+  encoding: string
+  modified: number
+}
+export interface FolderEntry {path:string, name:string, directory:boolean}
+export type DirectoryResult = {entries:FolderEntry[]} | {error:string}
+export type OpenResult = {folders:string[]} | {file: DocumentData, recent: string[]} | {error: string} | null
+export interface ReaderBridge {
+  search(query:string,body:boolean,paths:string[]):Promise<Hit[]>
+  cancelSearch():void
+  peek(path:string,link?:boolean,base?:string):Promise<DocumentData|null>
+  saveSession(paths:string[]):void
+  editor(app:string):Promise<boolean>
+  share():void
+  exportPage(format:'png'|'html',html:string):Promise<string>
+  translate(text:string,lang:'zh'|'en',local:boolean):Promise<string>
+  start(restore:boolean): Promise<string>
+  mounted():void
+  roots():Promise<string[]>
+  listFolder(path:string):Promise<DirectoryResult>
+  closeFolder(path:string):void
+  watchVisible(paths:string[]):void
+  open(request: OpenRequest): Promise<OpenResult>
+  drop(file: File): Promise<OpenResult>
+  remove(path?: string): Promise<string[]>
+  image(path: string, src: string): Promise<Uint8Array | null>
+  external(url: string): Promise<boolean>
+  write(value: string): void
+  reveal(): void
+  output(pdf: boolean): Promise<string>
+  onAction(fn: (event: Action) => void): void
+}
+declare global { interface Window { reader: ReaderBridge } }

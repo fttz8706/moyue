@@ -1,0 +1,229 @@
+import { $,el,control,nameOf,read } from './ui'
+import { reveal } from './motion'
+import { prefs } from './appearance'
+import { icon } from './icons'
+import type {Hit} from '../native/shared'
+import type {Mark} from './marks'
+
+type Mode='quick'|'global'|'stars'|'notes'
+type Row=Hit & {directory?:boolean,mark?:Mark}
+type Tab={path:string,pin:boolean}
+export function library(actions:{
+  open:(path:string)=>Promise<void>, compare:(path:string)=>Promise<void>,
+  locate:(term:string,nth:number)=>void, marks:()=>Mark[], jump:(mark:Mark)=>void,
+  edit:(mark:Mark)=>void, toast:(s:string)=>void
+}) {
+  const bar=$('#tabs')
+  const dialog=$<HTMLDialogElement>('#palette')
+  const input=$<HTMLInputElement>('#palette input')
+  const list=$('#hits')
+  const hints=$('#hints')
+  let mode:Mode='quick',right=false
+  let rows:Row[]=[],selected=0, timer=0, serial=0
+  let tabs:Tab[]=prefs.restore ? read('tabs',[]) : []
+  let stars:Row[]=read('stars',[])
+  let current='',drag=''
+  function save(){
+    localStorage.setItem('tabs',JSON.stringify(tabs))
+    localStorage.setItem('stars',JSON.stringify(stars))
+    const paths=[...stars,...tabs,...actions.marks()].map(i=>i.path)
+    window.reader.saveSession([...new Set([...paths,localStorage.getItem('compare')||''].filter(Boolean))])
+  }
+  const isStar=(p:string)=>stars.some(row=>row.path===p)
+  function star(path:string,directory=false) {
+    if (!path) return
+    const active=isStar(path)
+    stars=active ? stars.filter(row=>row.path!==path):[{path,directory},...stars]
+    actions.toast(active?'已取消收藏':'已加入收藏')
+    save()
+    updateStars()
+    if(dialog.open) refresh()
+  }
+  function updateStars() {
+    $('[data-action=star]').hidden=!current
+    $('[data-action=star]').ariaPressed=String(isStar(current))
+    $('[data-action=star]').title=isStar(current)?'取消收藏':'收藏文件'
+    for(const b of document.querySelectorAll<HTMLElement>('.folder-star')) b.ariaPressed=String(isStar(b.dataset.favorite!))
+  }
+  async function close(path:string) {
+    const index=tabs.findIndex(tab=>tab.path===path)
+    if (index<0) return
+    tabs.splice(index,1)
+    if (path===current) {
+      await actions.open(tabs[index]?.path ?? tabs.at(-1)?.path ?? '')
+      if(current===path && path) await actions.open('')
+    }
+    paint()
+  }
+  function paint() {
+    const old=bar.querySelector('.tab[aria-current]')?.getBoundingClientRect()
+    bar.hidden=tabs.length<2 && !tabs[0]?.pin
+    bar.replaceChildren()
+    tabs.sort((a,b)=>Number(b.pin)-Number(a.pin))
+    for(const tab of tabs) {
+      const {path,pin}=tab
+      const cell=el('div','','tab')
+      cell.draggable=true
+      cell.dataset.path=path
+      cell.title=path
+      if (current===path) cell.setAttribute('aria-current','page')
+      const link=el('button',nameOf(path))
+      link.onclick=e=>void (e.altKey ? actions.compare(path):actions.open(path))
+      const pinBtn=control('Pin',pin?'取消固定':'固定标签页',()=>{tab.pin=!pin;paint()},13)
+      if(pin) {
+        cell.classList.add('pinned')
+        pinBtn.onpointerenter=()=>pinBtn.replaceChildren(icon('PinOff',13))
+        pinBtn.onpointerleave=()=>pinBtn.replaceChildren(icon('Pin',13))
+      }
+      cell.append(pinBtn,link,control('X','关闭标签页',()=>void close(path),14))
+      cell.onauxclick=e=>{if(e.button===1) void close(path)}
+      cell.ondragstart=e=>{drag=path;e.dataTransfer!.setData('application/x-moyue-tab',path)}
+      cell.ondragover=e=>{if(drag && drag!==path){e.preventDefault();cell.classList.add('target')}}
+      cell.ondragleave=()=>cell.classList.remove('target')
+      cell.ondragend=()=>{drag='';bar.querySelectorAll('.target').forEach(n=>n.classList.remove('target'))}
+      cell.ondrop=e=>{
+        if(!drag) return
+        e.preventDefault();e.stopPropagation()
+        const index=tabs.findIndex(t=>t.path===drag)
+        const to=tabs.indexOf(tab)
+        if(index>=0) tabs.splice(to,0,...tabs.splice(index,1))
+        drag=''
+        paint()
+      }
+      bar.append(cell)
+    }
+    const active=bar.querySelector<HTMLElement>('[aria-current]')
+    if(active && !bar.hidden) {
+      active.scrollIntoView({block:'nearest',inline:'nearest'})
+      const line=el('i')
+      active.append(line)
+      const rect=active.getBoundingClientRect()
+      if(old?.width) reveal(line,[{translate:old.x-rect.x+'px',scale:old.width/rect.width+' 1'},{translate:'none',scale:'1'}],320)
+    }
+    updateStars()
+    save()
+  }
+  function activate(path:string) {
+    current=path
+    if(path && !tabs.some(t=>t.path===path)) tabs.push({path,pin:false})
+    if(!path && tabs.length) {
+      if(!tabs.some(t=>!t.path)) tabs.push({path:'',pin:false})
+    }
+    paint()
+  }
+  function choose(index:number,scroll=true) {
+    if(!rows.length) return
+    selected=(index+rows.length)%rows.length
+    list.querySelector('[aria-current]')?.removeAttribute('aria-current')
+    const row=list.children[selected]
+    if(!row) return
+    row.setAttribute('aria-current','true')
+    if(scroll) row.scrollIntoView({block:'nearest'})
+  }
+  async function go(other=false) {
+    const row=rows[selected]
+    if(!row) return
+    const query=input.value.trim()
+    dialog.close()
+    if((other||right) && document.body.classList.contains('focused')) document.body.classList.remove('focused')
+    if((other||right) && row.path && !row.directory && !row.mark) return actions.compare(row.path)
+    await actions.open(row.path)
+    if(current!==row.path) return
+    if(row.mark) actions.jump(row.mark)
+    else if(row.nth!==undefined) actions.locate(query,row.nth)
+  }
+  function render() {
+    list.replaceChildren()
+    const query=input.value.trim().toLowerCase()
+    for (const [index,row] of rows.entries()) {
+      const {path,directory,snippet,mark}=row
+      const line=el('div','','hit')
+      const button=el('button')
+      const text=el('span')
+      const name=nameOf(path)
+      const parent=path.split('/').slice(-3,-1).join(' / ')
+      const first=el('strong',mark?.note||mark?.quote||name)
+      const desc=el('small')
+      const content=mark ? name+'　·　'+mark.quote : snippet||parent||'/'
+      const offset=query ? content.toLowerCase().indexOf(query) : -1
+      if(offset>=0) desc.append(content.slice(0,offset),el('mark',content.slice(offset,offset+query.length)),content.slice(offset+query.length))
+      else desc.textContent=content
+      text.append(first,desc)
+      const glyph=el('i')
+      glyph.append(icon(directory?'Folder':mark?.bookmark?'Bookmark':mark?'Highlighter':'FileText',18))
+      if(mark) glyph.dataset.color=mark.color
+      button.append(glyph,text)
+      button.title=path
+      button.onclick=e=>{selected=index;void go(e.altKey)}
+      line.onmousemove=()=>choose(index,false)
+      line.append(button)
+      if(mark) line.append(control('Pencil','编辑批注',()=>{dialog.close();actions.edit(mark)}))
+      else if(mode==='stars') line.append(control('Star','取消收藏',()=>star(path),16))
+      else if(!right) line.append(control('Columns2','在右侧阅读',()=>{selected=index;void go(true)}))
+      list.append(line)
+    }
+    if(!rows.length) {
+      const empty=el('div','','no-results')
+      empty.append(icon(mode==='notes'?'BookMarked':mode==='stars'?'Star':'FileSearch',28),
+        el('strong',query?'没有找到匹配内容':mode==='global'?'输入关键词搜索正文':mode==='notes'?'选中文字即可高亮或写批注':mode==='stars'?'点文件名旁的星标即可收藏':'打开一个文件夹开始阅读'))
+      if(!query && mode==='quick') {const add=el('button','打开文件夹');add.dataset.action='folder';add.onclick=()=>dialog.close();empty.append(add)}
+      list.append(empty)
+    }
+    list.scrollTop=0
+    choose(0)
+    $('#palette .filters span').textContent=rows.length ? rows.length+(rows.length===100?'+':'')+' 项':''
+    hints.textContent=right?'选择右侧文档　　↑ ↓  选择　　 ↵  对照':mode==='notes'?'↑ ↓  选择　　 ↵  回到原文　　 ✎  编辑批注':'↑ ↓  选择　　 ↵  打开　　 ⌥ ↵  分栏对照'
+  }
+  function refresh(delay=0) {
+    const id=++serial
+    clearTimeout(timer)
+    rows=[]
+    list.replaceChildren()
+    const key=input.value.trim().toLowerCase()
+    const local=mode==='stars'||mode==='notes'
+    if(local) {
+      rows=(mode==='stars'?stars:actions.marks().map(mark=>({path:mark.path,mark} as Row)))
+        .filter(r=>[r.path,r.mark?.quote,r.mark?.note].join(' ').toLowerCase().includes(key))
+      render()
+      return
+    }
+    if(!key && mode==='global') return render()
+    $('#palette .filters span').textContent='搜索中…'
+    timer=window.setTimeout(async()=>{
+      const result=await window.reader.search(key,mode==='global',[...tabs,...stars.filter(s=>!s.directory)].map(t=>t.path))
+      if(id!==serial) return
+      rows=result
+      render()
+    },delay)
+  }
+  function set(m:Mode) {
+    mode=m
+    input.placeholder=({quick:'输入文件名，支持模糊匹配',global:'在文件夹和最近文档中搜索正文',stars:'搜索收藏的文件或文件夹',notes:'搜索书签、摘录和批注'})[mode]
+    for(const b of dialog.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
+      b.ariaPressed=String(b.dataset.mode===mode)
+      b.hidden=right && ['stars','notes'].includes(b.dataset.mode!)
+      b.onclick=()=>set(b.dataset.mode as Mode)
+    }
+    input.focus()
+    refresh()
+  }
+  input.oninput=()=>refresh(130)
+  dialog.onkeydown=e=>{
+    if(e.isComposing) return
+    if(e.key==='ArrowDown'||e.key==='ArrowUp') {e.preventDefault();choose(selected+(e.key==='ArrowUp'?-1:1))}
+    if(e.key==='Enter' && e.target===input) {e.preventDefault();void go(e.altKey)}
+    if(e.key==='Tab' && (e.ctrlKey||e.metaKey)) {e.preventDefault();set(mode==='quick'?'global':'quick')}
+  }
+  dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
+  $('#close-palette').onclick=()=>dialog.close()
+  dialog.onclose=()=>{serial++;clearTimeout(timer);window.reader.cancelSearch()}
+  function show(m:Mode,split=false) {
+    right=split
+    input.value=''
+    dialog.showModal()
+    set(m)
+  }
+  return {show,activate,star,isStar,save,close:()=>close(current),cycle:(by:number)=>{
+    if(tabs.length>1) void actions.open(tabs[(tabs.findIndex(t=>t.path===current)+by+tabs.length)%tabs.length].path)
+  }}
+}

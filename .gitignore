@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Moyue app, build products and local test output
+node_modules/
+release/
+.build/
+.DS_Store
+test-results/

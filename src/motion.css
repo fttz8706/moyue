@@ -1,0 +1,56 @@
+/* Feedback is tied to an action. The reading surface stays still at rest. */
+.ink-response{position:fixed;pointer-events:none;overflow:hidden;z-index:99}
+.ink-response span{position:absolute;border-radius:50%;background:var(--accent)}
+@property --beam-angle {syntax:"<angle>";inherits:false;initial-value:14deg}
+#drop{border:none;background:color-mix(in srgb,var(--paper) 84%,transparent);box-shadow:inset 0 0 60px color-mix(in srgb,var(--accent) 9%,transparent)}
+#drop::before,#find::before{
+  content:'';position:absolute;pointer-events:none;border-radius:inherit;padding:1.5px;inset:-1px;
+  background:conic-gradient(from var(--beam-angle),transparent 6%,#79c8b6 15%,#d8b574 21%,transparent 35%,transparent 57%,#5eab98 68%,#9ec4cd 73%,transparent 85%);
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+  opacity:0;
+}
+#drop::before{padding:3px;opacity:1}
+#drop svg{padding:14px;width:74px;height:74px;background:var(--selected);border-radius:22px}
+#menu{transform-origin:90% 0}
+#menu.recent{transform-origin:0 24px}
+#menu.settings{transform-origin:72% 100%}
+#menu.file{transform-origin:20px 0}
+#find{transform-origin:60% 0}
+.toc-row[aria-current]{background:none;isolation:isolate}
+.toc-row[aria-current]::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:7px;background:var(--selected)}
+.toc-row[aria-current]:hover{background:none}
+#sidebar .toc-row button:hover{color:var(--accent)}
+@media(prefers-reduced-motion:no-preference) {
+  #drop::before{animation:beam 2.3s linear infinite}
+  #find:focus-within::before{animation:beam 1.3s ease-in-out,glimmer 1.3s ease-out}
+  #drop svg{animation:float-up 1.9s ease-in-out infinite}
+  .floating:not([hidden]){animation:unfold 220ms cubic-bezier(.22,.85,.16,1)}
+  #toast:not([hidden]){animation:notify 230ms cubic-bezier(.22,.85,.2,1.16)}
+  button{transition:background .14s,color .14s,scale .22s cubic-bezier(.17,1.5,.39,1)}
+  button:not(:disabled):active{scale:.95;transition-duration:.08s}
+  .nav button:active,.toc-row .toc-link:active,#filename:active,.item:active{scale:.984}
+  .twist svg{transition:transform .22s ease}
+  .settings input::after{transition:left 200ms cubic-bezier(.22,.85,.2,1.16)}
+  .settings input{transition:background 170ms}
+  .themes button[aria-pressed=true],.segments button[aria-pressed=true]{animation:settle .32s ease-out}
+  .toc-row[aria-current]::before{animation:track 220ms cubic-bezier(.25,.74,.2,1)}
+  .code-head .done svg{animation:settle .38s ease-out;color:var(--accent)}
+  .code-head .done svg path{stroke-dasharray:28;animation:draw-check .28s ease-out}
+  #preview[open]{animation:veil .21s ease-out}
+  #preview[open] .zoom{animation:notify .27s ease-out}
+  #drop:not([hidden]){animation:veil .22s ease-out}
+  #brandbar [data-action=settings] svg{transition:rotate .35s ease}
+  #brandbar [data-action=settings]:hover svg{rotate:52deg}
+  header .right button:hover svg,.side-top button:hover svg{scale:1.055}
+  header svg,.side-top svg{transition:scale .2s ease}
+}
+@keyframes beam{to{--beam-angle:374deg}}
+@keyframes glimmer{0%,100%{opacity:0}20%,58%{opacity:.93}}
+@keyframes float-up{0%,100%{translate:0 0}48%{translate:0 -6px}}
+@keyframes unfold{from{opacity:0;scale:.952;translate:0 -3px}to{opacity:1;scale:1;translate:none}}
+@keyframes veil{from{opacity:.16}to{opacity:1}}
+@keyframes notify{from{opacity:.08;translate:0 8px}to{opacity:1;translate:none}}
+@keyframes track{from{translate:0 var(--from,0px);opacity:.45}to{translate:none;opacity:1}}
+@keyframes settle{0%{scale:.91}60%{scale:1.035}100%{scale:1}}
+@keyframes draw-check{from{stroke-dashoffset:28}to{stroke-dashoffset:0}}
+@media print{.ink-response{display:none}}

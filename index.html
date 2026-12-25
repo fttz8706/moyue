@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob: https:; font-src 'self' data:; connect-src blob:; frame-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>墨阅</title>
+  <script type="module" src="./src/app.ts"></script>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="drag side-top">
+      <button data-action="sidebar" title="隐藏侧边栏  ⌘\" aria-label="隐藏侧边栏"><i data-icon="PanelLeft" data-size="19"></i></button>
+    </div>
+    <div class="nav">
+      <button class="quick" data-action="quick" title="快速打开或全文搜索  ⌘K"><i data-icon="Search" data-size="16"></i>搜索文档<span class="keys">⌘ K</span></button>
+      <div class="launch">
+        <button data-action="open" title="打开文件  ⌘O"><i data-icon="FileText" data-size="16"></i>打开文件</button>
+        <button data-action="folder" title="打开文件夹  ⌥⌘O"><i data-icon="FolderPlus" data-size="17"></i>文件夹</button>
+      </div>
+      <div class="library">
+        <button data-action="recent" title="最近打开  ⇧⌘O"><i data-icon="History" data-size="16"></i>最近</button>
+        <button data-action="stars" title="我的收藏"><i data-icon="Star" data-size="16"></i>收藏</button>
+        <button data-action="notes" title="书签与批注  ⇧⌘M"><i data-icon="BookMarked" data-size="16"></i>批注</button>
+      </div>
+    </div>
+    <div id="side-content">
+      <section id="folder-panel" hidden>
+        <div id="folder-title">文件夹
+          <button id="refresh-folders" title="刷新文件夹" aria-label="刷新文件夹"><i data-icon="RefreshCw" data-size="14"></i></button>
+          <button id="fold-folders" title="折叠文件夹" aria-label="折叠文件夹"><i data-icon="ChevronsDownUp" data-size="16"></i></button>
+        </div>
+        <nav id="folders" aria-label="文件夹"></nav>
+      </section>
+      <div id="outline-title">
+        <button id="toggle-outline" aria-expanded="true" aria-controls="outline">文档大纲<i data-icon="ChevronDown" data-size="13"></i></button>
+        <button id="collapse" title="折叠全部" aria-label="折叠全部"><i data-icon="ChevronsDownUp" data-size="16"></i></button></div>
+      <nav id="outline" aria-label="文档大纲"></nav>
+      <div id="scenery"></div>
+    </div>
+    <div id="brandbar">
+      <button data-action="guide" title="查看快速入门"><span id="logo"></span>墨阅</button>
+      <button data-action="settings" title="设置  ⌘," aria-label="设置"><i data-icon="Settings" data-size="18"></i></button>
+    </div>
+  </aside>
+  <section id="reader">
+    <header class="drag">
+      <div class="tools">
+        <button id="show-side" data-action="sidebar" title="显示侧边栏  ⌘\" aria-label="显示侧边栏"><i data-icon="PanelLeft" data-size="19"></i></button>
+        <button data-action="back" title="后退  ⌘[" aria-label="后退" disabled><i data-icon="ChevronLeft" data-size="20"></i></button>
+        <button data-action="forward" title="前进  ⌘]" aria-label="前进" disabled><i data-icon="ChevronRight" data-size="20"></i></button>
+        <span class="divider"></span>
+      </div>
+      <button id="filename" data-menu="file"><i data-icon="FileText" data-size="17"></i><span></span><i data-icon="ChevronDown" data-size="13"></i></button>
+      <button data-action="star" aria-label="收藏文件" title="收藏文件"><i data-icon="Star" data-size="16"></i></button>
+      <div class="tools right">
+        <button data-action="split" aria-label="分栏对照" title="分栏对照  ⌥⌘S"><i data-icon="Columns2" data-size="18"></i></button>
+        <button data-action="find" title="查找  ⌘F" aria-label="查找"><i data-icon="Search" data-size="19"></i></button>
+        <button class="aa" data-action="appearance" title="阅读样式  ⌘T" aria-label="阅读样式">Aa</button>
+        <button data-action="focus" title="专注阅读  ⇧⌘F" aria-label="专注阅读"><i data-icon="Maximize" data-size="17"></i></button>
+        <span class="divider"></span>
+        <button data-menu="export" title="导出与打印" aria-label="导出与打印"><i data-icon="Share" data-size="19"></i></button>
+        <button data-menu="more" title="更多" aria-label="更多"><i data-icon="Ellipsis" data-size="21"></i></button>
+      </div>
+    </header>
+    <div id="panes"><div id="primary">
+    <nav id="tabs" aria-label="已打开的标签页" hidden></nav>
+    <main tabindex="0" aria-label="阅读区"><article></article></main>
+    <div id="map" hidden><canvas></canvas><b></b><span></span></div>
+    </div>
+    <div id="compare" hidden>
+      <div id="compare-head"><i data-icon="Columns2" data-size="15"></i><button id="compare-name"></button>
+      <button id="swap" title="交换左右文档" aria-label="交换左右文档"><i data-icon="ArrowLeftRight" data-size="15"></i></button>
+      <button data-action="split" title="关闭分栏" aria-label="关闭分栏"><i data-icon="X" data-size="16"></i></button></div>
+      <div id="secondary" tabindex="0"><article></article></div>
+    </div></div>
+    <footer>
+      <span><i data-icon="BookOpen" data-size="14"></i><span id="count"></span></span>
+      <span><i data-icon="Clock3" data-size="13"></i><span id="time"></span></span>
+      <button data-action="bookmark" title="在此添加书签  ⌘D" aria-label="添加书签"><i data-icon="Bookmark" data-size="14"></i></button>
+      <div class="progress"><div></div></div><span id="percent">0%</span>
+      <button data-action="top" title="回到顶部  ⌘↑" aria-label="回到顶部"><i data-icon="ArrowUp" data-size="15"></i></button>
+    </footer>
+  </section>
+  <div id="focus-tools" class="drag"><button data-action="focus" aria-label="退出专注阅读" title="退出专注阅读  Esc"><i data-icon="Minimize" data-size="16"></i></button></div>
+</div>
+<div id="find" class="floating" hidden>
+  <i data-icon="Search" data-size="16"></i>
+  <input type="text" placeholder="查找文档" aria-label="查找文档" autocomplete="off">
+  <button id="case" title="区分大小写" aria-label="区分大小写" aria-pressed="false"><i data-icon="CaseSensitive"></i></button>
+  <output id="results"></output><span class="divider"></span>
+  <button data-action="prev" title="上一个  ⇧↵" aria-label="上一个"><i data-icon="ChevronUp"></i></button>
+  <button data-action="next" title="下一个  ↵" aria-label="下一个"><i data-icon="ChevronDown"></i></button>
+  <button id="close-find" title="关闭  Esc" aria-label="关闭查找"><i data-icon="X" data-size="16"></i></button>
+</div>
+<div id="menu" class="floating" hidden></div>
+<dialog id="preview" aria-label="图片预览">
+  <div class="canvas"><img alt=""></div>
+  <div class="zoom"><button id="img-prev" aria-label="上一张"><i data-icon="ChevronLeft"></i></button><span id="img-count"></span><button id="img-next" aria-label="下一张"><i data-icon="ChevronRight"></i></button><button id="out" aria-label="缩小"><i data-icon="ZoomOut"></i></button>
+    <button id="scale" title="适应窗口">100%</button>
+    <button id="in" aria-label="放大"><i data-icon="ZoomIn"></i></button>
+    <span class="divider"></span><button id="close-preview" aria-label="关闭预览"><i data-icon="X"></i></button></div>
+</dialog>
+<dialog id="palette" aria-label="文档库">
+  <div class="query"><i data-icon="Search" data-size="21"></i><input placeholder="输入文件名，支持模糊匹配" aria-label="搜索文档" maxlength="200" autocomplete="off"><button id="close-palette">esc</button></div>
+  <div class="filters"><button data-mode="quick">文件</button><button data-mode="global">全文</button><button data-mode="stars">收藏</button><button data-mode="notes">书签与批注</button><span></span></div>
+  <div id="hits"></div><div id="hints"></div>
+</dialog>
+<div id="excerpt" class="glass" hidden></div>
+<div id="selection" class="glass" hidden></div>
+<dialog id="note" class="sheet"></dialog>
+<dialog id="wide"><div><i data-icon="Columns2"></i>表格视图<span>点击单元格复制</span><button aria-label="关闭表格"><i data-icon="X"></i></button></div><article></article></dialog>
+<div id="drop" hidden><i data-icon="FolderOpen" data-size="42"></i>松开以打开文档或文件夹</div>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
