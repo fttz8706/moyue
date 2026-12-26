@@ -1,12 +1,16 @@
 export const markdownExtensions = ['md', 'markdown', 'mdown', 'mkd', 'mkdn', 'mdwn', 'mdtxt']
 export const extensions = [...markdownExtensions,'txt']
-export type Hit = {path:string,snippet?:string,nth?:number}
+export type Hit = {path:string,snippet?:string,nth?:number,term?:string}
+export type SearchOptions = {scope?:string,allWords?:boolean}
+export type FolderSort = 'name'|'size'|'modified'
+export type FolderCounts = {counts:[string,number][],partial:boolean}
 export type Command = 'quick' | 'global' | 'star' | 'stars' | 'notes' | 'bookmark' | 'split' | 'closeTab' |
+  'home' | 'later' | 'reopen' |
   'html' | 'png' | 'share' | 'editor' | 'VSCode' | 'Cursor' | 'Typora' | 'TextEdit' |
   'open' | 'folder' | 'recent' | 'guide' | 'reload' | 'find' | 'next' | 'prev' | 'source' |
   'settings' | 'appearance' | 'back' | 'forward' | 'sidebar' | 'focus' | 'print' | 'pdf' |
   'larger' | 'smaller' | 'resetSize' | 'reveal' | 'copyPath' | 'copyText' | 'top'
-export type Action = {command: Command} | {path: string} | {changed: string} | {folderChanged:string}
+export type Action = {command: Command} | {path: string} | {changed: string} | {folderChanged:string,structure:boolean}
 export type OpenRequest = {kind:'picker' | 'guide' | 'folder'} | {kind:'path'|'link', path:string}
 export interface DocumentData {
   path: string
@@ -14,26 +18,31 @@ export interface DocumentData {
   text: string
   encoding: string
   modified: number
+  truncated?:boolean
 }
-export interface FolderEntry {path:string, name:string, directory:boolean}
+export interface FolderEntry {path:string, name:string, directory:boolean, size?:number, modified?:number}
 export type DirectoryResult = {entries:FolderEntry[]} | {error:string}
 export type OpenResult = {folders:string[]} | {file: DocumentData, recent: string[]} | {error: string} | null
 export interface ReaderBridge {
   fonts():Promise<string[]>
-  search(query:string,body:boolean,paths:string[]):Promise<Hit[]>
+  search(query:string,body:boolean,paths:string[],options?:SearchOptions):Promise<Hit[]>
   cancelSearch():void
   clearSearch():void
   excerpt(path:string,link:boolean):Promise<{name:string,title:string,snippet:string}|null>
   peek(path:string,link?:boolean,base?:string):Promise<DocumentData|null>
+  quickLook(path:string):Promise<DocumentData|null>
   saveSession(paths:string[]):void
   editor(app:string):Promise<boolean>
   share():void
   exportPage(format:'png'|'html',html:string):Promise<string>
+  exportNotes(markdown:string):Promise<string>
   translate(text:string,lang:'zh'|'en',local:boolean):Promise<string>
-  start(restore:boolean): Promise<string>
+  start(restore:boolean): Promise<{path:string|null,explicit:boolean,recent:string[]}>
+  showHome(shown:boolean):void
   mounted():void
   roots():Promise<string[]>
-  listFolder(path:string):Promise<DirectoryResult>
+  listFolder(path:string,details?:boolean):Promise<DirectoryResult>
+  folderCounts(enabled:boolean):Promise<FolderCounts|null>
   closeFolder(path:string):void
   watchVisible(paths:string[]):void
   open(request: OpenRequest): Promise<OpenResult>

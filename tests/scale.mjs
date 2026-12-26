@@ -63,9 +63,9 @@ try {
     '> 引用中的**深层**文字\n\n| 树梢 | 清风 |\n| --- | --- |\n| 林间 | 小路 |\n')
   const args=[process.env.TEST_ASAR||'.','--user-data-dir='+join(dir,'settings'),c]
   if(process.platform==='linux')args.push('--no-sandbox','--disable-gpu')
-  app=await _electron.launch({args,timeout:45000})
+  app=await _electron.launch({args,timeout:Number(process.env.MOYUE_TEST_TIMEOUT)||45000})
   p=await app.firstWindow()
-  p.setDefaultTimeout(15000)
+  p.setDefaultTimeout(Number(process.env.MOYUE_TEST_TIMEOUT)||15000)
   p.on('pageerror',e=>errors.push(String(e)))
   p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())})
   await title('ExportOnly')

@@ -12,6 +12,7 @@
 <div id="app">
   <aside id="sidebar">
     <div class="drag side-top">
+      <button data-action="home" id="show-home" title="阅读主页  ⇧⌘H" aria-label="阅读主页"><i data-icon="House" data-size="17"></i>主页</button>
       <button data-action="sidebar" title="隐藏侧边栏  ⌘\" aria-label="隐藏侧边栏"><i data-icon="PanelLeft" data-size="19"></i></button>
     </div>
     <div class="nav">
@@ -29,6 +30,7 @@
     <div id="side-content">
       <section id="folder-panel" hidden>
         <div id="folder-title">文件夹
+          <button id="sort-folders" popovertarget="folder-options" title="排序与显示" aria-label="排序与显示"><i data-icon="ArrowUpDown" data-size="15"></i></button>
           <button id="refresh-folders" title="刷新文件夹" aria-label="刷新文件夹"><i data-icon="RefreshCw" data-size="14"></i></button>
           <button id="fold-folders" title="折叠文件夹" aria-label="折叠文件夹"><i data-icon="ChevronsDownUp" data-size="16"></i></button>
         </div>
@@ -46,6 +48,7 @@
     </div>
   </aside>
   <section id="reader">
+    <section id="home" hidden aria-label="阅读主页" tabindex="-1"></section>
     <header class="drag">
       <div class="tools">
         <button id="show-side" data-action="sidebar" title="显示侧边栏  ⌘\" aria-label="显示侧边栏"><i data-icon="PanelLeft" data-size="19"></i></button>
@@ -96,6 +99,32 @@
   <button id="close-find" title="关闭  Esc" aria-label="关闭查找"><i data-icon="X" data-size="16"></i></button>
 </div>
 <div id="menu" class="floating" hidden></div>
+<div id="folder-options" popover class="floating">
+  <strong>排序方式</strong>
+  <button data-sort="name">名称</button>
+  <button data-sort="modified">修改时间</button>
+  <button data-sort="size">文件大小</button>
+  <hr>
+  <button data-sort-direction></button>
+  <hr>
+  <label>显示文档总数<input type="checkbox" id="folder-counts"></label>
+  <label>隐藏空文件夹<input type="checkbox" id="folder-hide-empty"></label>
+  <small>子目录中的文档也计入总数。</small>
+</div>
+<dialog id="quick-look" aria-label="快速预览">
+  <div class="peek-title">
+    <button id="peek-close" title="关闭预览  空格" aria-label="关闭预览"><i data-icon="X" data-size="17"></i></button>
+    <strong></strong>
+    <span></span>
+    <button id="peek-back" title="上一份文档" aria-label="上一份文档"><i data-icon="ChevronLeft"></i></button>
+    <button id="peek-next" title="下一份文档" aria-label="下一份文档"><i data-icon="ChevronRight"></i></button>
+  </div>
+  <div class="peek-body" tabindex="0"><article></article></div>
+  <div class="peek-bottom">
+    <span role="status"></span>
+    <button id="peek-open">打开文档<i data-icon="CornerDownLeft" data-size="14"></i></button>
+  </div>
+</dialog>
 <dialog id="preview" aria-label="图片预览">
   <div class="canvas"><img alt=""></div>
   <div class="zoom"><button id="img-prev" aria-label="上一张"><i data-icon="ChevronLeft"></i></button><span id="img-count"></span><button id="img-next" aria-label="下一张"><i data-icon="ChevronRight"></i></button><button id="out" aria-label="缩小"><i data-icon="ZoomOut"></i></button>
@@ -106,6 +135,8 @@
 <dialog id="palette" aria-label="文档库">
   <div class="query"><i data-icon="Search" data-size="21"></i><input placeholder="输入文件名，支持模糊匹配" aria-label="搜索文档" maxlength="200" autocomplete="off"><button id="close-palette">esc</button></div>
   <div class="filters"><button data-mode="quick">文件</button><button data-mode="global">全文</button><button data-mode="stars">收藏</button><button data-mode="notes">书签与批注</button><span></span></div>
+  <div id="refine" hidden></div>
+  <div id="recent-queries" hidden></div>
   <div id="hits"></div><div id="hints"></div>
 </dialog>
 <div id="excerpt" class="glass" hidden></div>

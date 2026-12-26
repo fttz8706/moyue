@@ -1,6 +1,6 @@
 import {reveal} from './motion'
 export function previewer() {
-  const dialog = document.querySelector('dialog')!
+  const dialog = document.querySelector<HTMLDialogElement>('#preview')!
   const canvas = dialog.querySelector<HTMLElement>('.canvas')!
   const image = dialog.querySelector('img')!
   const scale = dialog.querySelector<HTMLButtonElement>('#scale')!

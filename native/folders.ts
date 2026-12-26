@@ -1,21 +1,39 @@
 import { watch, type FSWatcher } from 'node:fs'
-import { readdir, realpath, stat } from 'node:fs/promises'
+import { readdir, realpath, stat, lstat } from 'node:fs/promises'
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { markdownExtensions, type DirectoryResult, type FolderEntry } from './shared'
+import { markdownExtensions, type DirectoryResult, type FolderEntry, type FolderCounts } from './shared'
 
 const collator = new Intl.Collator('zh-Hans-CN', {numeric:true,sensitivity:'base'})
 export const isMarkdown = (path:string) => markdownExtensions.includes(extname(path).slice(1).toLowerCase())
 const bundle = /\.(app|framework|bundle|photoslibrary|rtfd|pages|numbers|key|xcodeproj|xcworkspace)$/i
 
-// Read one level at a time. Do not follow child symlinks or enter macOS packages.
-export async function folderEntries(path:string):Promise<FolderEntry[]> {
+const skipDirectory=(name:string)=>name.startsWith('.') || bundle.test(name)
+// Keep the search, listing and count rules in one place. Counts never read file contents.
+async function childrenOf(path:string) {
   const children = await readdir(path,{withFileTypes:true})
+  return children.filter(c=>c.isDirectory() ? !skipDirectory(c.name) : c.isFile() && isMarkdown(c.name))
+}
+
+// Only request metadata for size/date sorting. Limit concurrent operations even
+// for a large folder, and stop scheduling work once its listing was superseded.
+export async function folderEntries(path:string,details=false,live=()=>true):Promise<FolderEntry[]> {
+  const children = await childrenOf(path)
   const entries:FolderEntry[] = []
   for (const child of children) {
     const directory = child.isDirectory()
-    if (directory ? child.name.startsWith('.') || bundle.test(child.name) :
-      !child.isFile() || !isMarkdown(child.name)) continue
     entries.push({path:join(path,child.name), name:child.name, directory})
+  }
+  if(details) {
+    let next=0
+    async function inspect() {
+      while(next<entries.length && live()) {
+        const entry=entries[next++]
+        if(entry.directory) continue
+        const info=await lstat(entry.path).catch(()=>null)
+        if(info?.isFile()) {entry.size=info.size;entry.modified=info.mtimeMs}
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(8,entries.length)},inspect))
   }
   return entries.sort((a,b) => Number(b.directory)-Number(a.directory) || collator.compare(a.name,b.name) ||
     a.name.localeCompare(b.name))
@@ -30,8 +48,12 @@ export class Folders {
   private readonly roots = new Set<string>()
   private readonly watches = new Map<string,FSWatcher>()
   private readonly timers = new Map<string,ReturnType<typeof setTimeout>>()
+  private readonly listings=new Map<string,symbol>()
+  private visible=new Set<string>()
+  private counted=new Set<string>()
+  private generation=0
 
-  constructor(saved:unknown, private changed:(path:string)=>void) {
+  constructor(saved:unknown, private changed:(path:string,structure:boolean)=>void) {
     if (Array.isArray(saved)) for (const path of saved) {
       if (typeof path === 'string' && isAbsolute(path)) this.roots.add(resolve(path))
     }
@@ -50,8 +72,10 @@ export class Folders {
   }
 
   remove(root:string) {
+    this.generation++
     this.roots.delete(root)
     for (const path of this.watches.keys()) if (!this.contains(path)) this.stop(path)
+    for (const path of this.listings.keys()) if (!this.contains(path)) this.listings.delete(path)
   }
 
   private contains(path:string) {
@@ -62,28 +86,94 @@ export class Folders {
     return this.contains(path) && isMarkdown(path) && await realpath(path) === path
   }
 
-  async list(path:string):Promise<DirectoryResult> {
+  // A scoped search may only start in a listed root or a browsable descendant.
+  // SearchIndex checks the resolved path again before it enters any directory.
+  allowsScope(path:string) {
+    return this.contains(path) && resolve(path)===path && this.paths().some(root=>
+      inside(root,path) && (path===root || !relative(root,path).split(sep).some(skipDirectory)))
+  }
+
+  async list(path:string,details=false):Promise<DirectoryResult> {
+    const token=Symbol()
+    this.listings.set(path,token)
     try {
-      if (!this.contains(path) || await realpath(path) !== path)
+      if (!this.allowsScope(path) || await realpath(path) !== path || !this.contains(path))
         return {error:'请重新打开此文件夹'}
-      if (!this.watches.has(path) && this.contains(path)) this.subscribe(path)
-      return {entries:await folderEntries(path)}
+      if (!this.watches.has(path)) this.subscribe(path)
+      return {entries:await folderEntries(path,details,()=>this.listings.get(path)===token)}
     } catch (e) {
-      this.stop(path)
+      if(this.listings.get(path)===token) this.stop(path)
       const code = (e as NodeJS.ErrnoException).code
       if (code === 'ENOENT' || code === 'ENOTDIR') return {error:'文件夹已移动或删除'}
       return {error:'无法访问，请检查文件夹权限'}
+    } finally {
+      if(this.listings.get(path)===token) this.listings.delete(path)
     }
+  }
+
+  // Optional recursive counts. An unknown or inaccessible subtree is never
+  // classified as empty. Duplicate/nested roots share a single traversal.
+  async counts(enabled:boolean):Promise<FolderCounts|null> {
+    const id=++this.generation
+    if(!enabled) {
+      this.counted.clear()
+      this.prune()
+      return null
+    }
+    const queued=new Set(this.paths()),queue=[...queued]
+    const totals=new Map<string,{direct:number,children:string[]}>()
+    const tracked=new Set<string>()
+    let partial=false
+    const visit=async(path:string)=>{
+      if(await realpath(path).catch(()=>null)!==path) {partial=true;return}
+      if(id!==this.generation) return
+      if(tracked.size<256) {
+        tracked.add(path)
+        this.counted.add(path)
+        if(!this.watches.has(path)) this.subscribe(path)
+        if(!this.watches.has(path)) partial=true
+      } else partial=true
+      const entries=await childrenOf(path).catch(()=>null)
+      if(!entries) {partial=true;return}
+      const children:string[]=[]
+      for(const child of entries) if(child.isDirectory()) {
+        const dir=join(path,child.name)
+        children.push(dir)
+        if(!queued.has(dir)) {queued.add(dir);queue.push(dir)}
+      }
+      totals.set(path,{direct:entries.length-children.length,children})
+    }
+    for(let i=0;i<queue.length;) {
+      if(id!==this.generation) return null
+      const batch=queue.slice(i,i+6)
+      i+=batch.length
+      await Promise.all(batch.map(visit))
+    }
+    if(id!==this.generation) return null
+    this.counted=tracked
+    this.prune()
+    const counts=new Map<string,number>()
+    for(const path of queue.sort((a,b)=>b.length-a.length)) {
+      const info=totals.get(path)
+      if(info && info.children.every(p=>counts.has(p)))
+        counts.set(path,info.children.reduce((sum,p)=>sum+counts.get(p)!,info.direct))
+    }
+    return {counts:[...counts],partial}
   }
 
   private subscribe(path:string) {
     try {
+      // Some file systems send a rename followed by write notifications for
+      // the same save. Preserve the structural change across the whole burst.
+      let structure=false
       const watcher = watch(path,{persistent:false}, (event,name) => {
         if (event === 'change' && name && !isMarkdown(name)) return
+        structure ||= event==='rename' || !name
         clearTimeout(this.timers.get(path))
         this.timers.set(path,setTimeout(()=>{
           this.timers.delete(path)
-          this.changed(path)
+          this.changed(path,structure)
+          structure=false
         },160))
       })
       watcher.on('error',()=>this.stop(path))
@@ -98,8 +188,13 @@ export class Folders {
     this.timers.delete(path)
   }
 
+  private prune() {
+    for (const path of this.watches.keys()) if (!this.visible.has(path) && !this.counted.has(path)) this.stop(path)
+  }
+
   keepVisible(paths:string[]) {
-    const visible = new Set(paths)
-    for (const path of this.watches.keys()) if (!visible.has(path)) this.stop(path)
+    this.visible=new Set(paths)
+    this.prune()
+    for(const path of this.listings.keys()) if(!this.visible.has(path)) this.listings.delete(path)
   }
 }

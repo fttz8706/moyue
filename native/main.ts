@@ -2,14 +2,14 @@ import { execFile } from 'node:child_process'
 import { installedFonts } from './fonts'
 import { SearchClient } from './search-client'
 import { summary } from './search-summary'
-import { windowBounds,exportPage,translate } from './services'
+import { windowBounds,exportPage,exportNotes,translate } from './services'
 import { app, ShareMenu, BrowserWindow, dialog, ipcMain, Menu, shell, clipboard, session, nativeTheme, type MenuItemConstructorOptions } from 'electron'
 import { watchFile, unwatchFile, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { writeFile, stat, realpath } from 'node:fs/promises'
 import { join, parse, extname, isAbsolute } from 'node:path'
 import { readDocument, readImage, recentFiles, linkedPath, safeExternal, isDocument } from './files'
 import { Folders } from './folders'
-import { extensions, type Action, type Command, type OpenRequest, type OpenResult } from './shared'
+import { extensions, type Action, type Command, type OpenRequest, type OpenResult, type SearchOptions } from './shared'
 
 app.setName('墨阅')
 let win: BrowserWindow | null = null
@@ -17,6 +17,7 @@ let pending = process.argv.slice(app.isPackaged ? 1 : 2).find(p => !p.startsWith
 let ready = false
 let deferred: Command | undefined
 let current = ''
+let homeVisible=false
 let recent: string[] = []
 let revision = 0
 const allowed = new Set<string>()
@@ -36,11 +37,15 @@ function savePaths(name:string, paths:string[]) {
   } catch { /* Reading is still available on a read-only profile. */ }
 }
 
+function updateTitle() {
+  win?.setTitle((homeVisible?'阅读主页':current?parse(current).base:'快速入门.md')+' — 墨阅')
+  if(process.platform==='darwin') win?.setRepresentedFilename(homeVisible?'':current)
+}
+
 function watch(path: string) {
   if (current) unwatchFile(current)
   current = path
-  win?.setTitle((path ? parse(path).base : '快速入门.md') + ' — 墨阅')
-  if (process.platform === 'darwin') win?.setRepresentedFilename(path)
+  updateTitle()
   if (path) watchFile(path, {interval:700, persistent:false}, () => {
     if (path === current) send({changed:path})
   })
@@ -132,14 +137,19 @@ async function output(pdf: boolean) {
 }
 
 function registerBridge() {
+  ipcMain.on('home',(_,shown)=>{homeVisible=shown===true;updateTitle()})
   ipcMain.handle('installed-fonts',installedFonts)
   ipcMain.on('cancel-search',()=>searches.cancel())
   ipcMain.on('clear-search',()=>searches.dispose())
-  ipcMain.handle('search',(_,query:string,body:boolean,paths:string[])=>{
+  ipcMain.handle('search',(_,query:string,body:boolean,paths:string[],options?:SearchOptions)=>{
     if (typeof query !== 'string' || !Array.isArray(paths)) return []
-    return searches.run(folders.paths(),[...new Set([...recent,...paths.filter(p=>allowed.has(p))])],query,body)
+    const scope=options?.scope
+    if(scope && !folders.allowsScope(scope)) return []
+    // A scoped query must not leak matching files from other tabs or history.
+    const known=scope ? [] : [...new Set([...recent,...paths.filter(p=>allowed.has(p))])]
+    return searches.run(scope?[scope]:folders.paths(),known,query,body,options?.allWords===true)
   })
-  ipcMain.handle('peek',async (_,path:string,link:boolean,base?:string,preview=false)=>{
+  ipcMain.handle('peek',async (_,path:string,link:boolean,base?:string,preview:boolean|'quick'=false)=>{
     try {
       if(base && !allowed.has(base)) return null
       const target = link ? linkedPath(base||current,path) : path
@@ -147,8 +157,8 @@ function registerBridge() {
         if (!link || (!base && parse(target).dir!==parse(current).dir) ||
             await realpath(target)!==target) return null
       }
-      const doc = await readDocument(target,preview)
-      if(preview) return {name:doc.name,...summary(doc.text)}
+      const doc = await readDocument(target,Boolean(preview))
+      if(preview===true) return {name:doc.name,...summary(doc.text)}
       if (!link || base) allowed.add(target)
       return doc
     } catch { return null }
@@ -169,6 +179,7 @@ function registerBridge() {
     if (current && win && process.platform==='darwin') new ShareMenu({filePaths:[current]}).popup({window:win})
   })
   ipcMain.handle('export-page',(_,format,html)=>win && exportPage(win,current,format,html))
+  ipcMain.handle('export-notes',(_,markdown)=>win ? exportNotes(win,markdown) : '')
   ipcMain.handle('translate',(_,text,lang,local)=>translate(text,lang,local))
 
   ipcMain.handle('start', (_,restore:boolean) => {
@@ -176,19 +187,21 @@ function registerBridge() {
     const path = pending
     pending = ''
     if (path) allowed.add(path)
-    if (path || !restore) return path
+    if (path) return {path,explicit:true,recent}
+    if (!restore) return {path:null,explicit:false,recent}
     try {
       const [active]=JSON.parse(readFileSync(stateFile('active'),'utf8'))
-      if (active==='' || allowed.has(active)) return active
+      if (active==='' || allowed.has(active)) return {path:active,explicit:false,recent}
     } catch { /* Profiles from previous versions use the most recent file. */ }
-    return recent[0] || ''
+    return {path:recent[0] || null,explicit:false,recent}
   })
   ipcMain.on('mounted',() => {
     if (deferred) send({command:deferred})
     deferred = undefined
   })
   ipcMain.handle('roots',() => folders.paths())
-  ipcMain.handle('list-folder',(_,path:string)=>folders.list(path))
+  ipcMain.handle('list-folder',(_,path:string,details:boolean)=>folders.list(path,details===true))
+  ipcMain.handle('folder-counts',(_,enabled:boolean)=>folders.counts(enabled===true))
   ipcMain.on('visible-folders',(_,paths:string[])=>folders.keepVisible(paths))
   ipcMain.on('close-folder',(_,root:string)=>{
     searches.dispose()
@@ -228,7 +241,8 @@ function menu() {
     {label:'文件',submenu:[item('打开文件…','open','CmdOrCtrl+O'),
       item('打开文件夹…','folder','CmdOrCtrl+Alt+O'),item('最近打开','recent','CmdOrCtrl+Shift+O'),
       item('快速打开…','quick','CmdOrCtrl+K'),item('搜索全部文档…','global','CmdOrCtrl+Shift+K'),
-      item('关闭标签页','closeTab','CmdOrCtrl+W'),item('在 Finder 中显示','reveal','CmdOrCtrl+Shift+R'),item('重新载入','reload','CmdOrCtrl+R'),
+      item('关闭标签页','closeTab','CmdOrCtrl+W'),item('重新打开关闭的标签页','reopen','CmdOrCtrl+Shift+T'),
+      item('在 Finder 中显示','reveal','CmdOrCtrl+Shift+R'),item('重新载入','reload','CmdOrCtrl+R'),
       sep,item('导出 PDF…','pdf','CmdOrCtrl+Shift+E'),item('打印…','print','CmdOrCtrl+P'),sep,{role:'close',label:'关闭窗口',accelerator:'CmdOrCtrl+Shift+W'}]},
     {label:'编辑',submenu:[{role:'undo',label:'撤销'},{role:'redo',label:'重做'},sep,{role:'cut',label:'剪切'},
       {role:'copy',label:'拷贝'}, {role:'paste',label:'粘贴'}, {role:'selectAll',label:'全选'},sep,
@@ -238,7 +252,8 @@ function menu() {
       item('书签与批注','notes','CmdOrCtrl+Shift+M'),item('切换源码','source','CmdOrCtrl+/'),item('阅读样式','appearance','CmdOrCtrl+T'),sep,
       item('放大文字','larger','CmdOrCtrl+='),item('缩小文字','smaller','CmdOrCtrl+-'),
       item('实际大小','resetSize','CmdOrCtrl+0'),sep,{role:'togglefullscreen',label:'切换全屏'}]},
-    {label:'前往',submenu:[item('后退','back','CmdOrCtrl+['),item('前进','forward','CmdOrCtrl+]'),item('回到顶部','top','CmdOrCtrl+Up')]},
+    {label:'前往',submenu:[item('阅读主页','home','CmdOrCtrl+Shift+H'),item('加入或移出稍后阅读','later','CmdOrCtrl+Shift+L'),sep,
+      item('后退','back','CmdOrCtrl+['),item('前进','forward','CmdOrCtrl+]'),item('回到顶部','top','CmdOrCtrl+Up')]},
     {label:'窗口',role:'windowMenu'},
     {label:'帮助',role:'help',submenu:[item('快速入门','guide')]}
   ]
@@ -279,8 +294,10 @@ function showWindow() {
     if (current) unwatchFile(current)
     revision++
     searches.dispose()
+    void folders.counts(false)
     folders.keepVisible([])
     current = ''
+    homeVisible=false
     win = null
     ready = false
     deferred = undefined
@@ -299,7 +316,7 @@ app.whenReady().then(() => {
   try { recent = recentFiles(JSON.parse(readFileSync(stateFile(),'utf8'))) } catch { recent = [] }
   let stored:unknown = []
   try { stored = JSON.parse(readFileSync(stateFile('folders'),'utf8')) } catch { /* First launch. */ }
-  folders = new Folders(stored,path=>send({folderChanged:path}))
+  folders = new Folders(stored,(path,structure)=>send({folderChanged:path,structure}))
   try {
     const saved = JSON.parse(readFileSync(stateFile('library'),'utf8'))
     for (const p of saved) if (typeof p==='string' && isAbsolute(p)) allowed.add(p)

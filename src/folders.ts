@@ -2,6 +2,9 @@ import type {DirectoryResult, FolderEntry} from '../native/shared'
 import {icon} from './icons'
 import {rowWindow} from './row-window'
 import {reveal} from './motion'
+import {quickLook} from './quick-look'
+import {arranged,folderOptions} from './folder-options'
+import {control,el} from './ui'
 
 type Group = {root:string, expanded:Set<string>}
 type Line = {group:Group,entry:FolderEntry,depth:number,hint?:string}
@@ -10,7 +13,8 @@ function sameListing(a:DirectoryResult|undefined,b:DirectoryResult) {
   if(!a) return false
   if('error' in a || 'error' in b) return 'error' in a && 'error' in b && a.error===b.error
   return a.entries.length===b.entries.length && a.entries.every((v,i)=>
-    v.name===b.entries[i].name && v.directory===b.entries[i].directory)
+    v.name===b.entries[i].name && v.directory===b.entries[i].directory &&
+    v.modified===b.entries[i].modified && v.size===b.entries[i].size)
 }
 
 const storageKey = 'openFolders'
@@ -25,13 +29,67 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   const toggleOutline = document.querySelector<HTMLButtonElement>('#toggle-outline')!
   const groups = new Map<string,Group>()
   const listings = new Map<string,DirectoryResult>()
+  const ordered = new Map<string,FolderEntry[]>()
   const pending = new Map<string,Promise<void>>()
   let visible = new Set<string>()
   let current = '',drag='',expand=''
+  let counts=new Map<string,number>(),generation=0,scheduled=0
+  const preview=quickLook(openDocument)
+  const {options,status}=folderOptions(previous=>{
+    if(previous.sort!==options.sort || previous.descending!==options.descending) {
+      ordered.clear()
+      if(previous.sort==='name' && options.sort!=='name')
+        for(const path of visible) void read(path)
+      if(options.sort==='name') {
+        // Invalidate metadata requests still in progress when switching back.
+        for(const path of pending.keys()) if(visible.has(path)) void read(path)
+      }
+    }
+    if((previous.counts || previous.hideEmpty)!==(options.counts || options.hideEmpty)) recount()
+    draw()
+  })
+
+  function recount(delay=0) {
+    clearTimeout(scheduled)
+    const id=++generation
+    if(!groups.size || !options.counts && !options.hideEmpty) {
+      if(counts.size || scheduled) void window.reader.folderCounts(false)
+      scheduled=0
+      counts.clear()
+      status(false)
+      return
+    }
+    scheduled=window.setTimeout(async()=>{
+      const result=await window.reader.folderCounts(true)
+      if(id!==generation || !result) return
+      counts=new Map(result.counts)
+      status(result.partial)
+      draw()
+    },delay)
+  }
+
+  function list(path:string) {
+    let values=ordered.get(path)
+    if(!values) {
+      const result=listings.get(path)
+      if(!result || !('entries' in result)) return []
+      values=arranged(result.entries,options)
+      ordered.set(path,values)
+    }
+    return values
+  }
+  function previewFile(group:Group,path:string) {
+    const siblings=list(path.slice(0,path.lastIndexOf('/'))||'/').filter(e=>!e.directory).map(e=>e.path)
+    preview(siblings,path,target=>{
+      const index=rows.findIndex(row=>row.group===group && row.entry.path===target)
+      focusRow(index>=0?index:rows.findIndex(row=>row.group===group))
+    })
+  }
 
   const rows:Line[]=[]
   const viewport=rowWindow(tree,index=>node(rows[index]),{
-    key:i=>rows[i].entry.directory ? undefined : rows[i].group.root+'\0'+rows[i].entry.path
+    key:i=>rows[i].entry.directory ? undefined : rows[i].group.root+'\0'+rows[i].entry.path+
+      (options.sort==='name'?'':'\0'+rows[i].entry.modified+'/'+rows[i].entry.size)
   })
   function focusRow(index:number) {
     viewport.reveal(index)?.querySelector<HTMLButtonElement>('[data-path]')?.focus({preventScroll:true})
@@ -60,6 +118,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       const index=[...groups.keys()].indexOf(path)
       window.reader.closeFolder(path)
       groups.delete(path)
+      recount()
       save()
       draw()
       const remaining=[...groups.values()]
@@ -82,7 +141,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   }
 
   function read(path:string) {
-    const job = window.reader.listFolder(path).then(result=>{
+    const job = window.reader.listFolder(path,options.sort!=='name').then(result=>{
       if (pending.get(path) !== job) return
       pending.delete(path)
       if (!visible.has(path)) {
@@ -91,7 +150,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       }
       const before = listings.get(path)
       listings.set(path,result)
-      if (!sameListing(before,result)) draw()
+      if (!sameListing(before,result)) {ordered.delete(path);draw()}
     })
     pending.set(path,job)
     return job
@@ -139,13 +198,27 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     } else {
       if (path===current) button.setAttribute('aria-current','page')
       button.append(icon('FileText',15))
+      if(options.sort!=='name' && entry.size!==undefined && entry.modified!==undefined)
+        button.title+='\n'+entry.size.toLocaleString()+' 字节 · '+new Date(entry.modified).toLocaleString('zh-CN')
       button.onclick = async event => {
         await openDocument(path,event.altKey)
         if (event.detail===0 && button.isConnected) button.focus({preventScroll:true})
       }
     }
     button.append(label)
+    if(directory && options.counts) {
+      const count=counts.get(path)
+      const total=el('small',count===undefined?'…':String(count),'tree-count')
+      total.title=count===undefined?'正在统计或目录不可用':'含子目录共 '+count+' 篇 Markdown 文档'
+      button.append(total)
+    }
     row.append(button)
+    if(!directory) {
+      const eye=control('Eye','快速预览  空格',()=>previewFile(group,path),14)
+      eye.className='peek-file'
+      eye.tabIndex=-1
+      row.append(eye)
+    }
     if (root) {
       const close = document.createElement('button')
       close.className = 'close-folder'
@@ -186,9 +259,14 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     if(!entry.directory || !group.expanded.has(entry.path)) return
     visible.add(entry.path)
     const result=listings.get(entry.path)
-    if(result && 'entries' in result && result.entries.length) {
-      for(const child of result.entries) collect(group,child,depth+1)
-    } else {
+    const start=rows.length
+    if(result && 'entries' in result) {
+      for(const child of list(entry.path)) {
+        if(child.directory && options.hideEmpty && counts.get(child.path)===0) continue
+        collect(group,child,depth+1)
+      }
+    }
+    if(start===rows.length) {
       const hint=!result?'正在读取…':'error' in result?result.error:'没有 Markdown 文件'
       rows.push({group,entry,depth:depth+1,hint})
     }
@@ -219,12 +297,19 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     fold.ariaLabel = fold.title
     fold.replaceChildren(icon(anyOpen?'ChevronsDownUp':'ChevronsUpDown',16))
     window.reader.watchVisible([...visible])
-    for (const path of listings.keys()) if (!visible.has(path)) listings.delete(path)
+    for (const path of listings.keys()) if (!visible.has(path)) {listings.delete(path);ordered.delete(path)}
     for (const path of visible) if (!listings.has(path) && !pending.has(path)) void read(path)
   }
 
   tree.onkeydown = event => {
     const button = (event.target as Element).closest<HTMLButtonElement>('[data-path]')
+    if(button?.classList.contains('tree-file') && event.key===' ' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.stopPropagation()
+      event.preventDefault()
+      const group=groups.get(button.dataset.root!)
+      if(group && !event.repeat) previewFile(group,button.dataset.path!)
+      return
+    }
     if (!button || event.altKey || event.ctrlKey || event.metaKey ||
       !['Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return
     event.stopPropagation()
@@ -266,6 +351,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   }
   refresh.onclick = async () => {
     window.reader.clearSearch()
+    recount()
     reveal(refresh.firstElementChild!,[{rotate:'0deg'},{rotate:'360deg'}],390)
     await Promise.all([...visible].map(read))
   }
@@ -277,6 +363,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       if (visible.has(root)) void read(root)
     }
     save()
+    recount()
     draw()
     const row=viewport.reveal(rows.findIndex(row=>row.depth===0 && row.entry.path===paths[0]))
     if (row) reveal(row,[{backgroundColor:'var(--selected)'},{backgroundColor:'transparent'}],560)
@@ -290,8 +377,16 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       const expanded = new Set(Array.isArray(saved[root]) ? saved[root] : [root])
       groups.set(root,{root,expanded})
     }
+    recount()
     draw()
   }
-  function changed(path:string) { if (visible.has(path)) void read(path) }
-  return {add,restore,changed,markCurrent}
+  function changed(path:string,structure:boolean) {
+    // A content-only edit cannot change the count or the natural name order.
+    if(visible.has(path) && (structure || options.sort!=='name')) void read(path)
+    if(structure && (options.hideEmpty || options.counts)) recount(120)
+  }
+  function scopes() {
+    return [...new Set(rows.filter(r=>!r.hint && r.entry.directory).map(r=>r.entry.path))]
+  }
+  return {add,restore,changed,markCurrent,scopes}
 }

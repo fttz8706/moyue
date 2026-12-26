@@ -4,6 +4,10 @@ import './article.css'
 import './motion.css'
 import './workspace.css'
 import './annotations.css'
+import './shelf.css'
+import './home.css'
+import {homeScreen} from './home'
+import {clearPlaces,readingPosition,savedPlaces,type Place} from './places'
 import { library } from './library'
 import { annotations } from './marks'
 import { enhance,unfold,previews,minimap } from './reading'
@@ -46,13 +50,14 @@ let source = false
 let pages:string[] = []
 let cursor = -1
 let toastTimer = 0
-let scrollTimer = 0
 let opening = 0
+const position=readingPosition(main,()=>page,()=>source?undefined:file?.path,()=>recent)
 
 const map = minimap(main)
-const marks = annotations(main,()=>article,()=>page.indexed(),toast,()=>workspace.save())
+const marks = annotations(main,()=>article,()=>page.indexed(),toast,()=>{workspace.save();home.refresh()})
 const workspace = library({
   open:path=>navigate(path),compare,toast,forget:deck.forget,marks:marks.all,jump:marks.jump,edit:marks.edit,
+  scopes:()=>folders.scopes(),onChange:()=>home.refresh(),
   locate(term,nth) {
     if(!find.locate(term,nth) && !source) {
       source=true
@@ -63,6 +68,41 @@ const workspace = library({
   }
 })
 const folders = folderPanel((path,right)=>right?compare(path):navigate(path),path=>workspace.star(path,true),workspace.isStar)
+async function removeRecent(path?:string) {
+  recent=await bridge.remove(path)
+  clearPlaces(path)
+  home.refresh()
+}
+const home=homeScreen({
+  command,close:closeHome,canReturn:()=>Boolean(view),recent:()=>recent,remove:removeRecent,
+  stars:workspace.stars,marks:marks.all,later:workspace.later,star:workspace.star,toggleLater:workspace.toggleLater,
+  async restart(path) {
+    await navigate(path)
+    if(!home.visible() && file?.path===path) main.scrollTop=0
+  },
+  async open(path,mark) {
+    await navigate(path)
+    if(mark && file?.path===path) marks.jump(mark)
+  }
+})
+function showHome() {
+  if(home.visible()) return
+  menu.close()
+  if(view) {
+    position.save()
+    if(find.visible()) find.close()
+    if(document.body.classList.contains('focused')) focus(false)
+  }
+  getSelection()?.removeAllRanges()
+  $('#selection').hidden=true
+  home.show()
+}
+function closeHome() {
+  if(!view || !home.visible()) return
+  home.hide()
+  main.focus({preventScroll:true})
+  toc.resize()
+}
 previews(()=>view)
 const right=$('#compare'), secondary=$('#secondary')
 let paired:DocumentView|undefined,other='',pairId=0
@@ -78,10 +118,12 @@ function endSplit(){
   localStorage.removeItem('compare')
 }
 async function compare(path:string,link?:string) {
+  if(!view) return navigate(path)
   const request=++pairId
   const data=link ? await bridge.peek(link,true,path) : await bridge.peek(path)
   if(request!==pairId) return
   if(!data) return toast('无法读取对照文档')
+  closeHome()
   paired?.dispose()
   other=path=data.path
   localStorage.setItem('compare',path)
@@ -137,35 +179,8 @@ function toast(text:string) {
 
 const menu = panels({
   command, file:() => file, source:()=>source, recent:()=>recent,
-  open:path => void navigate(path),
-  async remove(path) {
-    recent = await bridge.remove(path)
-    const positions = getPositions()
-    if (path) delete positions[path]
-    localStorage.setItem('positions',JSON.stringify(path ? positions : {}))
-  }
+  open:path => void navigate(path),remove:removeRecent,later:path=>workspace.later().includes(path),changed:home.refresh
 })
-function ratio() {
-  const max = main.scrollHeight-main.clientHeight
-  return max > 0 ? main.scrollTop/max : 0
-}
-function getPositions():Record<string,number> {
-  try { return JSON.parse(localStorage.getItem('positions') || '{}') ?? {} } catch {return {}}
-}
-function remember() {
-  clearTimeout(scrollTimer)
-  if (!prefs.remember || !file?.path || !recent.includes(file.path)) return
-  const positions = getPositions()
-  positions[file.path] = ratio()
-  localStorage.setItem('positions',JSON.stringify(
-    Object.fromEntries(Object.entries(positions).filter(([path]) => recent.includes(path)))
-  ))
-}
-main.addEventListener('scroll',() => {
-  clearTimeout(scrollTimer)
-  scrollTimer = window.setTimeout(remember,350)
-})
-window.addEventListener('beforeunload',remember)
 
 function jump(el:HTMLElement, smooth = true) {
   unfold(el)
@@ -184,8 +199,9 @@ function anchor(href:string, smooth = true) {
   } catch { /* malformed URL */ }
   toast('未找到链接指向的章节')
 }
-function draw(position:number,hash='',refresh=false) {
-  if ($<HTMLDialogElement>('dialog').open) $<HTMLDialogElement>('dialog').close()
+function draw(place:Place|number,hash='',refresh=false) {
+  const point=typeof place==='number'?{ratio:place}:place
+  if(!refresh) document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
   workspace.activate(file.path)
   try {page=deck.show(file,source,refresh)}
   catch {
@@ -203,7 +219,7 @@ function draw(position:number,hash='',refresh=false) {
   $<HTMLButtonElement>('[data-action=back]').disabled = cursor<=0
   $<HTMLButtonElement>('[data-action=forward]').disabled = cursor>=pages.length-1
   $('[data-menu=more]').classList.toggle('code-mode',source)
-  main.scrollTop = (main.scrollHeight-main.clientHeight)*position
+  position.restore(point)
   toc.set(article,view.headings,source || /\.txt$/i.test(file.name),jump)
   map.set(article)
   if (find.visible()) find.search()
@@ -212,7 +228,7 @@ function draw(position:number,hash='',refresh=false) {
     if (current !== view) return
     if (Math.abs(main.scrollTop-initial)<2) {
       if (hash) anchor(hash,false)
-      else if (position) main.scrollTop = (main.scrollHeight-main.clientHeight)*position
+      else if (current.hasMedia && point.ratio) position.restore(point)
     }
     if(current.hasMedia) {toc.resize();map.redraw();marks.paint()}
   })
@@ -225,12 +241,12 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
   const result = await (request instanceof File ? bridge.drop(request) : bridge.open(request))
   if (id !== opening || !result) return
   if ('error' in result) {
-    if (!file) await navigate('')
+    if (!file) showHome()
     toast(result.error)
     return
   }
   if ('folders' in result) {
-    if (!file) await navigate('')
+    if (!file) showHome()
     menu.close()
     if (find.visible()) find.close()
     if (document.body.classList.contains('focused')) focus(false)
@@ -239,8 +255,8 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
     folders.add(result.folders)
     return
   }
-  const previous = ratio()
-  remember()
+  if (!refresh) home.hide()
+  const previous = position.save()
   if (!refresh) {
     toast('')
     menu.close()
@@ -256,8 +272,9 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
     pages = pages.slice(0,cursor+1).concat(file.path).slice(-100)
     cursor = pages.length-1
   }
-  const position = refresh ? previous : (file.path && prefs.remember ? getPositions()[file.path] || 0 : 0)
-  draw(position,hash,refresh)
+  const saved=refresh ? previous : file.path && prefs.remember && !hash ? savedPlaces()[file.path] : undefined
+  draw(saved||0,hash,refresh)
+  if(refresh) home.refresh()
   if (!refresh) enterPage(article)
 }
 
@@ -266,9 +283,19 @@ function focus(on:boolean) {
   main.focus({preventScroll:true})
 }
 async function command(cmd:Command) {
-  if (!file) return
   const modal=document.querySelector<HTMLDialogElement>('dialog[open]')
   if(modal) {if(cmd==='closeTab')modal.close();return}
+  if(cmd==='home') {if(home.visible()) closeHome();else showHome();return}
+  if(home.visible()) {
+    if(cmd==='back'||cmd==='closeTab') {
+      if(view) closeHome()
+      else if(cmd==='closeTab') window.close()
+      return
+    }
+    if(cmd==='top') {$('#home .home-scroll').scrollTop=0;return}
+    if(cmd==='find') cmd='quick'
+    if(!['appearance','recent','settings','quick','global','notes','stars','folder','open','guide','sidebar','reopen'].includes(cmd)) return
+  } else if(!file) return
   if (cmd === 'appearance' || cmd === 'recent' || cmd === 'settings') {
     if (find.visible()) find.close()
     menu.show(cmd)
@@ -278,6 +305,8 @@ async function command(cmd:Command) {
   switch (cmd) {
     case 'quick': case 'global':case 'notes':case 'stars':workspace.show(cmd);break
     case 'star': workspace.star(file.path);break
+    case 'later': if(file.path)workspace.toggleLater(file.path);else toast('请先打开本地文档');break
+    case 'reopen': await workspace.reopen();break
     case 'bookmark':marks.bookmark();break
     case 'split':
       if(document.body.classList.contains('focused'))focus(false)
@@ -309,7 +338,7 @@ async function command(cmd:Command) {
     case 'reload': if (file.path) await navigate(file.path,cursor,true); break
     case 'back': if (cursor>0) await navigate(pages[cursor-1],cursor-1); break
     case 'forward': if (cursor+1<pages.length) await navigate(pages[cursor+1],cursor+1); break
-    case 'source': source=!source; draw(ratio());break
+    case 'source': source=!source; draw(position.ratio());break
     case 'sidebar':
       if (document.body.classList.contains('focused')) focus(false)
       prefs.sidebar=!prefs.sidebar
@@ -366,19 +395,21 @@ document.addEventListener('click',e => {
   }
 })
 const shortcuts: Record<string,Command> = {
+  'shift+h':'home','shift+l':'later','shift+t':'reopen',
   k:'quick','shift+k':'global','shift+m':'notes',d:'bookmark',w:'closeTab',o:'open', 'shift+o':'recent', f:'find', g:'next', 'shift+g':'prev', 'shift+f':'focus',
   '/':'source', '\\':'sidebar', t:'appearance', ',':'settings', p:'print', 'shift+e':'pdf',
   '[':'back', ']':'forward', r:'reload', 'shift+r':'reveal', '=':'larger', '+':'larger',
   'shift++':'larger', '-':'smaller','0':'resetSize', arrowup:'top'
 }
 document.addEventListener('keydown',e => {
-  if (e.isComposing || document.querySelector('dialog[open]')) return
+  if (e.isComposing || document.querySelector('dialog[open],:popover-open')) return
   if(e.key==='Escape' && !$('#selection').hidden) {$('#selection').hidden=true;return}
   if(e.ctrlKey && e.key==='Tab'){e.preventDefault();workspace.cycle(e.shiftKey?-1:1);return}
   if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='KeyS'){e.preventDefault();void command('split');return}
   if(secondary.contains(e.target as Node) && !e.metaKey && !e.ctrlKey && e.key!=='Escape') return
   if (e.key === 'Escape') {
     if (menu.visible()) menu.close()
+    else if(home.visible()) closeHome()
     else if (find.visible()) find.close()
     else if(document.body.classList.contains('focused')) focus(false)
     else if(!right.hidden) relayout(article,endSplit)
@@ -396,6 +427,7 @@ document.addEventListener('keydown',e => {
       return
     }
   }
+  if(home.visible()) return
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==='a' && !(e.target instanceof HTMLInputElement)) {
     e.preventDefault()
     window.getSelection()?.selectAllChildren(secondary.contains(e.target as Node)?secondary.firstElementChild!:article)
@@ -444,16 +476,18 @@ document.addEventListener('drop',async e => {
 let queued:Command | undefined
 bridge.onAction(action => {
   if ('path' in action) void navigate(action.path)
-  else if ('folderChanged' in action) folders.changed(action.folderChanged)
+  else if ('folderChanged' in action) folders.changed(action.folderChanged,action.structure)
   else if ('changed' in action) {
     if (file?.path === action.changed && prefs.refresh) void navigate(file.path,cursor,true)
-  } else if (file) void command(action.command)
+  } else if (file || home.visible()) void command(action.command)
   else queued = action.command
 })
-folders.restore().then(()=>bridge.start(prefs.restore)).then(async path => {
-  await navigate(path)
+folders.restore().then(()=>bridge.start(prefs.restore)).then(async start => {
+  recent=start.recent
+  if(start.path===null || !start.explicit && localStorage.getItem('moyue.home')==='1') showHome()
+  else await navigate(start.path)
   const pair=localStorage.getItem('compare')
-  if(prefs.restore && pair) await compare(pair)
+  if(prefs.restore && pair && !home.visible()) await compare(pair)
   else if(!prefs.restore) localStorage.removeItem('compare')
   if (queued) void command(queued)
   bridge.mounted()

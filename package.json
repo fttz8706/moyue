@@ -1,7 +1,7 @@
 {
   "name": "moyue",
   "productName": "墨阅",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "description": "为 macOS 设计的本地 Markdown 阅读器",
   "author": "Moyue",
@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build && node scripts/native.mjs",
     "start": "npm run build && electron .",
-    "test": "npm run build && node --import tsx --test tests/*.test.ts && node tests/desktop.mjs && node tests/folders.mjs && node tests/workspace.mjs && node tests/reading.mjs && node tests/scale.mjs && node tests/quicklook.mjs",
+    "test": "npm run build && node --import tsx --test tests/*.test.ts && node tests/desktop.mjs && node tests/folders.mjs && node tests/workspace.mjs && node tests/reading.mjs && node tests/scale.mjs && node tests/shelf.mjs && node tests/quicklook.mjs",
     "package": "npm run build && node scripts/package.mjs",
     "benchmark": "npm run build && node scripts/benchmark.mjs"
   },
@@ -25,7 +25,8 @@
     "lucide": "^1.96.0",
     "markdown-it": "^15.2.1",
     "markdown-it-footnote": "^4.1.0",
-    "mermaid": "^13.0.0"
+    "mermaid": "^13.0.0",
+    "pinyin-pro": "3.29.5"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

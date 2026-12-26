@@ -24,11 +24,11 @@ function readText(path:string) {
 }
 const index=new SearchIndex(readText)
 let active=0
-parentPort!.on('message',async({id,roots,known,query,body})=>{
+parentPort!.on('message',async({id,roots,known,query,body,allWords})=>{
   active=id
   if(!id) return
   try {
-    const hits=await index.run(roots,known,query,body,()=>id!==active)
+    const hits=await index.run(roots,known,query,body,()=>id!==active,allWords)
     if(id===active) parentPort!.postMessage({id,hits})
   } catch {
     index.clear()

@@ -55,11 +55,13 @@ async function start(launchPath) {
   const args = [process.env.TEST_ASAR || '.', '--user-data-dir='+join(dir,'profile')]
   if (process.platform==='linux') args.push('--no-sandbox','--disable-gpu')
   if (launchPath) args.push(launchPath)
-  app=await _electron.launch({args,timeout:20000})
+  app=await _electron.launch({args,timeout:Number(process.env.MOYUE_TEST_TIMEOUT)||20000})
   p=await app.firstWindow()
-  p.setDefaultTimeout(6500)
+  p.setDefaultTimeout(Number(process.env.MOYUE_TEST_TIMEOUT)||6500)
   p.on('pageerror',e=>errors.push(e.message))
-  await p.waitForSelector('article h1')
+  await p.waitForSelector('main article h1, #home:not([hidden])')
+  if(!launchPath && await p.locator('#home').isVisible()) await p.locator('#home .home-top button:has-text("快速入门")').click()
+  if(!launchPath) await p.waitForSelector('main article h1')
 }
 const stop=async()=>{await app.close();app=null}
 const choose=paths=>app.evaluate(({dialog},paths)=>{

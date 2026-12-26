@@ -40,24 +40,36 @@ def check_executable(data, cpu):
     return sha256(sig[addr:addr+total]).digest()[:20]
 
 
-def check(path, cpu):
+def check(path, cpu, version):
     with ZipFile(path) as z:
         assert z.testzip() is None
         base = '墨阅.app/Contents/'
         plist = loads(z.read(base+'Info.plist'))
         assert plist['CFBundleIdentifier'] == 'app.moyue.reader'
+        assert plist['CFBundleShortVersionString'] == plist['CFBundleVersion'] == version
         assert plist['CFBundleDocumentTypes'][0]['CFBundleTypeRole'] == 'Viewer'
         assert 'md' in plist['CFBundleDocumentTypes'][0]['CFBundleTypeExtensions']
         assert any('public.folder' in t['LSItemContentTypes'] for t in plist['CFBundleDocumentTypes'])
         assert z.read(base+'Resources/'+plist['CFBundleIconFile']).startswith(b'icns')
         app = z.read(base+'Resources/app.asar')
         header = json.loads(app[16:16 + unpack_from('<I', app, 12)[0]])['files']
+        # ASAR stores file offsets as decimal strings relative to the data
+        # that follows its padded header. Check the payload, not just its name.
+        start = 8 + unpack_from('<I', app, 4)[0]
+        def contents(entry):
+            pos = start + int(entry['offset'])
+            return app[pos:pos + entry['size']]
+        package = json.loads(contents(header['package.json']))
+        assert package['version'] == version and package['main'] == 'dist/native/main.cjs'
+        assert b'pinyin-pro ' in contents(header['NOTICES.txt'])
         native = header['dist']['files']['native']['files']
-        for name in ('main.cjs', 'preload.cjs', 'search-worker.cjs'):
+        for name in ('main.cjs', 'preload.cjs', 'search-worker.cjs', 'pinyin.cjs'):
             assert native[name]['size'] > 0 and not native[name].get('unpacked')
         assert 'node_modules' not in header
         ext = base + 'PlugIns/MoyuePreview.appex/Contents/'
-        info = loads(z.read(ext+'Info.plist'))['NSExtension']
+        extension = loads(z.read(ext+'Info.plist'))
+        assert extension['CFBundleShortVersionString'] == extension['CFBundleVersion'] == version
+        info = extension['NSExtension']
         assert info['NSExtensionPointIdentifier'] == 'com.apple.quicklook.preview'
         assert info['NSExtensionAttributes']['QLIsDataBasedPreview']
         assert info['NSExtensionAttributes']['QLSupportedContentTypes'] == ['net.daringfireball.markdown']
@@ -81,16 +93,20 @@ def check(path, cpu):
                 assert sha256(z.read(base+name)).digest() == record['hash2']
             if 'cdhash' in record:
                 assert record['cdhash'] in executables.values(), name
-        print(path.name, 'OK,',len(executables),'Mach-O files,',links,'symlinks, deployment',plist['LSMinimumSystemVersion'])
+        print(path.name, path.stat().st_size, 'bytes, app, ASAR and Quick Look',version,'OK,',
+              len(executables),'Mach-O files,',links,'symlinks, deployment',plist['LSMinimumSystemVersion'])
         return sha256(app).digest()
 
 
 if __name__ == '__main__':
     folder = Path(__file__).resolve().parents[1]/'release'
+    version = json.loads((folder.parent/'package.json').read_text())['version']
     content = set()
     for line in (folder/'SHA256SUMS').read_text().splitlines():
         expected, filename = line.split()
+        assert filename in (f'Moyue-{version}-arm64.zip', f'Moyue-{version}-x64.zip')
         path = folder/filename
         assert sha256(path.read_bytes()).hexdigest() == expected
-        content.add(check(path,0x100000C if 'arm64' in filename else 0x1000007))
+        content.add(check(path,0x100000C if 'arm64' in filename else 0x1000007,version))
     assert len(content) == 1
+    print('Verified app.asar SHA-256',content.pop().hex())

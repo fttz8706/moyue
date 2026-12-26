@@ -44,7 +44,7 @@ export class SearchClient {
     void this.worker?.terminate()
     this.worker=undefined
   }
-  async run(roots:string[],known:string[],query:string,body:boolean) {
+  async run(roots:string[],known:string[],query:string,body:boolean,allWords=false) {
     this.cancel()
     clearTimeout(this.idle)
     const id=this.serial
@@ -53,11 +53,11 @@ export class SearchClient {
       const worker=this.worker??=this.start()
       result=await new Promise<Hit[]|undefined>(complete=>{
         this.pending={id,complete}
-        worker.postMessage({id,roots,known,query,body})
+        worker.postMessage({id,roots,known,query,body,allWords})
       })
     } catch { /* A build without worker support still has the async reader. */ }
     if(this.serial!==id) return []
     this.idle=setTimeout(()=>this.dispose(),90_000).unref()
-    return result??search(roots,known,query,body,()=>this.serial!==id)
+    return result??search(roots,known,query,body,()=>this.serial!==id,allWords)
   }
 }

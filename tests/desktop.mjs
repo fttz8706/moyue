@@ -55,13 +55,15 @@ async function start(path) {
   const args = [process.env.TEST_ASAR || '.', '--user-data-dir='+profile]
   if(process.platform==='linux') args.push('--no-sandbox','--disable-gpu')
   if(path) args.push(path)
-  app = await _electron.launch({args,timeout:20000})
+  app = await _electron.launch({args,timeout:Number(process.env.MOYUE_TEST_TIMEOUT)||20000})
   p = await app.firstWindow()
-  p.setDefaultTimeout(6000)
+  p.setDefaultTimeout(Number(process.env.MOYUE_TEST_TIMEOUT)||6000)
   p.on('pageerror',error=>errors.push(String(error)))
   p.on('request',req=>{if(/^https?:/.test(req.url()))remote.push(req.url())})
   p.on('console',msg=>{if(msg.type()==='error')console.log('Console:',msg.text().slice(0,120))})
-  await p.waitForSelector('article > *')
+  await p.waitForSelector('main article > *, #home:not([hidden])')
+  if(await p.locator('#home').isVisible()) await p.locator('#home .home-top button:has-text("快速入门")').click()
+  await p.waitForSelector('main article > *')
 }
 async function stop(){
   await app.close()
@@ -113,13 +115,13 @@ try {
   })
   await check('image preview, zoom, reset and Esc',async()=>{
     await click('img.panorama')
-    await shows('dialog')
+    await shows('#preview')
     await click('#in')
     await expectText('#scale','125%')
     await click('#scale')
     await expectText('#scale','100%')
     await key('Escape')
-    await hides('dialog')
+    await hides('#preview')
   })
   await check('reading preferences, font, width, line height, light and dark',async()=>{
     await action('appearance')

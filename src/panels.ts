@@ -1,11 +1,12 @@
 import { icon, mountIcons, type Icon } from './icons'
 import { appearance, prefs, style } from './appearance'
+import {clearPlaces} from './places'
 import type { Command, DocumentData } from '../native/shared'
 
 export function panels(actions:{
   command:(cmd:Command)=>void, open:(path:string)=>void,
   remove:(path?:string)=>Promise<void>, file:()=>DocumentData,
-  recent:()=>string[], source:()=>boolean
+  recent:()=>string[], source:()=>boolean, later:(path:string)=>boolean,changed:()=>void
 }) {
   const menu = document.querySelector<HTMLElement>('#menu')!
   let active = ''
@@ -35,11 +36,13 @@ export function panels(actions:{
     close()
     if (previous===type) return
     active = type
-    anchor = document.querySelector<HTMLElement>('[data-menu="'+type+'"],[data-action="'+type+'"]')
+    anchor = type==='appearance' && document.body.classList.contains('at-home')
+      ? document.querySelector<HTMLElement>('.home-top .aa')
+      : document.querySelector<HTMLElement>('[data-menu="'+type+'"],[data-action="'+type+'"]')
     anchor?.classList.add('pressed')
     menu.className = 'floating '+type
     const doc = actions.file()
-    const builtIn = !doc.path
+    const builtIn = !doc?.path
     if (type==='appearance') appearance(menu)
     if (type==='export') {
       item('导出 PDF…','FileDown','pdf','⇧⌘E')
@@ -61,6 +64,7 @@ export function panels(actions:{
       item('打开文件夹…','FolderOpen','folder','⌥⌘O')
       item('最近打开','History','recent','⇧⌘O')
       if (!builtIn) {
+        item(actions.later(doc.path)?'移出稍后阅读':'加入稍后阅读','ClockPlus','later','⇧⌘L')
         item('在 Finder 中显示','FolderSearch','reveal','⇧⌘R')
         item('复制文件路径','Copy','copyPath')
       }
@@ -69,10 +73,12 @@ export function panels(actions:{
       item(actions.source() ? '返回阅读':'查看源码',actions.source() ? 'BookOpen':'CodeXml','source','⌘/')
       item('在编辑器打开…','Pencil','editor','',builtIn)
       item('书签与批注','BookMarked','notes','⇧⌘M')
+      if(!builtIn) item(actions.later(doc.path)?'移出稍后阅读':'加入稍后阅读','ClockPlus','later','⇧⌘L')
       item('分栏对照','Columns2','split','⌥⌘S')
       item('重新载入','RefreshCw','reload','⌘R',builtIn)
       item('在 Finder 中显示','FolderSearch','reveal','⇧⌘R',builtIn)
       menu.append(document.createElement('hr'))
+      item('阅读主页','House','home','⇧⌘H')
       item('快速入门','BookMarked','guide')
       item('设置…','Settings','settings','⌘,')
     }
@@ -85,7 +91,7 @@ export function panels(actions:{
     }
     if (type==='settings') {
       menu.innerHTML = '<div class="menu-title">设置</div>'
-      const options = [['restore','恢复上次的标签页'],['map','长文显示缩略导航'],['previews','悬停预览文件与链接'],['gestures','触控板翻页与缩放'],['remember','记住阅读位置'],['refresh','文件更改后自动刷新']] as const
+      const options = [['restore','恢复上次的标签页'],['map','长文显示缩略导航'],['previews','悬停预览文件与链接'],['gestures','触控板翻页与缩放'],['remember','记住阅读位置'],['history','保留搜索记录'],['refresh','文件更改后自动刷新']] as const
       for (const [key,label] of options) {
         const row = document.createElement('label')
         const box = document.createElement('input')
@@ -94,8 +100,10 @@ export function panels(actions:{
         box.onchange = () => {
           prefs[key] = box.checked
           style()
-          if (key === 'remember' && !box.checked) localStorage.removeItem('positions')
-          if (key === 'refresh' && box.checked && doc.path) actions.command('reload')
+          if (key === 'remember' && !box.checked) clearPlaces()
+          if (key === 'history' && !box.checked) localStorage.removeItem('moyue.queries')
+          if (key === 'remember') actions.changed()
+          if (key === 'refresh' && box.checked && doc?.path) actions.command('reload')
         }
         row.append(label,box)
         menu.append(row)

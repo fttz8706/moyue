@@ -25,7 +25,7 @@ export function score(name:string,query:string) {
   return rank(normalize(name),key,key.replaceAll(' ',''))
 }
 
-type FileRow={path:string,name:string,watched:boolean,filter?:Uint32Array}
+type FileRow={path:string,name:string,watched:boolean,filter?:Uint32Array,initials?:string}
 type Read=(path:string)=>string|Promise<string>
 type Stop=()=>boolean
 type Ranked=Hit&{rank:number}
@@ -34,7 +34,62 @@ const maxBytes=32*1024*1024
 const maxWatches=256
 const maxAge=90_000
 
-function appendHits(hits:Hit[],path:string,text:string,lower:string,key:string) {
+async function matchNames(rows:FileRow[],key:string,stop:Stop) {
+  const results:Ranked[]=[]
+  const query=normalize(key)
+  const letters=query.replaceAll(' ','')
+  const words=query.split(/\s+/)
+  const useInitials=words.some(s=>/^[a-z][a-z0-9]*$/.test(s))
+  const han=/\p{Script=Han}/u
+  let convert:typeof import('pinyin-pro').pinyin|undefined
+  // Numbered notes often share a Chinese title. Keep polyphonic phrases
+  // intact and only split off a trailing number or separator. This small
+  // per-query cache is released as soon as the result list is ready.
+  const titles=new Map<string,string>()
+  function initials(name:string) {
+    const stem=name.replace(/\.[^.]+$/,'')
+    const parts=stem.match(/^(\p{Script=Han}+)([0-9\s._-]+)$/u)
+    const title=parts?.[1]??stem
+    let value=parts?titles.get(title):undefined
+    if(value===undefined) {
+      value=convert!(title,{pattern:'first',toneType:'none',separator:''}).toLowerCase().replace(/[\s._-]/g,'')
+      if(parts && titles.size<2048) titles.set(title,value)
+    }
+    return parts ? value+parts[2].replace(/[\s._-]/g,'') : value
+  }
+  let slice=performance.now()
+  for(const row of rows) {
+    if(stop()) return []
+    if(performance.now()-slice>=16) {
+      await yieldThread()
+      if(stop()) return []
+      slice=performance.now()
+    }
+    let value=rank(row.name,query,letters)
+    if(!Number.isFinite(value) && (words.length>1 || useInitials && han.test(row.name))) {
+      let sum=0
+      for(const word of words) {
+        let cost=rank(row.name,word,word)
+        if(!Number.isFinite(cost) && /^[a-z][a-z0-9]*$/.test(word) && han.test(row.name)) {
+          if(row.initials===undefined) {
+            convert??=(await import('pinyin-pro')).pinyin
+            row.initials=initials(row.name)
+          }
+          const at=row.initials.indexOf(word)
+          if(at>=0) cost=1000+at
+        }
+        sum+=cost
+        if(!Number.isFinite(sum)) break
+      }
+      value=sum
+    }
+    if(Number.isFinite(value)) results.push({path:row.path,rank:value})
+    if(!query && results.length===limit) break
+  }
+  return results.sort((a,b)=>a.rank-b.rank).slice(0,limit)
+}
+
+function appendHits(hits:Hit[],path:string,text:string,lower:string,key:string,multi:boolean) {
   let nth=0,last=-1,count=0
   for(let i=lower.indexOf(key);i!==-1;i=lower.indexOf(key,i+key.length)) {
     if(i>last) {
@@ -42,7 +97,7 @@ function appendHits(hits:Hit[],path:string,text:string,lower:string,key:string) 
       last=text.indexOf('\n',i)
       if(last<0) last=text.length
       const snippet=text.slice(Math.max(start,i-38),Math.min(last,i+key.length+78)).trim()
-      hits.push({path,snippet,nth})
+      hits.push(multi?{path,snippet,nth,term:key}:{path,snippet,nth})
       if(++count===5 || hits.length>=limit || last===text.length) break
     }
     nth++
@@ -135,27 +190,19 @@ export class SearchIndex {
     return rows
   }
 
-  async run(roots:string[],known:string[],query:string,body:boolean,stop:Stop) {
+  async run(roots:string[],known:string[],query:string,body:boolean,stop:Stop,allWords=false) {
     const key=query.trim().slice(0,200).toLowerCase()
     if(stop()) return []
     const catalog=await this.list(roots,stop)
     if(stop()) return []
-    if(!catalog) return search(roots,known,query,body,stop)
+    if(!catalog) return search(roots,known,query,body,stop,allWords)
     // Opening a hit reorders recent documents. Keep filters for all other files.
     const first=new Set(known.filter(isMarkdown))
     const head=[...first].map(path=>this.byPath.get(path)??{path,name:normalize(basename(path)),watched:false})
     const rows:FileRow[]=first.size ? [...head,...catalog.filter(row=>!first.has(row.path))] : catalog
-    if(!body || !key) {
-      const results:Ranked[]=[]
-      const name=normalize(key),letters=name.replaceAll(' ','')
-      for(const row of rows) {
-        const score=rank(row.name,name,letters)
-        if(Number.isFinite(score)) results.push({path:row.path,rank:score})
-        if(!name && results.length===limit) break
-      }
-      return results.sort((a,b)=>a.rank-b.rank).slice(0,limit)
-    }
-    const version=this.revision,hits:Hit[]=[],checks=probes(key)
+    if(!body || !key) return matchNames(rows,key,stop)
+    const terms=allWords?[...new Set(key.split(/\s+/))]:[key]
+    const version=this.revision,hits:Hit[]=[],checks=terms.flatMap(probes)
     let slice=performance.now()
     for(const row of rows) {
       if(stop()) return []
@@ -179,18 +226,19 @@ export class SearchIndex {
           this.bytes+=filter.byteLength
         }
       }
-      appendHits(hits,row.path,text,lower,key)
+      if(terms.length===1 || terms.every(term=>lower.includes(term)))
+        appendHits(hits,row.path,text,lower,terms[0],key!==terms[0])
       if(hits.length>=limit) break
     }
     if(stop()) return []
     // Don't mix results from two generations during an external write.
-    if(version!==this.revision) return search(roots,known,query,body,stop)
+    if(version!==this.revision) return search(roots,known,query,body,stop,allWords)
     return hits
   }
 }
 
 // Stateless asynchronous fallback when a worker cannot start.
-export async function search(roots:string[],known:string[],query:string,body:boolean,cancelled:Stop):Promise<Hit[]> {
+export async function search(roots:string[],known:string[],query:string,body:boolean,cancelled:Stop,allWords=false):Promise<Hit[]> {
   const index=new SearchIndex(async path=>(await readDocument(path)).text,0)
-  return index.run(roots,known,query,body,cancelled)
+  return index.run(roots,known,query,body,cancelled,allWords)
 }

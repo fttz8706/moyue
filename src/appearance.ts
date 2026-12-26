@@ -3,7 +3,7 @@ import {chooseFont} from './font-picker'
 import {mountIcons} from './icons'
 
 export const defaults = {theme:'system', font:'sans', size:17, spacing:1.9, width:800,
-  map:true,previews:true,gestures:true,remember:true, refresh:true, restore:true, sidebar:true}
+  map:true,previews:true,gestures:true,remember:true, history:true,refresh:true, restore:true, sidebar:true}
 
 export function readSettings():typeof defaults {
   try { return {...defaults,...JSON.parse(localStorage.getItem('settings') || '{}')} }

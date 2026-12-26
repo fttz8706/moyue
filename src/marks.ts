@@ -4,10 +4,9 @@ import {marker,placeSelection} from './selection'
 import {reveal} from './motion'
 import {unfold} from './reading'
 import type {TextIndex} from './text-index'
+import {colors,labels} from './note-library'
 
-export type Mark = {id:string,path:string,quote:string,start:number,color:string,note:string,bookmark:boolean,context:string}
-const colors=['jade','honey','rose','sky']
-const labels=['青绿','杏黄','桃粉','天蓝']
+export type Mark = {id:string,path:string,quote:string,start:number,color:string,note:string,bookmark:boolean,context:string,updated?:number}
 const key='moyue.annotations'
 export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=>TextIndex,toast:(s:string)=>void,onSave:()=>void) {
   const bar=$('#selection')
@@ -51,7 +50,7 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
   }
   function store(m:Mark,remove=false) {
     const next=marks.filter(x=>x.id!==m.id)
-    if(!remove) next.unshift(m)
+    if(!remove) next.unshift({...m,updated:Date.now()})
     try {localStorage.setItem(key,JSON.stringify(next))}
     catch {toast('本机存储空间不足，未保存');return}
     marks=next

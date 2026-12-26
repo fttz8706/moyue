@@ -1,0 +1,116 @@
+{
+  "started": "2026-12-26T05:55:49.210Z",
+  "host": {
+    "platform": "linux",
+    "arch": "x64",
+    "cpus": 2,
+    "runtime": {
+      "electron": "42.11.18",
+      "version": "2.3.0"
+    }
+  },
+  "results": {
+    "largeTree.open": {
+      "n": 1,
+      "dom": 2197.6,
+      "frame": 2214.5,
+      "samples": [
+        {
+          "dom": 2197.6,
+          "frame": 2214.5
+        }
+      ]
+    },
+    "largeTree.expand": {
+      "n": 9,
+      "dom": 215.9,
+      "frame": 598.1,
+      "samples": [
+        {
+          "dom": 118.4,
+          "frame": 603.9
+        },
+        {
+          "dom": 103.3,
+          "frame": 299.2
+        },
+        {
+          "dom": 110.3,
+          "frame": 395.9
+        },
+        {
+          "dom": 107.9,
+          "frame": 421.3
+        },
+        {
+          "dom": 590.4,
+          "frame": 605.3
+        },
+        {
+          "dom": 400.6,
+          "frame": 790.7
+        },
+        {
+          "dom": 215.9,
+          "frame": 511.5
+        },
+        {
+          "dom": 392.6,
+          "frame": 598.1
+        },
+        {
+          "dom": 223.2,
+          "frame": 606.8
+        }
+      ]
+    },
+    "largeTree.collapse": {
+      "n": 9,
+      "dom": 5.9,
+      "frame": 309.4,
+      "samples": [
+        {
+          "dom": 198.4,
+          "frame": 293.2
+        },
+        {
+          "dom": 190.1,
+          "frame": 202.7
+        },
+        {
+          "dom": 4.8,
+          "frame": 397.4
+        },
+        {
+          "dom": 9.8,
+          "frame": 309.4
+        },
+        {
+          "dom": 5.3,
+          "frame": 418.1
+        },
+        {
+          "dom": 5.4,
+          "frame": 605.4
+        },
+        {
+          "dom": 4.5,
+          "frame": 222.9
+        },
+        {
+          "dom": 5.9,
+          "frame": 484.1
+        },
+        {
+          "dom": 12.1,
+          "frame": 210.6
+        }
+      ]
+    }
+  },
+  "sha256": "9f2bbaac191865f64bfb4ba64b7abf537f5f067bc06ada9cfe7b679579ed9dba",
+  "largeTree": {
+    "files": 10000,
+    "mounted": 15
+  }
+}

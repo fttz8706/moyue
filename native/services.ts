@@ -16,6 +16,24 @@ export function windowBounds(file:string) {
   return {width:1220,height:860}
 }
 
+export async function exportNotes(win:BrowserWindow,markdown:string) {
+  if(typeof markdown!=='string'||!markdown.trim()||markdown.length>20_000_000) return '请选择需要导出的批注'
+  try {
+    const {canceled,filePath}=await dialog.showSaveDialog(win,{
+      title:'导出书签与批注', defaultPath:'墨阅摘录.md',
+      filters:[{name:'Markdown',extensions:['md']}]
+    })
+    if(canceled || !filePath) return ''
+    if(extname(filePath).toLowerCase()!=='.md') return '请使用 .md 扩展名'
+    // Exports share the extension of the source material. Never replace an
+    // existing note or follow a symlink, even if the system dialog allows it.
+    await writeFile(filePath,markdown,{flag:'wx',mode:0o600})
+    return '已导出 Markdown 摘录'
+  } catch(error) {
+    return (error as NodeJS.ErrnoException).code==='EEXIST' ? '文件已存在，请选一个新名称':'无法导出，请检查保存位置'
+  }
+}
+
 export async function exportPage(win:BrowserWindow,path:string,format:string,html:string) {
   if (!['html','png'].includes(format) || typeof html!=='string' || html.length>120_000_000) return '文档过大，建议导出 PDF'
   try {

@@ -50,9 +50,9 @@ const openFonts=async()=>{await click('header .aa');await click('#more-fonts');a
 async function start() {
   const args=[process.env.TEST_ASAR || '.','--user-data-dir='+join(dir,'profile'),article]
   if(process.platform==='linux') args.push('--no-sandbox','--disable-gpu')
-  app=await _electron.launch({args,timeout:30000})
+  app=await _electron.launch({args,timeout:Number(process.env.MOYUE_TEST_TIMEOUT)||30000})
   p=await app.firstWindow()
-  p.setDefaultTimeout(12000)
+  p.setDefaultTimeout(Number(process.env.MOYUE_TEST_TIMEOUT)||12000)
   p.on('pageerror',e=>errors.push(String(e)))
   p.on('request',r=>{if(/^https?:/.test(r.url())) requests.push(r.url())})
   await shown('main h1')

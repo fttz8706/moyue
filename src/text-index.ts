@@ -2,6 +2,14 @@
 // Find and annotations must both skip the reader's controls and the hidden MathML.
 type Part = {node:Text,at:number,block:number}
 type Anchor = {start:number,quote:string,context:string}
+// Store line positions without copying passages into the reading history.
+export type Paragraph = {block:number,offset:number,length:number,hash:number,before:number,after:number}
+function fingerprint(text:string,from:number,to:number) {
+  let hash=2166136261
+  for(let i=Math.max(0,from),end=Math.min(to,text.length);i<end;i++)
+    hash=Math.imul(hash^text.charCodeAt(i),16777619)
+  return hash>>>0
+}
 const groups=new Set('h1 h2 h3 h4 h5 h6 p pre td th li summary div blockquote article'.split(' '))
 
 function indexText(article:HTMLElement) {
@@ -81,7 +89,32 @@ function indexText(article:HTMLElement) {
     }
     return ranges
   }
-  return {capture,find,matches}
+  function paragraph(node:Node,offset:number) {
+    const at=offsets.get(node)
+    if(at===undefined) return
+    const block=partAt(at).block-1
+    const start=boundaries[block],end=boundaries[block+1]??text.length
+    if(!text.slice(start,end).trim()) return
+    return {block,offset:Math.min(end-start-1,at+offset-start),length:end-start,
+      hash:fingerprint(text,start,end),before:fingerprint(text,start-80,start),after:fingerprint(text,end,end+80)}
+  }
+  function locate(p:Paragraph) {
+    if(!Number.isSafeInteger(p.block) || !Number.isSafeInteger(p.offset) || p.offset<0 || p.offset>=p.length) return
+    let closest=-1,best=Infinity
+    // If text was inserted above a repeated passage, prefer matching neighbours
+    // over a closer paragraph with the same text but different surroundings.
+    const check=(i:number)=>{
+      const start=boundaries[i],end=boundaries[i+1]??text.length
+      if(end-start!==p.length || fingerprint(text,start,end)!==p.hash) return
+      const misses=Number(fingerprint(text,start-80,start)!==p.before)+Number(fingerprint(text,end,end+80)!==p.after)
+      const cost=misses*boundaries.length+Math.abs(i-p.block)
+      if(cost<best) {closest=start+p.offset;best=cost}
+    }
+    check(p.block)
+    if(best!==0) for(let i=0;i<boundaries.length;i++) check(i)
+    if(closest>=0) return range(closest,closest+1)
+  }
+  return {capture,find,matches,paragraph,locate}
 }
 
 export type TextIndex=ReturnType<typeof indexText>

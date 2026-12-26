@@ -76,11 +76,13 @@ const check=async(name,fn)=>{console.log('RUN',name);await fn();console.log('PAS
 async function launch() {
   const args=[process.env.TEST_ASAR||'.','--user-data-dir='+join(temp,'profile')]
   if(process.platform==='linux') args.push('--no-sandbox','--disable-gpu')
-  app=await _electron.launch({args,timeout:30000})
+  app=await _electron.launch({args,timeout:Number(process.env.MOYUE_TEST_TIMEOUT)||30000})
   p=await app.firstWindow()
-  p.setDefaultTimeout(15000)
+  p.setDefaultTimeout(Number(process.env.MOYUE_TEST_TIMEOUT)||15000)
   p.on('pageerror',e=>{errors.push(String(e));console.error(e)})
   p.on('request',r=>{if(/^https?:/.test(r.url()))remote.push(r.url())})
+  await visible('main article h1, #home:not([hidden])')
+  if(await p.locator('#home').isVisible()) await click('#home .home-top button:has-text("快速入门")')
   await visible('main article h1')
 }
 async function select(text) {
@@ -215,8 +217,13 @@ try {
     await wait(()=>CSS.highlights.has('jade') && CSS.highlights.has('honey'))
     await action('notes')
     await shows('#hits','下次也想乘船去看日出')
-    await click('.hit button:has-text("下次也想")')
-    await wait(()=>CSS.highlights.has('pulse'))
+    // The indicator is transient. Begin watching before the click and check
+    // that it actually points at the annotated words.
+    const [pulse]=await Promise.all([
+      wait(()=>Array.from(CSS.highlights.get('pulse')||[])[0]?.toString()),
+      click('.hit button:has-text("下次也想")')
+    ])
+    assert.equal(await pulse.jsonValue(),'一叶小舟从对岸驶来')
   })
   await check('fold and reveal during find, code controls and clipboard integrity',async()=>{
     await click('main h2 .section-toggle')
@@ -256,8 +263,7 @@ try {
     await click('main [title=放大表格]')
     await visible('#wide th')
     assert.equal(await p.locator('#wide th').first().evaluate(el=>getComputedStyle(el).position),'sticky')
-    await click('#wide td')
-    await shows('#wide','已复制')
+    await Promise.all([shows('#wide','已复制单元格'),click('#wide td')])
     assert.equal(await app.evaluate(({clipboard})=>clipboard.readText()),'早晨')
     await key('Escape')
     await click('main img')

@@ -39,7 +39,7 @@ async function readRegular(path: string, limit: number, preview=false) {
 export async function readDocument(path: string, preview=false): Promise<DocumentData> {
   if (!isAbsolute(path) || !isDocument(path)) throw new Error('请选择 Markdown 或 TXT 文件')
   const {bytes, modified, partial} = await readRegular(path, documentLimitMiB, preview)
-  return {path, name: basename(path), modified, ...decodeText(bytes,partial)}
+  return {path, name: basename(path), modified, ...decodeText(bytes,partial),...(partial?{truncated:true}:{})}
 }
 
 // Only automatically load images that resolve inside the current document's folder.
