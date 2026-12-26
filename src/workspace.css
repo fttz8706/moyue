@@ -52,7 +52,7 @@ main,#secondary{overflow-x:hidden}
 #map{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:25px;height:min(56%,360px);opacity:.38;cursor:pointer;transition:opacity .22s;touch-action:none}
 #map:hover{opacity:.95}
 #map canvas{width:100%;height:100%}
-#map b{position:absolute;inset:auto -3px;border-radius:4px;background:color-mix(in srgb,var(--accent) 16%,transparent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+#map b{position:absolute;inset:0 -3px auto;will-change:transform;border-radius:4px;background:color-mix(in srgb,var(--accent) 16%,transparent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
 #map span{display:none;position:absolute;right:40px;transform:translateY(-50%);font:12px var(--sans);background:var(--panel);border:1px solid var(--hair);padding:6px 11px;border-radius:8px;box-shadow:var(--shadow);white-space:nowrap;pointer-events:none}
 #map:hover span{display:block}
 article{line-height:var(--leading);text-autospace:normal}
@@ -104,6 +104,9 @@ article pre.contrast{background:#1e2633;color:#d6e1eb;--dim:#a9b9cb;--keyword:#d
 ::highlight(pulse){text-decoration:underline 2px var(--accent);background:#eaba3b66}
 dialog:is(#palette,.sheet,#wide){padding:0;outline:none;border-radius:21px;overflow:hidden;max-height:88vh}
 dialog:is(#palette,.sheet,#wide)::backdrop{background:#14292226;backdrop-filter:blur(4px)}
+/* Keep the panel frosted without refiltering the entire window on each keystroke. */
+dialog#palette::backdrop{background:#11262035;backdrop-filter:none}
+[data-theme=dark] dialog#palette::backdrop{background:#060a095e}
 #palette{margin:clamp(52px,14vh,155px) auto auto;width:min(640px,88vw);max-height:80vh}
 #palette[open]{display:flex;flex-direction:column}
 #palette:before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:conic-gradient(from var(--beam-angle),transparent 6%,#55b49a 15%,#e6b765 24%,transparent 35%,transparent 55%,#62b5a0 70%,transparent 88%);mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;padding:1.6px;opacity:0}
@@ -115,7 +118,7 @@ dialog:is(#palette,.sheet,#wide)::backdrop{background:#14292226;backdrop-filter:
 .filters button{height:28px;padding:0 12px;font-size:13px;color:var(--secondary)}
 .filters [aria-pressed=true]{background:var(--selected);color:var(--accent);font-weight:550}
 .filters span{margin-left:auto;font-size:12px;color:var(--dim)}
-#hits{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--hair) transparent;padding:8px 10px;min-height:min(182px,27vh);max-height:46vh}
+#hits{contain:layout paint;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--hair) transparent;padding:8px 10px;min-height:min(182px,27vh);max-height:46vh}
 .hit,.hit button:first-child{display:flex;align-items:center;min-width:0;text-align:left;border-radius:11px;gap:13px}
 .hit button:first-child{flex:1;height:64px;justify-content:flex-start;padding:0 0 0 12px;background:none}
 .hit button+button{width:29px;height:29px;color:var(--dim);margin-right:13px;opacity:0}

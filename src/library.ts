@@ -11,7 +11,7 @@ type Tab={path:string,pin:boolean}
 export function library(actions:{
   open:(path:string)=>Promise<void>, compare:(path:string)=>Promise<void>,
   locate:(term:string,nth:number)=>void, marks:()=>Mark[], jump:(mark:Mark)=>void,
-  edit:(mark:Mark)=>void, toast:(s:string)=>void
+  edit:(mark:Mark)=>void, forget:(path:string)=>void, toast:(s:string)=>void
 }) {
   const bar=$('#tabs')
   const dialog=$<HTMLDialogElement>('#palette')
@@ -19,15 +19,20 @@ export function library(actions:{
   const list=$('#hits')
   const hints=$('#hints')
   let mode:Mode='quick',right=false
-  let rows:Row[]=[],selected=0, timer=0, serial=0
+  let rows:Row[]=[],selected=0,serial=0,busy=0
   let tabs:Tab[]=prefs.restore ? read('tabs',[]) : []
   let stars:Row[]=read('stars',[])
   let current='',drag=''
+  let lastSession=''
   function save(){
     localStorage.setItem('tabs',JSON.stringify(tabs))
     localStorage.setItem('stars',JSON.stringify(stars))
     const paths=[...stars,...tabs,...actions.marks()].map(i=>i.path)
-    window.reader.saveSession([...new Set([...paths,localStorage.getItem('compare')||''].filter(Boolean))])
+    const unique=[...new Set([...paths,localStorage.getItem('compare')||''].filter(Boolean))]
+    const session=JSON.stringify([current,unique])
+    if(session===lastSession) return
+    lastSession=session
+    window.reader.saveSession(unique)
   }
   const isStar=(p:string)=>stars.some(row=>row.path===p)
   function star(path:string,directory=false) {
@@ -49,11 +54,22 @@ export function library(actions:{
     const index=tabs.findIndex(tab=>tab.path===path)
     if (index<0) return
     tabs.splice(index,1)
+    actions.forget(path)
     if (path===current) {
       await actions.open(tabs[index]?.path ?? tabs.at(-1)?.path ?? '')
       if(current===path && path) await actions.open('')
     }
     paint()
+  }
+  function positionActive(old?:DOMRect) {
+    const active=bar.querySelector<HTMLElement>('[aria-current]')
+    if(active && !bar.hidden) {
+      active.scrollIntoView({block:'nearest',inline:'nearest'})
+      const line=el('i')
+      active.append(line)
+      const rect=active.getBoundingClientRect()
+      if(old?.width) reveal(line,[{translate:old.x-rect.x+'px',scale:old.width/rect.width+' 1'},{translate:'none',scale:'1'}],320)
+    }
   }
   function paint() {
     const old=bar.querySelector('.tab[aria-current]')?.getBoundingClientRect()
@@ -92,19 +108,25 @@ export function library(actions:{
       }
       bar.append(cell)
     }
-    const active=bar.querySelector<HTMLElement>('[aria-current]')
-    if(active && !bar.hidden) {
-      active.scrollIntoView({block:'nearest',inline:'nearest'})
-      const line=el('i')
-      active.append(line)
-      const rect=active.getBoundingClientRect()
-      if(old?.width) reveal(line,[{translate:old.x-rect.x+'px',scale:old.width/rect.width+' 1'},{translate:'none',scale:'1'}],320)
-    }
+    positionActive(old)
     updateStars()
     save()
   }
   function activate(path:string) {
+    const active=[...bar.querySelectorAll<HTMLElement>('.tab')].find(tab=>tab.dataset.path===path)
     current=path
+    if(active && bar.childElementCount===tabs.length) {
+      if(active.hasAttribute('aria-current')) return
+      const previous=bar.querySelector<HTMLElement>('[aria-current]')
+      const old=previous?.getBoundingClientRect()
+      previous?.removeAttribute('aria-current')
+      previous?.querySelector('i')?.remove()
+      active.setAttribute('aria-current','page')
+      positionActive(old)
+      updateStars()
+      save()
+      return
+    }
     if(path && !tabs.some(t=>t.path===path)) tabs.push({path,pin:false})
     if(!path && tabs.length) {
       if(!tabs.some(t=>!t.path)) tabs.push({path:'',pin:false})
@@ -133,7 +155,7 @@ export function library(actions:{
     else if(row.nth!==undefined) actions.locate(query,row.nth)
   }
   function render() {
-    list.replaceChildren()
+    const contentRows=document.createDocumentFragment()
     const query=input.value.trim().toLowerCase()
     for (const [index,row] of rows.entries()) {
       const {path,directory,snippet,mark}=row
@@ -155,32 +177,33 @@ export function library(actions:{
       button.append(glyph,text)
       button.title=path
       button.onclick=e=>{selected=index;void go(e.altKey)}
-      line.onmousemove=()=>choose(index,false)
+      line.onmousemove=()=>{if(index!==selected)choose(index,false)}
       line.append(button)
       if(mark) line.append(control('Pencil','编辑批注',()=>{dialog.close();actions.edit(mark)}))
       else if(mode==='stars') line.append(control('Star','取消收藏',()=>star(path),16))
       else if(!right) line.append(control('Columns2','在右侧阅读',()=>{selected=index;void go(true)}))
-      list.append(line)
+      contentRows.append(line)
     }
     if(!rows.length) {
       const empty=el('div','','no-results')
       empty.append(icon(mode==='notes'?'BookMarked':mode==='stars'?'Star':'FileSearch',28),
         el('strong',query?'没有找到匹配内容':mode==='global'?'输入关键词搜索正文':mode==='notes'?'选中文字即可高亮或写批注':mode==='stars'?'点文件名旁的星标即可收藏':'打开一个文件夹开始阅读'))
       if(!query && mode==='quick') {const add=el('button','打开文件夹');add.dataset.action='folder';add.onclick=()=>dialog.close();empty.append(add)}
-      list.append(empty)
+      contentRows.append(empty)
     }
+    list.replaceChildren(contentRows)
     list.scrollTop=0
-    choose(0)
+    choose(0,false)
     $('#palette .filters span').textContent=rows.length ? rows.length+(rows.length===100?'+':'')+' 项':''
     hints.textContent=right?'选择右侧文档　　↑ ↓  选择　　 ↵  对照':mode==='notes'?'↑ ↓  选择　　 ↵  回到原文　　 ✎  编辑批注':'↑ ↓  选择　　 ↵  打开　　 ⌥ ↵  分栏对照'
   }
-  function refresh(delay=0) {
+  function refresh() {
     const id=++serial
-    clearTimeout(timer)
     rows=[]
-    list.replaceChildren()
+    clearTimeout(busy)
     const key=input.value.trim().toLowerCase()
     const local=mode==='stars'||mode==='notes'
+    if(local || !key && mode==='global') window.reader.cancelSearch()
     if(local) {
       rows=(mode==='stars'?stars:actions.marks().map(mark=>({path:mark.path,mark} as Row)))
         .filter(r=>[r.path,r.mark?.quote,r.mark?.note].join(' ').toLowerCase().includes(key))
@@ -188,15 +211,23 @@ export function library(actions:{
       return
     }
     if(!key && mode==='global') return render()
-    $('#palette .filters span').textContent='搜索中…'
-    timer=window.setTimeout(async()=>{
-      const result=await window.reader.search(key,mode==='global',[...tabs,...stars.filter(s=>!s.directory)].map(t=>t.path))
+    // Avoid a second layout (blank list, then results) on every keystroke.
+    // rows stays empty until this query completes, so stale hits can't be opened.
+    busy=window.setTimeout(()=>{
+      list.replaceChildren()
+      $('#palette .filters span').textContent='搜索中…'
+    },80)
+    const paths=[...tabs,...stars.filter(s=>!s.directory)].map(t=>t.path)
+    void window.reader.search(key,mode==='global',paths).then(result=>{
       if(id!==serial) return
+      clearTimeout(busy)
       rows=result
       render()
-    },delay)
+    })
   }
   function set(m:Mode) {
+    list.replaceChildren()
+    $('#palette .filters span').textContent=''
     mode=m
     input.placeholder=({quick:'输入文件名，支持模糊匹配',global:'在文件夹和最近文档中搜索正文',stars:'搜索收藏的文件或文件夹',notes:'搜索书签、摘录和批注'})[mode]
     for(const b of dialog.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
@@ -207,7 +238,14 @@ export function library(actions:{
     input.focus()
     refresh()
   }
-  input.oninput=()=>refresh(130)
+  input.addEventListener('compositionstart',()=>{
+    serial++
+    rows=[]
+    clearTimeout(busy)
+    window.reader.cancelSearch()
+  })
+  input.oninput=e=>{if(!(e as InputEvent).isComposing) refresh()}
+  input.addEventListener('compositionend',refresh)
   dialog.onkeydown=e=>{
     if(e.isComposing) return
     if(e.key==='ArrowDown'||e.key==='ArrowUp') {e.preventDefault();choose(selected+(e.key==='ArrowUp'?-1:1))}
@@ -216,7 +254,7 @@ export function library(actions:{
   }
   dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
   $('#close-palette').onclick=()=>dialog.close()
-  dialog.onclose=()=>{serial++;clearTimeout(timer);window.reader.cancelSearch()}
+  dialog.onclose=()=>{if(!dialog.open){serial++;clearTimeout(busy);window.reader.cancelSearch()}}
   function show(m:Mode,split=false) {
     right=split
     input.value=''

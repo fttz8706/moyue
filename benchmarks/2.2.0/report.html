@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>墨阅 · 2.2.0 性能对照</title>
+<style>
+:root{--bg:#f6f6f1;--paper:#fffffc;--ink:#1c302b;--sub:#566b64;--hair:#dce3de;--green:#086956;--active:#e2f1eb;--old:#becbc3;--new:#278269;--rust:#a84b2e;--serif:"Songti SC","STSong","Noto Serif CJK SC",serif}
+@media(prefers-color-scheme:dark){:root{--bg:#111b19;--paper:#192623;--ink:#e5ede8;--sub:#aac0b6;--hair:#304640;--green:#8bddbd;--active:#23463c;--old:#63736d;--new:#83ccae;--rust:#ffad8c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:auto;padding:38px 36px 70px}
+header,.tools,.tabs,.legend,.brand,.bar{display:flex;align-items:center}
+header{justify-content:space-between;border-bottom:1px solid var(--hair);padding-bottom:18px;font-size:13px;color:var(--sub)}
+.brand{font:600 19px var(--serif);color:var(--ink);gap:9px}
+.brand i{display:grid;place-content:center;background:var(--rust);color:var(--paper);border-radius:7px;font:600 19px var(--serif);width:32px;height:32px;transform:rotate(-4deg)}
+h1 span{display:inline-block}h1{font:600 clamp(31px,5vw,46px)/1.2 var(--serif);letter-spacing:.01em;margin:33px 0 12px}
+p{color:var(--sub);margin:6px 0} .intro{max-width:740px}
+.tools{justify-content:space-between;margin:27px 0 14px;flex-wrap:wrap;gap:14px}
+.tabs{padding:4px;border-radius:12px;background:var(--paper);border:1px solid var(--hair)}
+button{font-family:inherit;font-size:14px;line-height:1.6;font-weight:500;cursor:pointer;color:var(--sub);border:0;background:none;padding:7px 14px;border-radius:8px}
+button[aria-pressed=true]{background:var(--active);color:var(--green);font-weight:600}button:focus-visible{outline:2px solid var(--green)}
+.legend{font-size:12px;color:var(--sub);gap:16px}.legend i{display:inline-block;width:14px;height:7px;border-radius:7px;background:var(--old);margin-right:6px}.legend span+span i{background:var(--new)}
+#method{font-size:13px;margin:0 0 19px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card,.table,details{background:var(--paper);border:1px solid var(--hair);border-radius:17px}
+.card{padding:21px 22px}.card strong{display:block;font-size:36px;line-height:1.4;color:var(--green);letter-spacing:-1px;margin:4px 0}
+.card span{color:var(--sub);font-size:14px}
+h2{font:600 23px var(--serif);margin:33px 0 12px}
+.table{overflow:hidden}
+table{width:100%;border-spacing:0;text-align:right;line-height:1.4;font-size:14px}
+td,th{padding:14px 17px;border-top:1px solid var(--hair);vertical-align:middle;white-space:nowrap}
+thead th{font-weight:500;color:var(--sub);font-size:12px;background:var(--active);border-top:0}
+tbody th{font-weight:500;white-space:normal}th:first-child{text-align:left}
+td:last-child{font-weight:600;color:var(--green);width:12%}td.slower:last-child{color:var(--rust)}
+td:nth-child(2){width:7%;color:var(--sub)}
+.show{width:23%}.bar{height:6px;margin:3px 0;border-radius:3px;background:var(--old);min-width:1px}.bar+.bar{background:var(--new)}
+small{display:block;font-size:12px;color:var(--sub);margin:10px 1px 0}
+details{margin-top:21px;padding:16px 20px;font-size:14px}
+summary{cursor:pointer;font-weight:600}details p{margin:9px 0 0}
+.note{margin-top:27px;line-height:1.9}
+code{overflow-wrap:anywhere;font-size:12px}
+@media(max-width:780px){main{padding:25px 16px 40px}.show{display:none}.card{padding:14px}.card strong{font-size:27px}.card span{font-size:12px}td,th{padding:12px 10px}table{font-size:13px}}
+@media(max-width:605px){.cards{grid-template-columns:1fr;gap:8px}.card{display:grid;font-size:13px;grid-template-columns:1fr auto;align-items:center;gap:2px 6px}.card strong{grid-column:2;grid-row:1/3;margin:0}.card span{grid-column:1}.count{display:none}td,th{padding:12px 6px}td:last-child{width:auto}table{font-size:12px}header{font-size:11px}}
+@media print{.tabs{display:none}main{padding:0}body{background:white;color:#000}.table,.cards{break-inside:avoid}h2{break-after:avoid}}
+</style>
+<main>
+<header><span class="brand"><i>墨</i> 墨阅</span><span>性能记录　2.1.0　→　2.2.0</span></header>
+<h1><span>读一篇长文，</span><span>翻一万篇笔记</span></h1>
+<p class="intro">同一个 Electron 运行环境，三轮交替实测。耗时越短越好，每个场景按各自的中位数比较。以下结果来自 Linux 虚拟机，Mac 真机速度会因芯片、磁盘和屏幕而异。</p>
+<div class="tools">
+<div class="tabs" role="group" aria-label="计时终点"><button value="frame" aria-pressed="true">布局后再等两帧</button><button value="dom" aria-pressed="false">布局完成</button></div>
+<div class="legend"><span><i></i>2.1.0</span><span><i></i>2.2.0</span></div>
+</div>
+<p id="method" role="status"></p>
+<section class="cards" aria-label="三个常用场景" id="highlights"></section>
+<section id="tables"></section>
+<small>每行以较慢的一版为满宽。倍率用旧版中位数除以新版中位数，低于 1× 表示该项变慢。数字在计算后取整或保留小数。</small>
+<section class="note"><h2>长文专项复测</h2><p>原始三轮中，第二篇长文打开较慢，首次文内查找基本持平。为确认波动，另用同一脚本交替复测六轮。下列耗时均计入两次刷新回调。</p><div id="follow"></div></section>
+<section class="note"><h2>连续滚动</h2><p id="scroll"></p></section>
+<section class="note"><h2>打开一万篇笔记之后</h2><p id="memory"></p></section>
+<details open><summary>样本与使用边界</summary>
+<p>每轮使用独立的临时配置，先后顺序为旧新版、新旧版、旧新版。三轮中每版的首次操作共 3 次，其余操作各 27 次。所有时间都从点击或输入开始。每次测量都核对了对应结果。</p>
+<p>目录中平铺 5,000 或 10,000 个文件，展开和收起的是同级仅含一篇文档的子目录。<span id="mounted"></span></p>
+<p>在 100 个子目录的 10,000 篇短文中查找。首次搜索需要读取文档，后续换词会跳过不可能命中的文件，候选仍从磁盘读回。搜常见词时需要展示更多结果，耗时会增加。系统磁盘缓存未清空。</p>
+<p>两篇各 1,200 节的中文长文用来测试打开、交替切换、文内查找和滚动。切回时逐字核对磁盘内容后复用排版，额外只保留一篇符合条件的文章。高亮测试先载入 240 条批注，再连续添加 9 条。</p>
+</details>
+<details><summary>测试环境与包内代码校验</summary>
+<p>Ubuntu 24.04 · x86-64 · 2 个虚拟 CPU · 约 4 GiB 内存 · Xvfb · Electron 42.11.18 · 关闭 GPU 加速。使用两个 macOS 安装包里的 app.asar。真实系统负载会影响结果。</p>
+<p>两份 app.asar 的 SHA-256</p><p id="hashes"></p></details>
+<small>本页可离线使用。逐次数据和在 Mac 上复测的说明随测试记录提供。</small>
+</main>
+<script>
+const data={"before": {"version": "2.1.0", "sha256": "c5d792c47b797af4acb2720ac40e40f1aab519c53cfc3ead551f76f4250d9004", "tree": [5002, 5002, 5002], "largeTree": [10002, 10002, 10002], "scroll": {"n": 270, "median": 94.95, "p95": 171.6}}, "after": {"version": "2.2.0", "sha256": "70bab816412c889ba73f11bfa3398ddaf0b2828b7065d21e86618e246eaabb25", "tree": [15, 15, 15], "largeTree": [15, 15, 15], "scroll": {"n": 270, "median": 56, "p95": 127.7}}, "rounds": 3, "rows": [{"key": "quick.first", "label": "首次输入文件名", "dom": {"old": {"n": 3, "median": 293.6, "p95": 365.3}, "current": {"n": 3, "median": 71.8, "p95": 77.2}, "ratio": 4.089136490250697}, "frame": {"old": {"n": 3, "median": 835.1, "p95": 1493.4}, "current": {"n": 3, "median": 290, "p95": 458.2}, "ratio": 2.879655172413793}}, {"key": "quick.next", "label": "继续更换文件名", "dom": {"old": {"n": 27, "median": 286.8, "p95": 373.6}, "current": {"n": 27, "median": 28.1, "p95": 46.2}, "ratio": 10.206405693950177}, "frame": {"old": {"n": 27, "median": 941.9, "p95": 1354.7}, "current": {"n": 27, "median": 150.5, "p95": 341.9}, "ratio": 6.258471760797342}}, {"key": "global.first", "label": "首次全文检索", "dom": {"old": {"n": 3, "median": 4533.7, "p95": 5767.3}, "current": {"n": 3, "median": 1096.7, "p95": 1144.3}, "ratio": 4.133947296434759}, "frame": {"old": {"n": 3, "median": 5024.3, "p95": 6658.3}, "current": {"n": 3, "median": 1179.9, "p95": 1204.9}, "ratio": 4.258242223917281}}, {"key": "global.next", "label": "全文更换关键词，命中 1 条", "dom": {"old": {"n": 27, "median": 3880.8, "p95": 4323}, "current": {"n": 27, "median": 29, "p95": 66.5}, "ratio": 133.82068965517243}, "frame": {"old": {"n": 27, "median": 4141.8, "p95": 5262}, "current": {"n": 27, "median": 146.2, "p95": 225.1}, "ratio": 28.329685362517104}}, {"key": "global.common", "label": "全文搜常见词，返回 100 条", "dom": {"old": {"n": 27, "median": 423.5, "p95": 553.1}, "current": {"n": 27, "median": 175.2, "p95": 249}, "ratio": 2.4172374429223744}, "frame": {"old": {"n": 27, "median": 1047.4, "p95": 1262}, "current": {"n": 27, "median": 261.9, "p95": 424.4}, "ratio": 3.9992363497518144}}, {"key": "tree.open", "label": "5,000 个文件 · 初次打开", "dom": {"old": {"n": 3, "median": 3719.6, "p95": 4739.5}, "current": {"n": 3, "median": 241.5, "p95": 288.4}, "ratio": 15.402070393374741}, "frame": {"old": {"n": 3, "median": 4188.1, "p95": 5579.6}, "current": {"n": 3, "median": 285.2, "p95": 339.4}, "ratio": 14.684782608695654}}, {"key": "tree.expand", "label": "5,000 个文件 · 展开子目录", "dom": {"old": {"n": 27, "median": 7570.5, "p95": 11936.7}, "current": {"n": 27, "median": 51.8, "p95": 72.1}, "ratio": 146.14864864864865}, "frame": {"old": {"n": 27, "median": 7917.4, "p95": 12988.1}, "current": {"n": 27, "median": 70.6, "p95": 95}, "ratio": 112.1444759206799}}, {"key": "tree.collapse", "label": "5,000 个文件 · 收起子目录", "dom": {"old": {"n": 27, "median": 4022.7, "p95": 6051.1}, "current": {"n": 27, "median": 20.4, "p95": 28.6}, "ratio": 197.19117647058823}, "frame": {"old": {"n": 27, "median": 4459.4, "p95": 6673}, "current": {"n": 27, "median": 46.4, "p95": 89}, "ratio": 96.10775862068965}}, {"key": "largeTree.open", "label": "10,000 个文件 · 初次打开", "dom": {"old": {"n": 3, "median": 6277.9, "p95": 7703.1}, "current": {"n": 3, "median": 427.5, "p95": 435.4}, "ratio": 14.685146198830408}, "frame": {"old": {"n": 3, "median": 6856.9, "p95": 8214.3}, "current": {"n": 3, "median": 459, "p95": 474.6}, "ratio": 14.938779956427014}}, {"key": "largeTree.expand", "label": "10,000 个文件 · 展开子目录", "dom": {"old": {"n": 27, "median": 11764.8, "p95": 27778.6}, "current": {"n": 27, "median": 49.7, "p95": 77.9}, "ratio": 236.7162977867203}, "frame": {"old": {"n": 27, "median": 12431.9, "p95": 28864.8}, "current": {"n": 27, "median": 63.4, "p95": 98.2}, "ratio": 196.08675078864354}}, {"key": "largeTree.collapse", "label": "10,000 个文件 · 收起子目录", "dom": {"old": {"n": 27, "median": 6231, "p95": 29030.9}, "current": {"n": 27, "median": 18.4, "p95": 33.8}, "ratio": 338.6413043478261}, "frame": {"old": {"n": 27, "median": 7108.3, "p95": 30322.3}, "current": {"n": 27, "median": 52.6, "p95": 68.3}, "ratio": 135.13878326996198}}, {"key": "book.open", "label": "打开长文", "dom": {"old": {"n": 3, "median": 2228.7, "p95": 3401.4}, "current": {"n": 3, "median": 2623.9, "p95": 2839.4}, "ratio": 0.8493845039826212}, "frame": {"old": {"n": 3, "median": 3180.9, "p95": 4393}, "current": {"n": 3, "median": 2966.7, "p95": 3268.1}, "ratio": 1.072201435938922}}, {"key": "book.second", "label": "打开第二篇长文", "dom": {"old": {"n": 3, "median": 2322.8, "p95": 2383.1}, "current": {"n": 3, "median": 3017.2, "p95": 3030.7}, "ratio": 0.7698528436961423}, "frame": {"old": {"n": 3, "median": 3202.8, "p95": 3239.8}, "current": {"n": 3, "median": 3437.8, "p95": 3569.5}, "ratio": 0.9316423293967072}}, {"key": "book.switch", "label": "来回切换两篇长文", "dom": {"old": {"n": 27, "median": 1851.7, "p95": 3038.1}, "current": {"n": 27, "median": 333.2, "p95": 520.5}, "ratio": 5.557322929171669}, "frame": {"old": {"n": 27, "median": 2592.8, "p95": 4191.2}, "current": {"n": 27, "median": 537.2, "p95": 833}, "ratio": 4.8265078183172}}, {"key": "find.first", "label": "首次文内查找", "dom": {"old": {"n": 3, "median": 293.9, "p95": 324}, "current": {"n": 3, "median": 155.8, "p95": 220}, "ratio": 1.8863928112965338}, "frame": {"old": {"n": 3, "median": 519.8, "p95": 570.2}, "current": {"n": 3, "median": 521.8, "p95": 599.8}, "ratio": 0.9961671138367191}}, {"key": "find.next", "label": "更换文内查找词", "dom": {"old": {"n": 27, "median": 253.3, "p95": 392.1}, "current": {"n": 27, "median": 24.1, "p95": 37.9}, "ratio": 10.510373443983402}, "frame": {"old": {"n": 27, "median": 446.9, "p95": 849.1}, "current": {"n": 27, "median": 315.6, "p95": 467.8}, "ratio": 1.4160329531051963}}, {"key": "notes.add", "label": "已有 240 条批注，新增高亮", "dom": {"old": {"n": 27, "median": 1283.2, "p95": 2182.7}, "current": {"n": 27, "median": 15.4, "p95": 35.2}, "ratio": 83.32467532467533}, "frame": {"old": {"n": 27, "median": 1470.9, "p95": 2471.4}, "current": {"n": 27, "median": 155.1, "p95": 225.1}, "ratio": 9.483558994197294}}], "reading": [{"key": "book.second", "first": {"old": {"n": 3, "median": 3202.8, "p95": 3239.8}, "current": {"n": 3, "median": 3437.8, "p95": 3569.5}, "ratio": 0.9316423293967072}, "again": {"old": {"n": 6, "median": 2752.95, "p95": 4474.7}, "current": {"n": 6, "median": 1086.7, "p95": 3218.2}, "ratio": 2.533311861599337}, "combined": {"2.1.0": 2858.3, "2.2.0": 1395.5}}, {"key": "find.first", "first": {"old": {"n": 3, "median": 519.8, "p95": 570.2}, "current": {"n": 3, "median": 521.8, "p95": 599.8}, "ratio": 0.9961671138367191}, "again": {"old": {"n": 6, "median": 485.3, "p95": 1281.2}, "current": {"n": 6, "median": 326.5, "p95": 545.2}, "ratio": 1.4863705972434915}, "combined": {"2.1.0": 504, "2.2.0": 347.8}}], "memory": {"before": {"jsHeapBytes": {"before": 5776160, "after": 8130716}, "nodes": {"before": 655, "after": 100679}, "jsEventListeners": {"before": 108, "after": 10117}}, "after": {"jsHeapBytes": {"before": 4911492, "after": 6881536}, "nodes": {"before": 794, "after": 962}, "jsEventListeners": {"before": 115, "after": 137}}}}
+const element=id=>document.getElementById(id)
+const number=n=>n.toLocaleString('zh-CN',{minimumFractionDigits:1,maximumFractionDigits:1})
+const ratio=s=>s.ratio.toFixed(s.ratio<10?2:1)+'×'
+const ms=n=>number(n)+' ms'
+const groups=[['浏览文件夹',['largeTree','tree']],['查找文档',['global','quick']],['阅读与批注',['book','find','notes']]]
+function update(metric) {
+  document.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(metric===el.value)))
+  element('method').textContent=metric==='frame'?'计到布局完成后的第二次浏览器刷新回调，包含等待刷新时间。它只能近似反映画面反馈，无法测量显示器实际亮起的时刻。':'计到预期结果进入页面并完成布局，包含事件处理、读盘和进程间通信。未计入随后等待屏幕刷新的时间。'
+  element('highlights').innerHTML=[['largeTree.expand','万篇目录 · 展开子目录'],['global.next','全文换词 · 精确命中'],['book.switch','两篇长文 · 切换标签']].map(([id,title])=>{
+    const m=data.rows.find(row=>row.key===id)[metric]
+    return '<div class="card">'+title+'<strong>'+ratio(m)+'</strong><span>'+ms(m.old.median)+' → '+ms(m.current.median)+'</span></div>'
+  }).join('')
+  element('tables').innerHTML=groups.map(([title,ids])=>{
+    const rows=ids.flatMap(id=>data.rows.filter(row=>row.key.startsWith(id+'.'))).map(row=>{
+      const m=row[metric],max=Math.max(m.old.median,m.current.median)
+      const bar=n=>'<i class="bar" style="width:'+100*n/max+'%"></i>'
+      return '<tr><th scope="row">'+row.label+'</th><td class="count">'+m.old.n+'</td><td>'+number(m.old.median)+'</td><td>'+number(m.current.median)+'</td><td class="show" aria-hidden="true">'+bar(m.old.median)+bar(m.current.median)+'</td><td class="'+(m.ratio<1?'slower':'')+'">'+ratio(m)+'</td></tr>'
+    })
+    return '<h2>'+title+'</h2><div class="table"><table aria-label="'+title+'"><thead><tr><th>场景</th><th class="count">每版次数</th><th>旧版 ms</th><th>新版 ms</th><th class="show"></th><th>倍率</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'
+  }).join('')
+}
+const a=data.before,b=data.after
+element('mounted').textContent='一万篇的目录初次展开后，树中实际显示或预留的条目从 '+a.largeTree[0].toLocaleString('zh-CN')+' 行降为 '+Math.min(...b.largeTree)+' 行'+(Math.min(...b.largeTree)===Math.max(...b.largeTree)?'':'到 '+Math.max(...b.largeTree)+' 行')+'，键盘仍可直达末行。'
+element('scroll').textContent='每版采集 '+a.scroll.n+' 帧。帧间隔中位数从 '+ms(a.scroll.median)+' 变为 '+ms(b.scroll.median)+'，P95 从 '+ms(a.scroll.p95)+' 变为 '+ms(b.scroll.p95)+'。P95 表示约 95% 的帧间隔不超过该值。'
+for(const row of data.reading) {
+  const label=row.key==='book.second'?'打开第二篇长文':'首次文内查找'
+  const p=document.createElement('p')
+  const pair=metric=>ms(metric.old.median)+' → '+ms(metric.current.median)
+  p.textContent=label+'　原始三轮为 '+pair(row.first)+'，追加六轮为 '+pair(row.again)+'。合并每版九次观测，中位数为 '+ms(row.combined['2.1.0'])+' → '+ms(row.combined['2.2.0'])+'。'
+  element('follow').append(p)
+}
+const mb=bytes=>number(bytes/1048576)+' MiB'
+const mem=data.memory
+element('memory').textContent='单独打开含 10,000 个文件的目录，执行垃圾回收后，页面节点从 '+mem.before.nodes.after.toLocaleString('zh-CN')+' 个降到 '+mem.after.nodes.after.toLocaleString('zh-CN')+' 个，渲染进程 JavaScript 堆的使用量从 '+mb(mem.before.jsHeapBytes.after)+' 变为 '+mb(mem.after.jsHeapBytes.after)+'。此处取每版 3 次实测的中位数，仅覆盖 JavaScript 堆。图片、原生控件和其他进程还会占用内存。'
+element('hashes').innerHTML=[a,b].map(d=>d.version+'　<code>'+d.sha256+'</code>').join('<br>')
+document.querySelectorAll('button').forEach(button=>button.onclick=()=>update(button.value))
+update('frame')
+</script>
+</html>

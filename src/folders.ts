@@ -1,8 +1,18 @@
 import type {DirectoryResult, FolderEntry} from '../native/shared'
 import {icon} from './icons'
+import {rowWindow} from './row-window'
 import {reveal} from './motion'
 
 type Group = {root:string, expanded:Set<string>}
+type Line = {group:Group,entry:FolderEntry,depth:number,hint?:string}
+
+function sameListing(a:DirectoryResult|undefined,b:DirectoryResult) {
+  if(!a) return false
+  if('error' in a || 'error' in b) return 'error' in a && 'error' in b && a.error===b.error
+  return a.entries.length===b.entries.length && a.entries.every((v,i)=>
+    v.name===b.entries[i].name && v.directory===b.entries[i].directory)
+}
+
 const storageKey = 'openFolders'
 const fileName = (path:string) => path.split('/').at(-1) || '/'
 
@@ -18,6 +28,14 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   const pending = new Map<string,Promise<void>>()
   let visible = new Set<string>()
   let current = '',drag='',expand=''
+
+  const rows:Line[]=[]
+  const viewport=rowWindow(tree,index=>node(rows[index]),{
+    key:i=>rows[i].entry.directory ? undefined : rows[i].group.root+'\0'+rows[i].entry.path
+  })
+  function focusRow(index:number) {
+    viewport.reveal(index)?.querySelector<HTMLButtonElement>('[data-path]')?.focus({preventScroll:true})
+  }
 
   const confirmation=document.querySelector<HTMLDialogElement>('#close-root')!
   const confirm=confirmation.querySelector<HTMLButtonElement>('#remove-root')!
@@ -44,9 +62,10 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       groups.delete(path)
       save()
       draw()
-      const remaining=tree.querySelectorAll<HTMLButtonElement>('.tree-root > .tree-folder')
-      const next=remaining[index]||remaining[index-1]||document.querySelector<HTMLButtonElement>('[data-action=folder]')
-      next?.focus({preventScroll:true})
+      const remaining=[...groups.values()]
+      const target=remaining[index]||remaining[index-1]
+      if(target) focusRow(rows.findIndex(r=>r.group===target))
+      else document.querySelector<HTMLButtonElement>('[data-action=folder]')?.focus({preventScroll:true})
     }
     confirmation.showModal()
   }
@@ -72,7 +91,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       }
       const before = listings.get(path)
       listings.set(path,result)
-      if (JSON.stringify(before) !== JSON.stringify(result)) draw()
+      if (!sameListing(before,result)) draw()
     })
     pending.set(path,job)
     return job
@@ -80,17 +99,21 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
 
   function markCurrent(path:string) {
     current = path
-    let selected:HTMLButtonElement | undefined
+    viewport.reveal(rows.findIndex(r=>!r.entry.directory && r.entry.path===path))
     for (const row of tree.querySelectorAll<HTMLButtonElement>('.tree-file')) {
-      if (row.dataset.path === path) {
-        row.setAttribute('aria-current','page')
-        selected ??= row
-      } else row.removeAttribute('aria-current')
+      if (row.dataset.path === path) row.setAttribute('aria-current','page')
+      else row.removeAttribute('aria-current')
     }
-    selected?.scrollIntoView({block:'nearest'})
   }
 
-  function node(group:Group, entry:FolderEntry, depth:number, host:ParentNode) {
+  function node({group,entry,depth,hint}:Line) {
+    if(hint) {
+      const row=document.createElement('div')
+      row.className='tree-hint'
+      row.textContent=hint
+      row.style.setProperty('--level',String(Math.min(depth,7)))
+      return row
+    }
     const {path,name,directory} = entry
     const root = depth === 0
     const open = directory && group.expanded.has(path)
@@ -155,33 +178,32 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
         save();draw()
       }
     }
-    host.append(row)
-    if (!open) return
-    visible.add(path)
-    const result = listings.get(path)
-    if (result && 'entries' in result && result.entries.length) {
-      for (const child of result.entries) node(group,child,depth+1,host)
+    return row
+  }
+
+  function collect(group:Group,entry:FolderEntry,depth:number) {
+    rows.push({group,entry,depth})
+    if(!entry.directory || !group.expanded.has(entry.path)) return
+    visible.add(entry.path)
+    const result=listings.get(entry.path)
+    if(result && 'entries' in result && result.entries.length) {
+      for(const child of result.entries) collect(group,child,depth+1)
     } else {
-      const hint = document.createElement('div')
-      hint.className = 'tree-hint'
-      hint.textContent = !result ? '正在读取…' : 'error' in result ? result.error : '没有 Markdown 文件'
-      hint.style.setProperty('--level',String(Math.min(depth,7)))
-      host.append(hint)
+      const hint=!result?'正在读取…':'error' in result?result.error:'没有 Markdown 文件'
+      rows.push({group,entry,depth:depth+1,hint})
     }
   }
 
   function draw() {
     const focused = document.activeElement as HTMLElement | null
-    const fragment = document.createDocumentFragment()
+    rows.length=0
     visible = new Set()
     for (const group of groups.values()) {
       const path = group.root
-      node(group,{path,name:fileName(path),directory:true},0,fragment)
+      collect(group,{path,name:fileName(path),directory:true},0)
     }
     panel.hidden = groups.size === 0
-    const top = tree.scrollTop
-    tree.replaceChildren(fragment)
-    tree.scrollTop = top
+    viewport.reset(rows.length)
     if(expand && listings.has(expand)) {
       const children=[...tree.querySelectorAll<HTMLElement>('.tree-row')].filter(n=>n.querySelector<HTMLElement>('button')?.dataset.path?.startsWith(expand+'/'))
       for(const row of children.slice(0,18)) reveal(row,[{translate:'0 -7px',opacity:0},{translate:'0 1px',opacity:1,offset:.7},{translate:'none'}],265)
@@ -207,26 +229,28 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       !['Home','End','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return
     event.stopPropagation()
     event.preventDefault()
-    const buttons = [...tree.querySelectorAll<HTMLButtonElement>('[data-path]')]
-    const index = buttons.indexOf(button)
-    const path = button.dataset.path!
-    const root = button.dataset.root!
+    const index=Number(button.parentElement!.dataset.index)
+    const item=rows[index]
+    const move=(by:number)=>{
+      let i=index+by
+      while(rows[i]?.hint) i+=by
+      focusRow(i)
+    }
     switch(event.key) {
-      case 'Home': buttons[0]?.focus(); break
-      case 'End': buttons.at(-1)?.focus(); break
-      case 'ArrowDown': buttons[index+1]?.focus(); break
-      case 'ArrowUp': buttons[index-1]?.focus(); break
+      case 'Home': focusRow(0); break
+      case 'End': focusRow(rows.findLastIndex(row=>!row.hint)); break
+      case 'ArrowDown': move(1); break
+      case 'ArrowUp': move(-1); break
       case 'ArrowRight':
         if (button.ariaExpanded==='false') button.click()
-        else if (button.ariaExpanded==='true' && buttons[index+1]?.dataset.root===root &&
-          buttons[index+1].dataset.path!.startsWith(path.endsWith('/') ? path : path+'/'))
-          buttons[index+1].focus()
+        else if (rows[index+1]?.depth>item.depth && !rows[index+1].hint) focusRow(index+1)
         break
       case 'ArrowLeft':
         if (button.ariaExpanded==='true') button.click()
-        else if (path!==root) {
-          const parent = path.slice(0,path.lastIndexOf('/')) || '/'
-          buttons.find(other => other.dataset.root===root && other.dataset.path===parent)?.focus()
+        else if (item.depth) {
+          for(let i=index-1;i>=0;i--) {
+            if(rows[i].depth<item.depth) {focusRow(i);break}
+          }
         }
         break
     }
@@ -241,6 +265,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     draw()
   }
   refresh.onclick = async () => {
+    window.reader.clearSearch()
     reveal(refresh.firstElementChild!,[{rotate:'0deg'},{rotate:'360deg'}],390)
     await Promise.all([...visible].map(read))
   }
@@ -253,8 +278,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     }
     save()
     draw()
-    const row = [...tree.querySelectorAll<HTMLButtonElement>('.tree-root [data-path]')].find(b=>b.dataset.path===paths[0])
-    row?.scrollIntoView({block:'nearest'})
+    const row=viewport.reveal(rows.findIndex(row=>row.depth===0 && row.entry.path===paths[0]))
     if (row) reveal(row,[{backgroundColor:'var(--selected)'},{backgroundColor:'transparent'}],560)
   }
   async function restore() {

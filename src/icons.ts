@@ -11,8 +11,15 @@ const icons = {Star, Bookmark, BookmarkPlus, Highlighter, Languages, StickyNote,
   Lightbulb,CircleAlert,Info,TriangleAlert,ImageOff,CloudDownload,Plus,Minus,
   BookMarked,CaseSensitive,ZoomIn,ZoomOut,FolderSearch}
 export type Icon = keyof typeof icons
+const originals=new Map<string,SVGElement>()
 export function icon(name: Icon, size=18) {
-  return createElement(icons[name], {width:size,height:size,'stroke-width':1.8,'aria-hidden':'true'})
+  const key=name+':'+size
+  let svg=originals.get(key)
+  if (!svg) {
+    svg=createElement(icons[name], {width:size,height:size,'stroke-width':1.8,'aria-hidden':'true'})
+    originals.set(key,svg)
+  }
+  return svg.cloneNode(true) as SVGElement
 }
 export function mountIcons(root: ParentNode = document) {
   root.querySelectorAll<HTMLElement>('[data-icon]').forEach(el => {

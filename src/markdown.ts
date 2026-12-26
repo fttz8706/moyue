@@ -31,5 +31,14 @@ export function parseMarkdown(source:string) {
 }
 
 export function wordCount(text:string) {
-  return text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[[\p{L}\p{N}]&&[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]]+/gv)?.length ?? 0
+  // Count runs instead of allocating one match entry per CJK character.
+  const words=/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+)|[[\p{L}\p{N}]&&[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]]+/gv
+  let count=0,hit:RegExpExecArray|null
+  while((hit=words.exec(text))) {
+    const cjk=hit[1]
+    if(!cjk) {count++;continue}
+    // Supplementary-plane ideographs occupy two UTF-16 code units but count once.
+    for(let i=0;i<cjk.length;i++) if((cjk.charCodeAt(i)&0xfc00)!==0xdc00) count++
+  }
+  return count
 }

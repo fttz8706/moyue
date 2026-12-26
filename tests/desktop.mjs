@@ -186,7 +186,14 @@ try {
     await click('#menu button:has-text("复制原文")')
     assert.match(await clip(),/^# 欢迎使用墨阅/)
   })
-  await check('export via native PDF pipeline, check PDF text and pages',async()=>{
+  await check('self-contained guide illustration, native PDF pipeline, PDF text and pages',async()=>{
+    const html=join(dir,'guide.html')
+    await app.evaluate(({dialog},path)=>{dialog.showSaveDialog=async()=>({filePath:path,canceled:false})},html)
+    await click('[data-menu=export]')
+    await click('#menu button:has-text("导出 HTML")')
+    await expectText('#toast','网页已导出')
+    const illustration=(await readFile('src/mountains.webp')).toString('base64')
+    assert.ok((await readFile(html,'utf8')).includes('data:image/webp;base64,'+illustration))
     await rm(pdf,{force:true})
     await app.evaluate(({dialog},path)=>{dialog.showSaveDialog=async()=>({filePath:path,canceled:false})},pdf)
     await click('[data-menu=export]')

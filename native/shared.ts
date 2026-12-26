@@ -22,6 +22,8 @@ export interface ReaderBridge {
   fonts():Promise<string[]>
   search(query:string,body:boolean,paths:string[]):Promise<Hit[]>
   cancelSearch():void
+  clearSearch():void
+  excerpt(path:string,link:boolean):Promise<{name:string,title:string,snippet:string}|null>
   peek(path:string,link?:boolean,base?:string):Promise<DocumentData|null>
   saveSession(paths:string[]):void
   editor(app:string):Promise<boolean>

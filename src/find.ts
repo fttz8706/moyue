@@ -1,21 +1,20 @@
 import {unfold} from './reading'
+import type {TextIndex} from './text-index'
 import type { Command } from '../native/shared'
 
-export function initFind(main: HTMLElement, article:HTMLElement) {
+export function initFind(main: HTMLElement, article:()=>HTMLElement,indexed:()=>TextIndex) {
   const box = document.querySelector<HTMLElement>('#find')!
   const input = box.querySelector('input')!
   const count = box.querySelector('output')!
   const matchCase = box.querySelector('button')!
   let ranges:Range[] = []
   let index = -1
-  let timer = 0
   const reset = () => {
     CSS.highlights.delete('found')
     CSS.highlights.delete('current')
     ranges = []
     index = -1
     count.textContent = ''
-    clearTimeout(timer)
   }
   function close() {
     reset()
@@ -47,38 +46,7 @@ export function initFind(main: HTMLElement, article:HTMLElement) {
     const term = input.value
     if (box.hidden || !term) return
     const expr = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),matchCase.ariaPressed==='true'?'gu':'giu')
-    // Join adjacent text nodes in each block to allow matches across bold, links and code tokens.
-    const walker = document.createTreeWalker(article,NodeFilter.SHOW_TEXT)
-    let active:Element | null = null
-    let parts:{node:Text,start:number}[] = []
-    let string = ''
-    function flush() {
-      let j = 0
-      for (const hit of string.matchAll(expr)) {
-        if (ranges.length >= 10000) break
-        const start = hit.index
-        const end = start + hit[0].length
-        while (parts[j+1] && parts[j+1].start <= start) j++
-        const r = new Range()
-        r.setStart(parts[j].node,start-parts[j].start)
-        while (parts[j+1] && parts[j+1].start < end) j++
-        r.setEnd(parts[j].node,end-parts[j].start)
-        ranges.push(r)
-      }
-      parts = []
-      string = ''
-    }
-    let node:Node | null
-    while ((node = walker.nextNode()) && ranges.length < 10000) {
-      const p = node.parentElement!
-      if (p.closest('button, .code-head, .katex-mathml') || !node.nodeValue) continue
-      const block = p.closest('h1,h2,h3,h4,h5,h6,p,pre,td,th,li,summary,div,blockquote,article')
-      if (block !== active) flush()
-      active = block
-      parts.push({node:node as Text,start:string.length})
-      string += node.nodeValue
-    }
-    flush()
+    ranges=indexed().matches(expr,10000)
     if (!ranges.length) {count.textContent='无匹配'; return}
     CSS.highlights.set('found',new Highlight(...ranges))
     step(1)
@@ -87,7 +55,7 @@ export function initFind(main: HTMLElement, article:HTMLElement) {
     if (cmd === 'find' || box.hidden) {
       const sel = window.getSelection()
       const text = sel?.toString().trim()
-      if (text && text.length < 150 && !text.includes('\n') && article.contains(sel!.anchorNode)) input.value = text
+      if (text && text.length < 150 && !text.includes('\n') && article().contains(sel!.anchorNode)) input.value = text
       box.hidden = false
       input.focus()
       input.select()
@@ -99,10 +67,8 @@ export function initFind(main: HTMLElement, article:HTMLElement) {
     search()
     input.focus()
   }
-  input.oninput = () => {
-    reset()
-    timer = window.setTimeout(search,85)
-  }
+  input.oninput = event => { if(!(event as InputEvent).isComposing) search() }
+  input.addEventListener('compositionend',search)
   input.onkeydown = e => {
     if (e.key==='Enter' && !e.isComposing) {e.preventDefault(); step(e.shiftKey ? -1 : 1)}
   }

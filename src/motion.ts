@@ -55,3 +55,21 @@ export function relayout(article:HTMLElement, change:()=>void) {
   if (hidden && sidebar.offsetWidth) reveal(sidebar,[{opacity:.15,transform:'translateX(-36px)'},{opacity:1,transform:'none'}],280)
   reveal(article,[{transform:'translateX('+(before.x-after.x)+'px)'},{transform:'none'}],265)
 }
+
+// Avoid promoting a many-screen document to a composited animation layer.
+export function enterPage(article:HTMLElement) {
+  const main=article.parentElement!
+  if(main.nextElementSibling?.classList.contains('page-fade')) main.nextElementSibling.remove()
+  if(reduced.matches) return
+  if(main.scrollHeight<=main.clientHeight*8) {
+    reveal(article,[{opacity:.48,translate:'0 5px'},{opacity:1,translate:'none'}],215)
+    return
+  }
+  const shade=document.createElement('div')
+  shade.className='page-fade'
+  shade.ariaHidden='true'
+  Object.assign(shade.style,{opacity:'0',position:'absolute',inset:main.offsetTop+'px 0 0',pointerEvents:'none',background:'var(--paper)'})
+  main.after(shade)
+  const animation=shade.animate([{opacity:.38},{opacity:0}],{duration:175,easing:settle})
+  animation.onfinish=animation.oncancel=()=>shade.remove()
+}

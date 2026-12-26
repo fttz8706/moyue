@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { installedFonts } from './fonts'
-import { search } from './search'
+import { SearchClient } from './search-client'
+import { summary } from './search-summary'
 import { windowBounds,exportPage,translate } from './services'
 import { app, ShareMenu, BrowserWindow, dialog, ipcMain, Menu, shell, clipboard, session, nativeTheme, type MenuItemConstructorOptions } from 'electron'
 import { watchFile, unwatchFile, readFileSync, writeFileSync, renameSync } from 'node:fs'
@@ -21,6 +22,7 @@ let revision = 0
 const allowed = new Set<string>()
 const stateFile = (name='history') => join(app.getPath('userData'),name+'.json')
 let folders: Folders
+const searches=new SearchClient()
 
 function send(action: Action) {
   if (ready && win && !win.isDestroyed()) win.webContents.send('action', action)
@@ -131,14 +133,13 @@ async function output(pdf: boolean) {
 
 function registerBridge() {
   ipcMain.handle('installed-fonts',installedFonts)
-  let queryId = 0
-  ipcMain.on('cancel-search',()=>queryId++)
+  ipcMain.on('cancel-search',()=>searches.cancel())
+  ipcMain.on('clear-search',()=>searches.dispose())
   ipcMain.handle('search',(_,query:string,body:boolean,paths:string[])=>{
-    const id=++queryId
     if (typeof query !== 'string' || !Array.isArray(paths)) return []
-    return search(folders.paths(),[...recent,...paths.filter(p=>allowed.has(p))],query,body,()=>queryId!==id)
+    return searches.run(folders.paths(),[...new Set([...recent,...paths.filter(p=>allowed.has(p))])],query,body)
   })
-  ipcMain.handle('peek',async (_,path:string,link:boolean,base?:string)=>{
+  ipcMain.handle('peek',async (_,path:string,link:boolean,base?:string,preview=false)=>{
     try {
       if(base && !allowed.has(base)) return null
       const target = link ? linkedPath(base||current,path) : path
@@ -146,7 +147,8 @@ function registerBridge() {
         if (!link || (!base && parse(target).dir!==parse(current).dir) ||
             await realpath(target)!==target) return null
       }
-      const doc = await readDocument(target)
+      const doc = await readDocument(target,preview)
+      if(preview) return {name:doc.name,...summary(doc.text)}
       if (!link || base) allowed.add(target)
       return doc
     } catch { return null }
@@ -189,6 +191,7 @@ function registerBridge() {
   ipcMain.handle('list-folder',(_,path:string)=>folders.list(path))
   ipcMain.on('visible-folders',(_,paths:string[])=>folders.keepVisible(paths))
   ipcMain.on('close-folder',(_,root:string)=>{
+    searches.dispose()
     folders.remove(root)
     savePaths('folders',folders.paths())
   })
@@ -275,6 +278,7 @@ function showWindow() {
   win.on('closed',() => {
     if (current) unwatchFile(current)
     revision++
+    searches.dispose()
     folders.keepVisible([])
     current = ''
     win = null

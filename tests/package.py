@@ -1,4 +1,5 @@
 """Static checks on the distributed ZIPs. Gatekeeper and codesign still require a Mac."""
+import json
 from pathlib import Path
 from hashlib import sha256
 from struct import unpack_from
@@ -50,8 +51,11 @@ def check(path, cpu):
         assert any('public.folder' in t['LSItemContentTypes'] for t in plist['CFBundleDocumentTypes'])
         assert z.read(base+'Resources/'+plist['CFBundleIconFile']).startswith(b'icns')
         app = z.read(base+'Resources/app.asar')
-        assert b'dist/native/main.cjs' in app and b'preload.cjs' in app
-        assert b'node_modules/' not in app[:5000]
+        header = json.loads(app[16:16 + unpack_from('<I', app, 12)[0]])['files']
+        native = header['dist']['files']['native']['files']
+        for name in ('main.cjs', 'preload.cjs', 'search-worker.cjs'):
+            assert native[name]['size'] > 0 and not native[name].get('unpacked')
+        assert 'node_modules' not in header
         ext = base + 'PlugIns/MoyuePreview.appex/Contents/'
         info = loads(z.read(ext+'Info.plist'))['NSExtension']
         assert info['NSExtensionPointIdentifier'] == 'com.apple.quicklook.preview'

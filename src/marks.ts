@@ -3,47 +3,13 @@ import {icon} from './icons'
 import {marker,placeSelection} from './selection'
 import {reveal} from './motion'
 import {unfold} from './reading'
+import type {TextIndex} from './text-index'
 
 export type Mark = {id:string,path:string,quote:string,start:number,color:string,note:string,bookmark:boolean,context:string}
 const colors=['jade','honey','rose','sky']
 const labels=['青绿','杏黄','桃粉','天蓝']
 const key='moyue.annotations'
-function indexed(article:HTMLElement) {
-  const nodes:{node:Text,at:number}[]=[]
-  const walker=document.createTreeWalker(article,NodeFilter.SHOW_TEXT)
-  let text='',node:Node|null
-  while((node=walker.nextNode())) {
-    if(!node.nodeValue || node.parentElement?.closest('button,.code-head,.katex-mathml')) continue
-    nodes.push({node:node as Text,at:text.length})
-    text+=node.nodeValue
-  }
-  function capture(range:Range) {
-    const selected=nodes.filter(n=>range.intersectsNode(n.node))
-    const first=selected[0],last=selected.at(-1)
-    if(!first || !last) return
-    const start=first.at+(range.startContainer===first.node?range.startOffset:0)
-    const end=last.at+(range.endContainer===last.node?range.endOffset:last.node.length)
-    return {start,quote:text.slice(start,end),context:text.slice(Math.max(0,start-32),start)}
-  }
-  function find(m:Mark) {
-    let pos=text.indexOf(m.quote),start=-1,best=Infinity
-    if(!m.quote) return
-    while(pos>=0) {
-      const cost=Math.abs(pos-m.start)+(m.context && !text.slice(Math.max(0,pos-32),pos).endsWith(m.context)?text.length+1:0)
-      if(cost<best){start=pos;best=cost}
-      if(cost===0) break
-      pos=text.indexOf(m.quote,pos+1)
-    }
-    if(start<0) return
-    const end=start+m.quote.length
-    const a=nodes.findLast(n=>n.at<=start)!,b=nodes.findLast(n=>n.at<end)!
-    const r=new Range()
-    r.setStart(a.node,start-a.at);r.setEnd(b.node,end-b.at)
-    return r
-  }
-  return {capture,find}
-}
-export function annotations(main:HTMLElement,article:HTMLElement,toast:(s:string)=>void,onSave:()=>void) {
+export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=>TextIndex,toast:(s:string)=>void,onSave:()=>void) {
   const bar=$('#selection')
   const dialog=$<HTMLDialogElement>('#note')
   let marks=read<Mark[]>(key,[])
@@ -51,21 +17,37 @@ export function annotations(main:HTMLElement,article:HTMLElement,toast:(s:string
   let pending:Range|undefined
   let operation=0
   const anchored=new Map<string,Range>()
+  let painted:TextIndex|undefined
+  function attach(m:Mark,index:TextIndex) {
+    const r=index.find(m)
+    if(!r) return
+    anchored.set(m.id,r)
+    if(m.bookmark) return
+    if(!CSS.highlights.has(m.color)) CSS.highlights.set(m.color,new Highlight())
+    CSS.highlights.get(m.color)!.add(r)
+  }
   function paint() {
+    const local=enabled ? marks.filter(m=>m.path===path) : []
+    const index=local.length ? indexed() : undefined
+    if(index && index===painted) return
     anchored.clear()
     colors.forEach(c=>CSS.highlights.delete(c))
-    if(!enabled) return
-    const local=marks.filter(m=>m.path===path)
-    if(!local.length) return
-    const index=indexed(article)
-    for(const m of local) {
-      const r=index.find(m)
-      if(!r) continue
-      anchored.set(m.id,r)
-      if(m.bookmark) continue
-      if(!CSS.highlights.has(m.color)) CSS.highlights.set(m.color,new Highlight())
-      CSS.highlights.get(m.color)!.add(r)
+    painted=index
+    if(index) for(const m of local) attach(m,index)
+  }
+  function update(m:Mark,remove:boolean) {
+    if(!enabled || m.path!==path) return
+    const index=indexed()
+    if(painted!==index) return paint()
+    const old=anchored.get(m.id)
+    if(old) {
+      anchored.delete(m.id)
+      for(const color of colors) {
+        const set=CSS.highlights.get(color)
+        if(set?.delete(old) && set.size===0) CSS.highlights.delete(color)
+      }
     }
+    if(!remove) attach(m,index)
   }
   function store(m:Mark,remove=false) {
     const next=marks.filter(x=>x.id!==m.id)
@@ -74,15 +56,15 @@ export function annotations(main:HTMLElement,article:HTMLElement,toast:(s:string
     catch {toast('本机存储空间不足，未保存');return}
     marks=next
     onSave()
-    paint()
+    update(m,remove)
     dialog.close()
     getSelection()?.removeAllRanges()
     bar.hidden=true
     toast(remove?'已移除':m.bookmark?'书签已保存':m.note?'批注已保存':'已高亮，可在「批注」中查看')
   }
   function create(bookmark=false,range=pending) {
-    if(!range || !article.contains(range.commonAncestorContainer)) return
-    const result=indexed(article).capture(range)
+    if(!range || !article().contains(range.commonAncestorContainer)) return
+    const result=indexed().capture(range)
     if(!result?.quote.trim()) return
     if(bookmark) result.quote=result.quote.slice(0,145)
     if(result.quote.length>15000){toast('请选择较短的段落');return}
@@ -93,7 +75,7 @@ export function annotations(main:HTMLElement,article:HTMLElement,toast:(s:string
     let range=bar.hidden ? undefined : pending
     if(!range) {
       const bounds=main.getBoundingClientRect()
-      const block=[...article.querySelectorAll('p,li,pre,h1,h2,h3,h4,h5,h6,td')].find(node=>{
+      const block=[...article().querySelectorAll('p,li,pre,h1,h2,h3,h4,h5,h6,td')].find(node=>{
         const rect=node.getBoundingClientRect()
         return rect.bottom>bounds.top+32 && rect.top<bounds.bottom && node.textContent?.trim()
       })
@@ -194,7 +176,7 @@ export function annotations(main:HTMLElement,article:HTMLElement,toast:(s:string
   }
   function show() {
     const sel=getSelection()
-    if(!enabled || !sel?.rangeCount || sel.isCollapsed || !article.contains(sel.anchorNode) || !article.contains(sel.focusNode)) {
+    if(!enabled || !sel?.rangeCount || sel.isCollapsed || !article().contains(sel.anchorNode) || !article().contains(sel.focusNode)) {
       bar.hidden=true
       return
     }
@@ -219,7 +201,7 @@ export function annotations(main:HTMLElement,article:HTMLElement,toast:(s:string
   }
   bar.onmousedown=e=>e.preventDefault()
   document.addEventListener('pointerup',e=>{
-    if(article.contains(e.target as Node)) requestAnimationFrame(show)
+    if(article().contains(e.target as Node)) requestAnimationFrame(show)
   })
   document.addEventListener('keyup',e=>{if(e.shiftKey && e.key.startsWith('Arrow')) show()})
   document.addEventListener('pointerdown',e=>{if(!bar.contains(e.target as Node)) bar.hidden=true})
@@ -228,7 +210,7 @@ export function annotations(main:HTMLElement,article:HTMLElement,toast:(s:string
     if(getSelection()?.isCollapsed) bar.hidden=true
   })
   window.addEventListener('resize',()=>bar.hidden=true)
-  article.addEventListener('click',e=>{
+  main.addEventListener('click',e=>{
     if(!getSelection()?.isCollapsed || (e.target as Element).closest('button,a,img,summary')) return
     const caret=document.caretPositionFromPoint(e.clientX,e.clientY)
     if(!caret) return
@@ -251,5 +233,5 @@ export function annotations(main:HTMLElement,article:HTMLElement,toast:(s:string
     CSS.highlights.set('pulse',pulse)
     setTimeout(()=>{if(CSS.highlights.get('pulse')===pulse)CSS.highlights.delete('pulse')},1800)
   }
-  return {set(p:string,on:boolean){path=p;enabled=on;pending=undefined;bar.hidden=true;paint()},paint,bookmark,edit,jump,all:()=>marks}
+  return {set(p:string,on:boolean){path=p;enabled=on;pending=undefined;painted=undefined;bar.hidden=true;paint()},paint,bookmark,edit,jump,all:()=>marks}
 }

@@ -2,12 +2,14 @@ import type {DocumentView} from './render'
 import {el} from './ui'
 export async function standalone(article:HTMLElement,view:DocumentView,name:string) {
   const clone=article.cloneNode(true) as HTMLElement
-  const nodes=[...article.querySelectorAll('*')]
+  const nodes=article.querySelectorAll('*')
   const copies=clone.querySelectorAll('*')
-  for(const [slug,node] of view.anchors) {
-    const index=nodes.indexOf(node)
-    if(index>=0 && !copies[index].id) copies[index].id=slug
-  }
+  const slugs=new Map<Element,string>()
+  for(const [slug,node] of view.anchors) if(!slugs.has(node)) slugs.set(node,slug)
+  if(slugs.size) nodes.forEach((node,i)=>{
+    const slug=slugs.get(node)
+    if(slug && !copies[i].id) copies[i].id=slug
+  })
   clone.querySelectorAll('button,.code-head').forEach(b=>b.remove())
   clone.querySelectorAll('details').forEach(d=>d.open=true)
   clone.querySelectorAll('.folded,.closed,.contrast,.numbered').forEach(n=>n.classList.remove('folded','closed','contrast','numbered'))

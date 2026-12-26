@@ -102,4 +102,31 @@ test('fenced code highlighted or escaped for unknown languages',() => {
 test('mixed CJK and Latin count',()=>{
   assert.equal(wordCount('中文 text, hello! 123。'),5)
   assert.equal(wordCount(''),0)
+  assert.equal(wordCount('𠀀山川あイ 123中z9🙂'),8)
+  assert.equal(wordCount('春风又绿江南岸。'.repeat(50000)),350000)
+})
+
+test('large hover preview reads a bounded prefix with an incomplete UTF-8 character at the cutoff',async()=>{
+  const preview=join(root,'preview.md')
+  const data='# 标题\n\n'+'山'.repeat(20000)
+  await writeFile(preview,data)
+  const head=await readDocument(preview,true)
+  assert.equal(head.encoding,'UTF-8')
+  assert.equal(head.text,data.slice(0,head.text.length))
+  assert.ok(Buffer.byteLength(head.text)<=24576 && head.text.length>=6000)
+  assert.equal((await readDocument(preview)).text,data)
+  const utf16='\ufeff# 编码\n'+'竹林🍃'.repeat(6000)
+  await writeFile(preview,utf16,'utf16le')
+  const le=await readDocument(preview,true)
+  assert.equal(le.encoding,'UTF-16LE')
+  assert.equal(le.text,utf16.slice(1,le.text.length+1))
+  await writeFile(preview,Buffer.from('d6d0cec4'.repeat(10000),'hex'))
+  assert.equal((await readDocument(preview,true)).encoding,'GB18030')
+  // The exact size limit remains openable. Only the hover card is truncated.
+  const fullSize=12*1024*1024
+  await writeFile(preview,Buffer.alloc(fullSize,0x61))
+  assert.equal((await readDocument(preview,true)).text,'a'.repeat(24*1024))
+  assert.equal((await readDocument(preview)).text.length,fullSize)
+  await truncate(preview,13*1024*1024)
+  await assert.rejects(readDocument(preview,true),/12 MB/)
 })

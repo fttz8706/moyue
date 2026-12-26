@@ -1,3 +1,6 @@
+/* A parked page stays out of scrolling, focus, selection, accessibility and print. */
+main>article[aria-hidden=true]{content-visibility:hidden;overflow:clip;height:0;padding:0}
+@media print{.page-fade,main>article[aria-hidden=true]{display:none!important}}
 article{
   user-select:text;cursor:auto;margin:0 auto;
   width:min(calc(100% - clamp(64px,11vw,180px)),var(--measure));padding:44px 0 90px;

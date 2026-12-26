@@ -1,0 +1,9 @@
+{
+  "started": "2026-12-26T01:33:52.732Z",
+  "host": {"platform":"linux","arch":"x64","cpus":2,"runtime":{"electron":"42.11.18","version":"2.1.0"}},
+  "results": {
+    "memory.open": {"n":1,"dom":4035.7,"frame":4547.6,"samples":[{"dom":4035.7,"frame":4547.6}]}
+  },
+  "sha256": "c5d792c47b797af4acb2720ac40e40f1aab519c53cfc3ead551f76f4250d9004",
+  "memory": {"files":10000,"mounted":10002,"before":{"jsHeapBytes":5776164,"nodes":655,"jsEventListeners":108},"after":{"jsHeapBytes":8124368,"nodes":100679,"jsEventListeners":10117}}
+}

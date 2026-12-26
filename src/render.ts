@@ -3,12 +3,11 @@ import Slugger from 'github-slugger'
 import { parseMarkdown, wordCount } from './markdown'
 import { icon, type Icon } from './icons'
 import type { DocumentData } from '../native/shared'
-import landscape from './mountains.webp?inline'
 
 export type Heading = {element: HTMLElement, title: string, level:number}
 export type DocumentView = {
   headings: Heading[], anchors: Map<string,HTMLElement>, words:number,
-  loaded: Promise<unknown>, dispose: () => void
+  hasMedia:boolean, loaded: Promise<unknown>, dispose: () => void
 }
 
 const allowedTags = ('p br hr a img strong b i em u s del ins strike small big mark sub sup kbd samp abbr time wbr '+
@@ -20,11 +19,18 @@ const allowedAttrs = ('href name id src alt title align colspan rowspan start re
   'disabled class style aria-hidden encoding mathvariant display viewBox preserveAspectRatio d x1 y1 x2 y2 '+
   'stroke stroke-width fill xmlns stretchy accent columnalign scriptlevel displaystyle').split(' ')
 
-// Parse in an inert template. No image URLs are attached to the live document at this stage.
 export function sanitized(markdown:string) {
-  const template = document.createElement('template')
-  template.innerHTML = parseMarkdown(markdown)
-  const fragment = DOMPurify.sanitize(template.content,{
+  const html=parseMarkdown(markdown)
+  let input:string|DocumentFragment=html
+  // For raw HTML and media, parse in an inert template before handing nodes
+  // to the sanitizer. Prose can go directly through the same DOMPurify policy,
+  // avoiding a second copy of the tree. Neither path attaches untrusted HTML.
+  if(markdown.includes('<') || /<(?:img|svg)\b/i.test(html)) {
+    const template=document.createElement('template')
+    template.innerHTML=html
+    input=template.content
+  }
+  const fragment = DOMPurify.sanitize(input,{
     ALLOWED_TAGS:allowedTags, ALLOWED_ATTR:allowedAttrs, ALLOW_DATA_ATTR:false,
     ALLOW_ARIA_ATTR:false, RETURN_DOM_FRAGMENT:true
   })!
@@ -66,6 +72,10 @@ async function setImage(img:HTMLImageElement, src:string, path:string, urls:stri
   img.onerror = error
   if (!path && src === 'mountains.webp') {
     img.className = 'panorama'
+    // Keep the guide illustration out of the startup bundle. Retain a data
+    // URL so the standalone export still embeds it without a file dependency.
+    const {default:landscape}=await import('./mountains.webp?inline')
+    if (!live()) return
     img.src = landscape
   } else if (/^data:image\/(png|jpeg|gif|webp|avif);base64,/i.test(src)) {
     img.src = src
@@ -186,7 +196,7 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
   }
   article.replaceChildren(fragment)
   article.classList.toggle('guide',!file.path && !source)
-  return {headings,anchors,words,loaded:Promise.allSettled(tasks),dispose:() => {
+  return {headings,anchors,words,hasMedia:!!tasks.length,loaded:Promise.allSettled(tasks),dispose:() => {
     alive = false
     urls.forEach(url => URL.revokeObjectURL(url))
   }}

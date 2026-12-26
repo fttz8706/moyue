@@ -1,0 +1,29 @@
+{
+  "started": "2026-12-26T01:31:33.582Z",
+  "host": {"platform":"linux","arch":"x64","cpus":2,"runtime":{"electron":"42.11.18","version":"2.2.0"}},
+  "results": {
+    "quick.first": {"n":1,"dom":71.8,"frame":180.4,"samples":[{"dom":71.8,"frame":180.4}]},
+    "quick.next": {"n":9,"dom":26.5,"frame":122.3,"samples":[{"dom":26.2,"frame":125.5},{"dom":28.2,"frame":167.5},{"dom":27.1,"frame":112.9},{"dom":32.8,"frame":98.1},{"dom":24.3,"frame":110.5},{"dom":20.4,"frame":103.9},{"dom":48.7,"frame":208.5},{"dom":26.5,"frame":150.4},{"dom":22,"frame":122.3}]},
+    "global.first": {"n":1,"dom":1144.3,"frame":1179.9,"samples":[{"dom":1144.3,"frame":1179.9}]},
+    "global.next": {"n":9,"dom":23.9,"frame":92.7,"samples":[{"dom":75.8,"frame":91.7},{"dom":32.6,"frame":99.7},{"dom":19.6,"frame":78.1},{"dom":23.9,"frame":88.7},{"dom":19.6,"frame":88},{"dom":21.4,"frame":185.4},{"dom":23.9,"frame":92.7},{"dom":39.8,"frame":163.3},{"dom":31.1,"frame":113.8}]},
+    "global.common": {"n":9,"dom":160.1,"frame":246,"samples":[{"dom":156.2,"frame":219},{"dom":160.1,"frame":246},{"dom":180.9,"frame":261.9},{"dom":94.5,"frame":231.4},{"dom":184.2,"frame":255.6},{"dom":149.7,"frame":201.9},{"dom":238.1,"frame":340.1},{"dom":249,"frame":326},{"dom":154.9,"frame":215}]},
+    "tree.open": {"n":1,"dom":241.5,"frame":285.2,"samples":[{"dom":241.5,"frame":285.2}]},
+    "tree.expand": {"n":9,"dom":35.3,"frame":41.5,"samples":[{"dom":49,"frame":90.7},{"dom":35.3,"frame":54.2},{"dom":34.5,"frame":39.4},{"dom":33.4,"frame":38.4},{"dom":35.5,"frame":54.3},{"dom":20.9,"frame":34.9},{"dom":31.3,"frame":35.5},{"dom":37.6,"frame":41.5},{"dom":35.5,"frame":47.8}]},
+    "tree.collapse": {"n":9,"dom":14.8,"frame":38.1,"samples":[{"dom":20.7,"frame":39.2},{"dom":20.2,"frame":38.1},{"dom":10.4,"frame":26.8},{"dom":14.8,"frame":34.1},{"dom":8.9,"frame":35.8},{"dom":18.4,"frame":45.6},{"dom":10.1,"frame":32.7},{"dom":13.9,"frame":46.4},{"dom":21.6,"frame":40.5}]},
+    "largeTree.open": {"n":1,"dom":408.2,"frame":421.3,"samples":[{"dom":408.2,"frame":421.3}]},
+    "largeTree.expand": {"n":9,"dom":45.8,"frame":61.8,"samples":[{"dom":61.9,"frame":69.7},{"dom":76.7,"frame":98.2},{"dom":54,"frame":63.1},{"dom":45.5,"frame":57.4},{"dom":41.2,"frame":61.5},{"dom":41.9,"frame":52.7},{"dom":62.8,"frame":79.1},{"dom":45.8,"frame":55},{"dom":32.4,"frame":61.8}]},
+    "largeTree.collapse": {"n":9,"dom":18.4,"frame":45.6,"samples":[{"dom":21.8,"frame":58.7},{"dom":18.4,"frame":50.4},{"dom":32.9,"frame":52.6},{"dom":37.9,"frame":83.3},{"dom":9.6,"frame":30.3},{"dom":12.5,"frame":35},{"dom":7.4,"frame":32.6},{"dom":20.6,"frame":45.6},{"dom":10.7,"frame":31.6}]},
+    "book.open": {"n":1,"dom":1307.1,"frame":1458.2,"samples":[{"dom":1307.1,"frame":1458.2}]},
+    "book.second": {"n":1,"dom":1520.6,"frame":1814.7,"samples":[{"dom":1520.6,"frame":1814.7}]},
+    "book.switch": {"n":9,"dom":239.5,"frame":362.9,"samples":[{"dom":308.4,"frame":453.6},{"dom":231,"frame":362.9},{"dom":243.8,"frame":354.7},{"dom":344.7,"frame":429},{"dom":162.9,"frame":258.2},{"dom":202.9,"frame":422},{"dom":272.5,"frame":459.4},{"dom":239.5,"frame":330.7},{"dom":181.4,"frame":304.5}]},
+    "find.first": {"n":1,"dom":129.5,"frame":452.4,"samples":[{"dom":129.5,"frame":452.4}]},
+    "find.next": {"n":9,"dom":17,"frame":206.2,"samples":[{"dom":18.9,"frame":319.9},{"dom":24.1,"frame":318},{"dom":19.3,"frame":221.3},{"dom":27.1,"frame":313.7},{"dom":8.5,"frame":166.1},{"dom":12.4,"frame":190.1},{"dom":17,"frame":180.3},{"dom":13.8,"frame":163.6},{"dom":11.4,"frame":206.2}]},
+    "notes.add": {"n":9,"dom":13,"frame":141.5,"samples":[{"dom":20.2,"frame":147.7},{"dom":15.4,"frame":141.5},{"dom":10.8,"frame":127.8},{"dom":13,"frame":149.9},{"dom":14.1,"frame":95.1},{"dom":13.7,"frame":110.2},{"dom":12,"frame":168.5},{"dom":12.4,"frame":125.2},{"dom":12,"frame":151.7}]}
+  },
+  "sha256": "70bab816412c889ba73f11bfa3398ddaf0b2828b7065d21e86618e246eaabb25",
+  "corpus": {"files":10000,"folders":100,"bytes":8550000},
+  "tree": {"files":5000,"mounted":15},
+  "largeTree": {"files":10000,"mounted":15},
+  "reading": {"sections":1200,"bytes":515016},
+  "scroll": {"median":45.2,"p95":87.8,"samples":[72.8,86.6,32.2,43.4,44.7,26.4,49,25.6,53.6,56.8,44.8,49.4,23.3,30.8,38.8,51.9,58.8,43.3,41.7,56.7,57.8,105.9,29.9,67.3,57.8,44,75.6,29.9,45.2,79.9,50.7,64.4,28.6,39.8,54,51,53.7,63.5,30.8,86.7,61.4,38.7,87.8,28.6,32.9,38,37.2,49,38.7,70.9,39.4,41.7,61.6,32.9,36.4,37.5,50.3,62.6,24.5,70,89.4,41.2,49,28.7,59.5,36.1,43.8,65,34.3,64.8,31.6,42.4,30.7,59.2,40.5,37.6,39.8,34.4,74.1,89.1,39.9,29.8,37.7,63.8,38.3,52.7,53.2,46.4,78.8,95.7]}
+}

@@ -74,12 +74,17 @@ header{padding:0 18px;gap:8px;border-bottom:1px solid var(--line)}
 .aa{font:500 18px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.4px}
 header .code-mode{color:var(--accent);background:var(--selected)}
 main{overflow:auto;flex:1;outline:none;scrollbar-width:thin;scrollbar-color:transparent transparent;overscroll-behavior:contain}
+@media screen{
+  main{contain:layout paint;will-change:scroll-position}
+  #sidebar{contain:layout paint}
+  #map{contain:layout}
+}
 main:hover{scrollbar-color:color-mix(in srgb,var(--dim) 34%,transparent) transparent}
 footer{height:36px;flex:none;display:flex;align-items:center;gap:19px;padding:0 20px 0 26px;font-size:12px;color:var(--dim);border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 footer span{display:flex;align-items:center;gap:6px}
 footer button{width:24px;height:24px;margin-left:-8px}
 .progress{background:var(--hair);border-radius:3px;width:88px;height:4px;margin-left:auto}
-.progress>div{height:100%;border-radius:inherit;background:var(--quote-line)}
+.progress>div{height:100%;transform-origin:left;border-radius:inherit;background:var(--quote-line)}
 #percent{width:32px;justify-content:end;margin-left:-9px}
 #show-side,#focus-tools,.collapsed #sidebar,.focused #sidebar,.focused header,.focused footer{display:none}
 .collapsed #show-side{display:flex;margin-right:10px}
@@ -188,6 +193,10 @@ footer button{width:24px;height:24px;margin-left:-8px}
 #folder-title{margin-top:13px;margin-bottom:6px}
 #refresh-folders{margin-left:auto;margin-right:3px}
 #folders{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:transparent transparent;padding:0 8px 0 13px}
+#outline.windowed,#folders.windowed{overflow-anchor:none}
+#outline.windowed .toc-row{height:calc(var(--row-height) - 2px);margin:0 0 2px}
+#folders.windowed :is(.tree-row,.tree-hint){height:var(--row-height);margin:0}
+#folders.windowed .tree-hint{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #folders:hover{scrollbar-color:var(--hair) transparent}
 .tree-row{position:relative;display:flex;align-items:center;min-width:0;margin:1px 0}
 .tree-row :is(.tree-folder,.tree-file){width:100%;justify-content:flex-start;height:33px;min-width:0;font-size:13px;gap:7px;

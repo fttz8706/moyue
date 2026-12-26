@@ -1,8 +1,8 @@
-import { $,el,control,pop,nameOf } from './ui'
+import { $,el,control,pop } from './ui'
 import {reveal} from './motion'
 import {prefs} from './appearance'
+import {sectionAt} from './outline'
 import type {DocumentView} from './render'
-import {summary} from '../native/search-summary'
 
 function syncSections(article:HTMLElement) {
   let level=7
@@ -133,12 +133,11 @@ export function previews(getView:()=>DocumentView|undefined) {
         try {caption='外部链接';title=new URL(href).hostname;snippet=href.slice(0,120)} catch {return}
       } else {
         if(!path && !href) return
-        const file=await window.reader.peek((path||href)!,!!href)
+        const file=await window.reader.excerpt((path||href)!,!!href)
         if(!file || active!==node || !node.isConnected) return
-        const meta=summary(file.text)
-        caption=nameOf(file.path)
-        title=meta.title || caption
-        snippet=meta.snippet
+        caption=file.name
+        title=file.title || caption
+        snippet=file.snippet
       }
       if(!snippet && !title) return
       card.replaceChildren(el('small',caption),el('strong',title),el('div',snippet))
@@ -152,51 +151,89 @@ export function previews(getView:()=>DocumentView|undefined) {
   window.addEventListener('blur',hide)
 }
 
-export function minimap(main:HTMLElement,article:HTMLElement) {
-  const map=$('#map'), thumb=$('#map b'), label=$('#map span')
-  const canvas=$<HTMLCanvasElement>('#map canvas')
-  const ctx=canvas.getContext('2d')!
-  let sections:{at:number,title:string}[]=[]
+export function minimap(main:HTMLElement) {
+  const map=$('#map'),thumb=$('#map b'),label=$('#map span')
+  type Section={at:number,title:string}
+  type Preview={key:string,canvas:HTMLCanvasElement,sections:Section[]}
+  const cache=new WeakMap<HTMLElement,Preview>()
+  let article:HTMLElement,sections:Section[]=[],scale=0
   function sync() {
-    const max=main.scrollHeight
-    thumb.style.height=main.clientHeight/max*100+'%'
-    thumb.style.top=main.scrollTop/max*100+'%'
+    if(map.hidden) return
+    thumb.style.transform='translateY('+main.scrollTop*scale+'px)'
   }
   function draw() {
-    map.hidden=!prefs.map || main.scrollHeight<main.clientHeight*2.35 || main.clientWidth<770
-    if(map.hidden) return
-    const rect=main.getBoundingClientRect(),height=main.scrollHeight
-    const top=rect.top-main.scrollTop
-    canvas.width=60;canvas.height=map.clientHeight*2
-    sections=[]
-    const style=getComputedStyle(map)
-    for(const node of article.children) {
-      const b=node.getBoundingClientRect()
-      if(!b.height) continue
-      const at=(b.top-top)/height
-      const h=/^H\d/.test(node.tagName)
-      if(h) sections.push({at,title:node.textContent?.slice(0,36)||''})
-      ctx.fillStyle=style.getPropertyValue(h?'--accent':'--dim').trim()
-      ctx.globalAlpha=h?.94:.48
-      if(h) ctx.fillRect(0,at*canvas.height,48,4)
-      else {
-        const lines=Math.min(6,Math.ceil(b.height/33))
-        for(let i=0;i<lines;i++) ctx.fillRect(12,at*canvas.height+i*b.height*canvas.height/height/lines,i===lines-1?28:42,2)
+    if(!article) return
+    const height=main.scrollHeight
+    map.hidden=!prefs.map || height<main.clientHeight*2.35 || main.clientWidth<770
+    if(map.hidden || !map.clientHeight) return
+    const key=[height,article.clientWidth,map.clientHeight,document.documentElement.dataset.theme,
+      prefs.size,prefs.font,prefs.spacing].join('/')
+    let preview=cache.get(article)
+    if(preview?.key!==key) {
+      const top=main.getBoundingClientRect().top-main.scrollTop
+      const canvas=el('canvas')
+      canvas.width=60
+      canvas.height=map.clientHeight*2
+      const ctx=canvas.getContext('2d')!
+      const style=getComputedStyle(map)
+      const accent=style.getPropertyValue('--accent').trim(),dim=style.getPropertyValue('--dim').trim()
+      const titles:Section[]=[]
+      // Dense documents can have more headings than vertical pixels.
+      // Preserve every jump target while keeping the map readable.
+      let lastLine=-1,lastHeading=-Infinity
+      const stride=Math.max(1,Math.floor(article.childElementCount/(canvas.height*2)))
+      let index=0
+      for(const node of article.children) {
+        const heading=/^H\d/.test(node.tagName)
+        if(index++%stride && !heading) continue
+        const b=node.getBoundingClientRect()
+        if(!b.height) continue
+        const at=(b.top-top)/height,y=at*canvas.height
+        if(heading) {
+          titles.push({at,title:node.textContent?.slice(0,36)||''})
+          if(y-lastHeading>7) {
+            lastHeading=y
+            ctx.globalAlpha=.94
+            ctx.fillStyle=accent
+            ctx.fillRect(0,y,48,4)
+          }
+        } else if(y-lastLine>4 && y-lastHeading>4) {
+          lastLine=Math.floor(y)
+          ctx.globalAlpha=.48
+          ctx.fillStyle=dim
+          const lines=Math.min(6,Math.ceil(b.height/33))
+          for(let i=0;i<lines;i++) ctx.fillRect(12,y+i*b.height*canvas.height/height/lines,i===lines-1?28:42,2)
+        }
       }
+      preview={key,canvas,sections:titles}
+      cache.set(article,preview)
     }
+    if(!preview.canvas.isConnected) map.querySelector('canvas')!.replaceWith(preview.canvas)
+    sections=preview.sections
+    scale=map.clientHeight/height
+    thumb.style.height=main.clientHeight/height*100+'%'
     sync()
   }
   main.addEventListener('scroll',sync)
   const observer=new ResizeObserver(draw)
-  observer.observe(article);observer.observe(main)
   new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-map']})
   map.onpointermove=e=>{
     const y=e.clientY-map.getBoundingClientRect().top
     const at=y/map.clientHeight
-    label.textContent=sections.findLast(s=>s.at<=at)?.title || Math.round(at*100)+'%'
+    label.textContent=sectionAt(sections,at)?.title || Math.round(at*100)+'%'
     label.style.top=y+'px'
     if(map.hasPointerCapture(e.pointerId)) main.scrollTop=main.scrollHeight*at-main.clientHeight*.4
   }
   map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);map.onpointermove!(e)}
-  return draw
+  return {
+    set(next:HTMLElement) {
+      article=next
+      observer.disconnect()
+      observer.observe(article)
+      observer.observe(main)
+      observer.observe(map)
+      draw()
+    },
+    redraw(){cache.delete(article);draw()}
+  }
 }

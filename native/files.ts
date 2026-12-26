@@ -2,36 +2,44 @@ import { open, realpath } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { extensions, type DocumentData } from './shared'
 
+export const documentLimitMiB=12
 export const isDocument = (name: string) => extensions.includes(extname(name).slice(1).toLowerCase())
 const imageExt = /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|ico)$/i
-export function decodeText(bytes: Buffer) {
+export function decodeText(bytes: Buffer, partial=false) {
   let encoding = 'UTF-8'
   if (bytes[0] === 0xff && bytes[1] === 0xfe) encoding = 'UTF-16LE'
   else if (bytes[0] === 0xfe && bytes[1] === 0xff) encoding = 'UTF-16BE'
   else if (bytes.includes(0)) throw new Error('文件含有二进制数据，无法作为文本打开')
   try {
-    return { text: new TextDecoder(encoding, { fatal:true }).decode(bytes), encoding }
+    return { text: new TextDecoder(encoding, { fatal:true }).decode(bytes,{stream:partial}), encoding }
   } catch {
     try {
-      return { text: new TextDecoder('gb18030',{fatal:true}).decode(bytes), encoding:'GB18030' }
+      return { text: new TextDecoder('gb18030',{fatal:true}).decode(bytes,{stream:partial}), encoding:'GB18030' }
     } catch { throw new Error('无法识别文件编码，请另存为 UTF-8 后重试') }
   }
 }
 
-async function readRegular(path: string, limit: number) {
+async function readRegular(path: string, limit: number, preview=false) {
   const handle = await open(path, 'r')
   try {
     const info = await handle.stat()
     if (!info.isFile()) throw new Error('请选择一个文件')
     if (info.size > limit * 1024 * 1024) throw new Error('文件超过 ' + limit + ' MB，暂时无法打开')
-    return { bytes: await handle.readFile(), modified: info.mtimeMs }
+    // A hover card only needs the first 6,000 characters. Read a bounded prefix
+    // and let the decoder retain any incomplete multibyte sequence at the cut.
+    if(preview && info.size>24576) {
+      const bytes=Buffer.allocUnsafe(24576)
+      const {bytesRead}=await handle.read(bytes,0,bytes.length,0)
+      return {bytes:bytes.subarray(0,bytesRead),modified:info.mtimeMs,partial:true}
+    }
+    return {bytes:await handle.readFile(),modified:info.mtimeMs,partial:false}
   } finally { await handle.close() }
 }
 
-export async function readDocument(path: string): Promise<DocumentData> {
+export async function readDocument(path: string, preview=false): Promise<DocumentData> {
   if (!isAbsolute(path) || !isDocument(path)) throw new Error('请选择 Markdown 或 TXT 文件')
-  const {bytes, modified} = await readRegular(path, 12)
-  return {path, name: basename(path), modified, ...decodeText(bytes)}
+  const {bytes, modified, partial} = await readRegular(path, documentLimitMiB, preview)
+  return {path, name: basename(path), modified, ...decodeText(bytes,partial)}
 }
 
 // Only automatically load images that resolve inside the current document's folder.

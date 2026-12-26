@@ -8,12 +8,13 @@ import { library } from './library'
 import { annotations } from './marks'
 import { enhance,unfold,previews,minimap } from './reading'
 import { standalone } from './export'
-import {initMotion,relayout,reveal} from './motion'
+import {initMotion,relayout,reveal,enterPage} from './motion'
 import { mountIcons } from './icons'
 import { changeSize, prefs, style } from './appearance'
 import { panels } from './panels'
 import { renderDocument, type DocumentView } from './render'
 import { initFind } from './find'
+import {readingPages} from './pages'
 import { folderPanel } from './folders'
 import { outline } from './outline'
 import { previewer } from './preview'
@@ -22,12 +23,19 @@ import type { Command, DocumentData, OpenRequest } from '../native/shared'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector:string) => document.querySelector<T>(selector)!
 const main = $('main')
-const article = $('article')
+let article = $('article')
 const bridge = window.reader
 mountIcons()
 initMotion()
 style()
-const find = initFind(main,article)
+const deck=readingPages(main,toast,()=>{
+  marks.paint()
+  toc.resize()
+  map.redraw()
+  if(find.visible()) find.search()
+})
+let page:ReturnType<typeof deck.show>
+const find=initFind(main,()=>article,()=>page.indexed())
 const toc = outline(main)
 
 const preview = previewer()
@@ -41,10 +49,10 @@ let toastTimer = 0
 let scrollTimer = 0
 let opening = 0
 
-const map = minimap(main,article)
-const marks = annotations(main,article,toast,()=>workspace.save())
+const map = minimap(main)
+const marks = annotations(main,()=>article,()=>page.indexed(),toast,()=>workspace.save())
 const workspace = library({
-  open:path=>navigate(path),compare,toast,marks:marks.all,jump:marks.jump,edit:marks.edit,
+  open:path=>navigate(path),compare,toast,forget:deck.forget,marks:marks.all,jump:marks.jump,edit:marks.edit,
   locate(term,nth) {
     if(!find.locate(term,nth) && !source) {
       source=true
@@ -176,20 +184,18 @@ function anchor(href:string, smooth = true) {
   } catch { /* malformed URL */ }
   toast('未找到链接指向的章节')
 }
-function draw(position:number,hash='') {
-  view?.dispose()
+function draw(position:number,hash='',refresh=false) {
   if ($<HTMLDialogElement>('dialog').open) $<HTMLDialogElement>('dialog').close()
-  try {view = renderDocument(article,file,source,toast)}
+  workspace.activate(file.path)
+  try {page=deck.show(file,source,refresh)}
   catch {
     source = true
-    view = renderDocument(article,file,true,toast)
+    page=deck.show(file,true)
     toast('排版失败，已显示原始文本')
   }
-  const current = view
-  enhance(article,()=>{marks.paint();toc.resize();map();if(find.visible())find.search()})
+  article=page.article
+  const current=view=page.view
   marks.set(file.path,!source)
-  workspace.activate(file.path)
-  map()
   $('#filename span').textContent = file.name
   $('#filename').title = file.path || '快速入门'
   $('#count').textContent = view.words.toLocaleString('zh-CN')+' 字'
@@ -198,7 +204,8 @@ function draw(position:number,hash='') {
   $<HTMLButtonElement>('[data-action=forward]').disabled = cursor>=pages.length-1
   $('[data-menu=more]').classList.toggle('code-mode',source)
   main.scrollTop = (main.scrollHeight-main.clientHeight)*position
-  toc.set(view.headings,source || /\.txt$/i.test(file.name),jump)
+  toc.set(article,view.headings,source || /\.txt$/i.test(file.name),jump)
+  map.set(article)
   if (find.visible()) find.search()
   const initial = main.scrollTop
   void current.loaded.then(() => {
@@ -207,7 +214,7 @@ function draw(position:number,hash='') {
       if (hash) anchor(hash,false)
       else if (position) main.scrollTop = (main.scrollHeight-main.clientHeight)*position
     }
-    toc.resize();map();marks.paint()
+    if(current.hasMedia) {toc.resize();map.redraw();marks.paint()}
   })
 }
 
@@ -250,8 +257,8 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
     cursor = pages.length-1
   }
   const position = refresh ? previous : (file.path && prefs.remember ? getPositions()[file.path] || 0 : 0)
-  draw(position,hash)
-  if (!refresh) reveal(article,[{opacity:.48,translate:'0 5px'},{opacity:1,translate:'none'}],215)
+  draw(position,hash,refresh)
+  if (!refresh) enterPage(article)
 }
 
 function focus(on:boolean) {
@@ -330,7 +337,7 @@ async function command(cmd:Command) {
   }
 }
 
-article.addEventListener('click',async e => {
+main.addEventListener('click',async e => {
   const target = e.target as Element
   const link = target.closest('a')
   if (!link) {
@@ -348,7 +355,7 @@ article.addEventListener('click',async e => {
     await navigate({kind:'link',path:href},undefined,false,offset>=0?href.slice(offset):'')
   }
 })
-article.onauxclick = e => e.preventDefault()
+main.onauxclick = e => e.preventDefault()
 document.addEventListener('click',e => {
   const button = (e.target as Element).closest<HTMLElement>('[data-action],[data-menu]')
   if (!button || article.contains(button)) return

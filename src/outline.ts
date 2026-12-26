@@ -1,117 +1,148 @@
-import { icon } from './icons'
-import type { Heading } from './render'
+import {icon} from './icons'
+import {rowWindow} from './row-window'
+import type {Heading} from './render'
 
+export function sectionAt<T extends {at:number}>(sections:T[],at:number) {
+  let lo=0,hi=sections.length
+  while(lo<hi) {
+    const mid=(lo+hi)>>>1
+    if(sections[mid].at>at) hi=mid
+    else lo=mid+1
+  }
+  return sections[lo-1]
+}
+
+type Row={heading:Heading,depth:number,branch:boolean,closed:boolean,visible:number}
 export function outline(main:HTMLElement) {
-  const nav = document.querySelector<HTMLElement>('#outline')!
-  const collapse = document.querySelector<HTMLButtonElement>('#collapse')!
-  const progress = document.querySelector<HTMLElement>('.progress div')!
-  const percent = document.querySelector<HTMLElement>('#percent')!
-  let rows: {heading:Heading, row:HTMLElement}[] = []
-  let selected:HTMLElement | undefined
-  let offsets:number[] = []
-  let dirty = true
+  const nav=document.querySelector<HTMLElement>('#outline')!
+  const collapse=document.querySelector<HTMLButtonElement>('#collapse')!
+  const progress=document.querySelector<HTMLElement>('.progress div')!
+  const percent=document.querySelector<HTMLElement>('#percent')!
+  const viewport=rowWindow(nav,i=>makeRow(visible[i]),{threshold:384,height:37,compactHeight:32})
+  let selected:Row|undefined
+  let rows:Row[]=[],visible:Row[]=[]
+  let offsets:{at:number,item:Row}[]=[]
+  let previous=-1,dirty=true,ticket=0
+  let jump:(element:HTMLElement)=>void
+
   function sync() {
-    const max = main.scrollHeight - main.clientHeight
-    const rate = max > 0 ? Math.min(100,Math.max(0,Math.round(main.scrollTop*100/max))) : 100
-    percent.textContent = rate+'%'
-    progress.style.width = rate+'%'
-    if (!rows.length) return
-    if (dirty) {
-      const y = main.getBoundingClientRect().top - main.scrollTop
-      offsets = rows.map(({heading}) => heading.element.offsetHeight ? heading.element.getBoundingClientRect().top-y : Infinity)
-      dirty = false
+    const top=main.scrollTop,max=main.scrollHeight-main.clientHeight
+    const rate=max>0 ? Math.min(100,Math.max(0,Math.round(top*100/max))) : 100
+    if(rate!==previous) {
+      percent.textContent=rate+'%'
+      progress.style.transform='scaleX('+rate/100+')'
+      previous=rate
     }
-    const last = max > 0 && max-main.scrollTop < 2
-    const i = Math.max(0,offsets.findLastIndex(y => Number.isFinite(y) && (last || y<=main.scrollTop+66)))
-    const next = rows[i].row
-    if (next === selected) return
-    const distance = selected?.offsetHeight ? selected.getBoundingClientRect().y-next.getBoundingClientRect().y : 0
-    next.style.setProperty('--from',Math.max(-72,Math.min(72,distance))+'px')
-    selected?.removeAttribute('aria-current')
-    next.setAttribute('aria-current','location')
-    selected = next
-    if (next.offsetHeight) {
-      const bounds = nav.getBoundingClientRect()
-      const rect = next.getBoundingClientRect()
-      if (rect.top < bounds.top || rect.bottom > bounds.bottom) nav.scrollTop += rect.top-bounds.top-bounds.height/2
+    if(!rows.length) return
+    if(dirty) {
+      const origin=main.getBoundingClientRect().top-top
+      offsets=[]
+      for(const item of rows) {
+        const rect=item.heading.element.getBoundingClientRect()
+        if(rect.height) offsets.push({at:rect.top-origin,item})
+      }
+      dirty=false
     }
+    const y=max>0 && max-top<2 ? Infinity : top+66
+    const next=sectionAt(offsets,y)?.item??rows[0]
+    if(next===selected) return
+    const old=nav.querySelector<HTMLElement>('[aria-current]')
+    const from=old?.getBoundingClientRect().top
+    old?.removeAttribute('aria-current')
+    selected=next
+    if(next.visible<0 || !nav.offsetHeight) return
+    const el=viewport.reveal(next.visible)
+    if(!el) return
+    const distance=from===undefined?0:from-el.getBoundingClientRect().top
+    el.style.setProperty('--from',Math.max(-72,Math.min(72,distance))+'px')
+    el.setAttribute('aria-current','location')
   }
-  let ticket = 0
   function schedule() {
-    if (!ticket) ticket = requestAnimationFrame(() => {ticket=0;sync()})
+    if(!ticket) ticket=requestAnimationFrame(()=>{ticket=0;sync()})
   }
-  const resize = () => {dirty=true;schedule()}
-  const observer = new ResizeObserver(resize)
-  observer.observe(main.firstElementChild!)
-  observer.observe(main)
+  function resize() {dirty=true;schedule()}
+  const observer=new ResizeObserver(resize)
+  const onShow=new ResizeObserver(()=>{
+    if(selected && nav.offsetHeight && !nav.querySelector('[aria-current]')) {
+      viewport.reveal(selected.visible)?.setAttribute('aria-current','location')
+    }
+  })
+  onShow.observe(nav)
   main.addEventListener('scroll',schedule)
-  function set(headings:Heading[],raw:boolean,jump:(element:HTMLElement)=>void) {
-    rows = []
-    selected = undefined
-    dirty = true
-    nav.replaceChildren()
-    const parents: {level:number,container:HTMLElement}[] = []
-    const branches: {button:HTMLButtonElement,sub:HTMLElement}[] = []
-    function update() {
-      const closed = branches.every(b => b.sub.hidden)
-      collapse.replaceChildren(icon(closed ? 'ChevronsUpDown':'ChevronsDownUp',16))
-      collapse.title = closed ? '展开全部':'折叠全部'
-      collapse.ariaLabel = collapse.title
-    }
-    function toggle(b:typeof branches[number],closed:boolean) {
-      b.sub.hidden = closed
-      b.button.ariaExpanded = String(!closed)
-    }
-    collapse.onclick = () => {
-      const close = branches.some(b => !b.sub.hidden)
-      branches.forEach(b => toggle(b,close))
-      update()
-    }
-    headings.forEach((heading,i) => {
-      while (parents.length && parents.at(-1)!.level >= heading.level) parents.pop()
-      const host = parents.at(-1)?.container || nav
-      const row = document.createElement('div')
-      row.className = 'toc-row'
-      row.style.setProperty('--indent',String(parents.length))
-      const hasChildren = headings[i+1]?.level > heading.level
-      const sub = document.createElement('div')
-      if (hasChildren) {
-        const button = document.createElement('button')
-        button.className = 'twist'
-        button.ariaLabel = '折叠或展开 '+heading.title
-        button.append(icon('ChevronDown',14))
-        const branch = {button,sub}
-        branches.push(branch)
-        button.ariaExpanded = 'true'
-        button.onclick = () => {toggle(branch,!sub.hidden); update()}
-        row.append(button)
-      } else {
-        const dot = document.createElement('span')
-        dot.className = 'toc-dot'
-        row.append(dot)
+  function makeRow(item:Row) {
+    const {heading,depth,branch,closed}=item
+    const row=document.createElement('div')
+    row.className='toc-row'
+    row.style.setProperty('--indent',String(depth))
+    if(item===selected) row.setAttribute('aria-current','location')
+    if(branch) {
+      const button=document.createElement('button')
+      button.className='twist'
+      button.ariaLabel='折叠或展开 '+heading.title
+      button.append(icon('ChevronDown',14))
+      button.ariaExpanded=String(!closed)
+      button.onclick=()=>{
+        item.closed=!item.closed
+        rebuild()
+        viewport.reveal(item.visible)?.querySelector<HTMLButtonElement>('.twist')?.focus({preventScroll:true})
       }
-      const button = document.createElement('button')
-      button.className = 'toc-link'
-      button.textContent = heading.title
-      button.title = heading.title
-      button.onclick = () => jump(heading.element)
       row.append(button)
-      host.append(row)
-      if (hasChildren) {
-        host.append(sub)
-        parents.push({level:heading.level,container:sub})
-      }
-      rows.push({heading,row})
+    } else {
+      const dot=document.createElement('span')
+      dot.className='toc-dot'
+      row.append(dot)
+    }
+    const button=document.createElement('button')
+    button.className='toc-link'
+    button.textContent=button.title=heading.title
+    button.onclick=()=>jump(heading.element)
+    row.append(button)
+    return row
+  }
+  function rebuild() {
+    visible=[]
+    let depth=Infinity
+    for(const item of rows) {
+      if(item.depth>depth) {item.visible=-1;continue}
+      item.visible=visible.length
+      visible.push(item)
+      depth=item.closed?item.depth:Infinity
+    }
+    viewport.reset(visible.length)
+    const closed=rows.every(item=>!item.branch || item.closed)
+    collapse.replaceChildren(icon(closed?'ChevronsUpDown':'ChevronsDownUp',16))
+    collapse.title=closed?'展开全部':'折叠全部'
+    collapse.ariaLabel=collapse.title
+  }
+  collapse.onclick=()=>{
+    const close=rows.some(item=>item.branch && !item.closed)
+    for(const item of rows) if(item.branch) item.closed=close
+    rebuild()
+  }
+  function set(article:HTMLElement,headings:Heading[],raw:boolean,navigate:(element:HTMLElement)=>void) {
+    observer.disconnect()
+    observer.observe(article)
+    observer.observe(main)
+    jump=navigate
+    selected=undefined
+    dirty=true
+    offsets=[]
+    const levels:number[]=[]
+    rows=headings.map((heading,i)=>{
+      while(levels.length && levels.at(-1)!>=heading.level) levels.pop()
+      const depth=levels.length
+      levels.push(heading.level)
+      return {heading,depth,branch:headings[i+1]?.level>heading.level,closed:false,visible:-1}
     })
-    collapse.hidden = !branches.length
-    if (!headings.length) {
-      const message = document.createElement('div')
-      message.className = 'empty'
-      message.textContent = raw ? '文本模式下不显示大纲' : '此文档没有标题'
+    collapse.hidden=!rows.some(r=>r.branch)
+    nav.scrollTop=0
+    rebuild()
+    if(!rows.length) {
+      const message=document.createElement('div')
+      message.className='empty'
+      message.textContent=raw?'文本模式下不显示大纲':'此文档没有标题'
       nav.append(message)
     }
-    nav.scrollTop = 0
-    update()
     sync()
   }
   return {set,resize}

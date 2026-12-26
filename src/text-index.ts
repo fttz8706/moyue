@@ -1,0 +1,101 @@
+// Offsets are UTF-16 code units, as in DOM Range and the saved 2.0 annotations.
+// Find and annotations must both skip the reader's controls and the hidden MathML.
+type Part = {node:Text,at:number,block:number}
+type Anchor = {start:number,quote:string,context:string}
+const groups=new Set('h1 h2 h3 h4 h5 h6 p pre td th li summary div blockquote article'.split(' '))
+
+function indexText(article:HTMLElement) {
+  const parts:Part[]=[]
+  const offsets=new Map<Node,number>()
+  const boundaries:number[]=[]
+  let active:Element|null=null, text=''
+  // Inherit the closest text block during one walk. Skipping entire control
+  // subtrees avoids two ancestor selector searches per text node.
+  function visit(parent:Element,block:Element) {
+    for(let child=parent.firstChild;child;child=child.nextSibling) {
+      if(child.nodeType===Node.TEXT_NODE) {
+        const value=child.nodeValue
+        if(!value) continue
+        if(block!==active) {boundaries.push(text.length);active=block}
+        parts.push({node:child as Text,at:text.length,block:boundaries.length})
+        offsets.set(child,text.length)
+        text+=value
+      } else if(child.nodeType===Node.ELEMENT_NODE) {
+        const el=child as Element
+        if(el.localName==='button' || el.className &&
+          (el.classList.contains('code-head') || el.classList.contains('katex-mathml'))) continue
+        visit(el,groups.has(el.localName)?el:block)
+      }
+    }
+  }
+  visit(article,article)
+  function partAt(at:number) {
+    let lo=0,hi=parts.length
+    while(lo+1<hi) {
+      const mid=(lo+hi)>>>1
+      if(parts[mid].at<=at) lo=mid
+      else hi=mid
+    }
+    return parts[lo]
+  }
+  function range(start:number,end:number,a=partAt(start),b=partAt(end-1)) {
+    const r=new Range()
+    r.setStart(a.node,start-a.at)
+    r.setEnd(b.node,end-b.at)
+    return r
+  }
+  function capture(r:Range) {
+    const first=offsets.get(r.startContainer),last=offsets.get(r.endContainer)
+    // A mouse selection usually has two Text endpoints. A bookmark or Select All
+    // can end on an element, including non-readable children at either edge.
+    const start=first!==undefined ? first+r.startOffset :
+      parts.find(p=>r.intersectsNode(p.node))?.at
+    const tail=last===undefined ? parts.findLast(p=>r.intersectsNode(p.node)) : undefined
+    const end=last!==undefined ? last+r.endOffset : tail && tail.at+tail.node.length
+    if(start===undefined || end===undefined || end<=start) return
+    return {start,quote:text.slice(start,end),context:text.slice(Math.max(0,start-32),start)}
+  }
+  function find({quote,start,context}:Anchor) {
+    if(!quote) return
+    const matchesContext=(i:number)=>!context || text.endsWith(context,i)
+    // Unmodified documents need no substring scan, even for common short quotes.
+    if(start>=0 && text.startsWith(quote,start) && matchesContext(start))
+      return range(start,start+quote.length)
+    let at=-1,best=Infinity
+    for(let i=text.indexOf(quote);i!==-1;i=text.indexOf(quote,i+1)) {
+      const cost=Math.abs(i-start)+(matchesContext(i)?0:text.length+1)
+      if(cost<best) {at=i;best=cost}
+      if(i>start && i-start>=best) break
+    }
+    if(at>=0) return range(at,at+quote.length)
+  }
+  function matches(expr:RegExp,limit:number) {
+    const ranges:Range[]=[]
+    let hit:RegExpExecArray|null
+    while(ranges.length<limit && (hit=expr.exec(text))) {
+      const start=hit.index,end=expr.lastIndex
+      const a=partAt(start),b=partAt(end-1)
+      // Allow inline markup in a match, but never join two paragraphs or cells.
+      if(a.block!==b.block) expr.lastIndex=boundaries[a.block]
+      else ranges.push(range(start,end,a,b))
+    }
+    return ranges
+  }
+  return {capture,find,matches}
+}
+
+export type TextIndex=ReturnType<typeof indexText>
+
+export function textSource(article:HTMLElement) {
+  let current:TextIndex|undefined
+  const invalidate=(records:MutationRecord[])=>{
+    if(current && records.some(r=>!(r.target as Element).closest?.('button,.code-head'))) current=undefined
+  }
+  const observer=new MutationObserver(invalidate)
+  observer.observe(article,{childList:true,subtree:true,characterData:true})
+  return ()=>{
+    // Synchronous draw/line numbering can be followed by a query in this very task.
+    invalidate(observer.takeRecords())
+    return current??=indexText(article)
+  }
+}

@@ -13,6 +13,13 @@ function availablePresets() {
     ['monospace','serif'].some(base=>width('"'+name+'", '+base)!==width(base)))
 }
 
+// Trying several typefaces in a row should not spawn a new system process each time.
+let cached:ReturnType<typeof fontList>|undefined
+let expires=0,loading:Promise<string[]>|undefined
+function installed() {
+  return loading??=window.reader.fonts().catch(()=>[]).finally(()=>{loading=undefined})
+}
+
 export function chooseFont(menu:HTMLElement,selected:string,done:(id?:string)=>void) {
   const title=el('div','','menu-title')
   const back=el('button','阅读样式')
@@ -38,8 +45,9 @@ export function chooseFont(menu:HTMLElement,selected:string,done:(id?:string)=>v
   pane.append(title,field,preview,list)
   menu.replaceChildren(pane)
   input.focus()
-  let groups=fontList([])
-  let ready=false
+  const recent=expires>Date.now()?cached:undefined
+  let groups=recent??fontList([])
+  let ready=!!recent
   let cursor=0
   let buttons:HTMLButtonElement[]=[]
   function point(index:number,scroll:boolean) {
@@ -104,9 +112,11 @@ export function chooseFont(menu:HTMLElement,selected:string,done:(id?:string)=>v
     if(e.key==='Enter') {e.preventDefault();buttons[cursor]?.click()}
   }
   update()
-  void window.reader.fonts().catch(()=>[]).then(families=>{
+  if(ready) return
+  void installed().then(families=>{
     if(!pane.isConnected) return
     groups=fontList(families.length?families:availablePresets())
+    if(families.length) {cached=groups;expires=Date.now()+30000}
     ready=true
     update()
   })

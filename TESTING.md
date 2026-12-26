@@ -1,19 +1,29 @@
-# 墨阅 2.1.0 测试记录
+# 墨阅 2.2.0 测试记录
 
 测试使用 Ubuntu 24.04 x86-64、Node.js 22.24.0、Electron 42.11.18、Xvfb 和 Playwright。桌面用例实际启动 Electron，使用独立用户目录及临时文件。为了适配虚拟环境，Linux 测试进程带有 `--no-sandbox`。交付的 macOS 应用未加入这个启动参数。
 
 | 检查 | 结果 |
 | --- | --- |
 | TypeScript 严格检查、Vite 和 esbuild 构建 | 通过 |
-| Node 单元测试 | 28 / 28 通过 |
+| Node 单元测试 | 34 / 34 通过 |
 | Electron 阅读场景 | 22 / 22 通过 |
 | Electron 文件夹场景 | 14 / 14 通过 |
 | Electron 新版交互场景 | 11 / 11 通过 |
 | 字体与选文场景 | 5 / 5 通过 |
-| 打包后 app.asar | 上面四组共 52 个场景都由 Linux Electron 加载 Apple 芯片包中的应用代码执行，两个包的 app.asar 内容一致 |
+| 大目录、检索与长文场景 | 8 / 8 通过 |
+| 打包后 app.asar | 上面五组共 60 个场景都由 Linux Electron 加载 Apple 芯片包中的应用代码执行，两个包的 app.asar 内容一致 |
 | Quick Look 的本地 JavaScript 排版 | 隔离环境通过标题、加粗、表格、原始 HTML 与远程资源测试 |
 | 分别检查 arm64 和 x64 两个 ZIP | 均通过 |
 | npm audit | 本次运行报告 0 个已知漏洞 |
+
+## 2.2 大目录、检索与长文
+
+- `tests/index.test.ts` 的 5 项测试覆盖包含代理对的子串、不同查询复用位图、实际命中重读、折叠目录内的文件变化、原子替换、增删文件、符号链接、失去监听、超长文件、结果上限、旧编码、取消和直接遍历结果对照。
+- `tests/core.test.ts` 验证悬停预览截断时保留完整字符，检查正好 12 MiB 的文档可以整篇读取，同时悬停只取前 24 KiB，超出上限仍拒绝读取。字数统计补充了辅助平面汉字和 35 万字中文输入。
+- `tests/scale.mjs` 在 1,500 个文件的目录和多篇各 500 节的文档中检查键盘导航、在列表顶部和尾部双向切换紧凑窗口时的总高度及末行焦点、滚动到末章、折叠大纲、切换标签、嵌套引用中跨加粗查找、段落和表格单元格边界及修改代码行号后的重新定位。搜索检查了输入法组合、连续改词、终止旧查询、外部写入、原子保存、刷新和关闭文件夹。
+- 还验证同一短语的两处高亮在来回切换后分别复原、文件大小和修改时间不变而内容被替换，以及暂存的文章不会出现在当前搜索、选区、HTML 或 PDF 中。切换到第三篇长文会淘汰最早的排版，含配图的长文切走后立即释放。检查 ZIP 内的 ASAR 文件表，确认主程序、预加载脚本和搜索线程都已打包。
+- 快速入门插画在需要时加载，`tests/desktop.mjs` 逐字比对导出的离线 HTML 中的 WebP 数据和原始图片。
+- 速度单独计量。为避免机器负载波动导致误报，功能测试只断言内容、跳转目标、树中实际挂载的行数和读取次数等可重复条件。时间分布与复测脚本见 [性能记录](PERFORMANCE.md)。
 
 ## 2.1 字体、选文和关闭确认
 
@@ -94,7 +104,8 @@
 3. 核对系统字体、深浅色自动切换、触控板滚动、双指横滑、捏合、原生文件授权、打印机和系统打印对话框。
 4. 在 Finder 选 Markdown 文件按空格，确认快速查看扩展能注册、读取文件和正常显示。跨平台编译不能验证系统框架运行时加载、沙盒权限或扩展冲突。
 5. 试用系统分享、外部编辑器和多显示器间的窗口恢复。用已安装的 Ollama 模型验证本机翻译，若要验证在线翻译请使用非敏感的测试文本。
+6. 在本机运行 `npm run benchmark`，检查 APFS 上外部编辑器保存后的搜索更新、中文输入法候选词提交、大目录键盘导航和高刷新率屏幕上的长文滚动。
 
 ## 复现
 
-安装依赖后执行 `npm test`。截图和测试 PDF 位于 `test-results/`。执行 `npm run package` 及 `python3 tests/package.py` 复现安装包检查。可用 `TEST_ASAR="/Applications/墨阅.app/Contents/Resources/app.asar" node tests/desktop.mjs` 测试包内应用代码。把脚本名换成 `tests/folders.mjs`、`tests/workspace.mjs` 或 `tests/reading.mjs` 可分别验证其他场景。
+安装依赖后执行 `npm test`。截图和测试 PDF 位于 `test-results/`。执行 `npm run package` 及 `python3 tests/package.py` 复现安装包检查。可用 `TEST_ASAR="/Applications/墨阅.app/Contents/Resources/app.asar" node tests/desktop.mjs` 测试包内应用代码。把脚本名换成 `tests/folders.mjs`、`tests/workspace.mjs`、`tests/reading.mjs` 或 `tests/scale.mjs` 可分别验证其他场景。
