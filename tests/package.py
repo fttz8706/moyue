@@ -1,5 +1,6 @@
 """Static checks on the distributed ZIPs. Gatekeeper and codesign still require a Mac."""
 import json
+import argparse
 from pathlib import Path
 from hashlib import sha256
 from struct import unpack_from
@@ -40,14 +41,15 @@ def check_executable(data, cpu):
     return sha256(sig[addr:addr+total]).digest()[:20]
 
 
-def check(path, cpu, version):
+def check(path, cpu, version, compare_dist=False):
     with ZipFile(path) as z:
         assert z.testzip() is None
         base = '墨阅.app/Contents/'
         plist = loads(z.read(base+'Info.plist'))
         assert plist['CFBundleIdentifier'] == 'app.moyue.reader'
         assert plist['CFBundleShortVersionString'] == plist['CFBundleVersion'] == version
-        assert plist['CFBundleDocumentTypes'][0]['CFBundleTypeRole'] == 'Viewer'
+        assert plist['CFBundleDocumentTypes'][0]['CFBundleTypeRole'] == 'Editor'
+        assert plist['CFBundleDocumentTypes'][2]['CFBundleTypeRole'] == 'Viewer'
         assert 'md' in plist['CFBundleDocumentTypes'][0]['CFBundleTypeExtensions']
         assert any('public.folder' in t['LSItemContentTypes'] for t in plist['CFBundleDocumentTypes'])
         assert z.read(base+'Resources/'+plist['CFBundleIconFile']).startswith(b'icns')
@@ -61,10 +63,30 @@ def check(path, cpu, version):
             return app[pos:pos + entry['size']]
         package = json.loads(contents(header['package.json']))
         assert package['version'] == version and package['main'] == 'dist/native/main.cjs'
-        assert b'pinyin-pro ' in contents(header['NOTICES.txt'])
+        for notice in (b'pinyin-pro ', b'@codemirror/state ', b'@codemirror/view ', b'iconv-lite '):
+            assert notice in contents(header['NOTICES.txt'])
+        assets = header['dist']['files']['assets']['files']
+        for suffix in ('.js', '.css'):
+            assert any(name.startswith('editor-') and name.endswith(suffix) and entry['size'] > 0
+                       for name, entry in assets.items())
         native = header['dist']['files']['native']['files']
-        for name in ('main.cjs', 'preload.cjs', 'search-worker.cjs', 'pinyin.cjs'):
+        for name in ('main.cjs', 'preload.cjs', 'search-worker.cjs', 'pinyin.cjs', 'encoding.cjs'):
             assert native[name]['size'] > 0 and not native[name].get('unpacked')
+        if compare_dist:
+            dist = Path(__file__).resolve().parents[1]/'dist'
+            local = {p.relative_to(dist).as_posix(): p for p in dist.rglob('*') if p.is_file()}
+            def files(entries, parent=''):
+                for name, entry in entries.items():
+                    key = parent + name
+                    if 'files' in entry:
+                        yield from files(entry['files'], key + '/')
+                    else:
+                        yield key, entry
+            bundled = dict(files(header['dist']['files']))
+            assert local.keys() == bundled.keys(), local.keys() ^ bundled.keys()
+            for name, entry in bundled.items():
+                assert contents(entry) == local[name].read_bytes(), name
+            print(path.name, 'exactly matches', len(local), 'files in dist')
         assert 'node_modules' not in header
         ext = base + 'PlugIns/MoyuePreview.appex/Contents/'
         extension = loads(z.read(ext+'Info.plist'))
@@ -99,6 +121,9 @@ def check(path, cpu, version):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--compare-dist', action='store_true', help='Verify all app bundle files against the local build')
+    options = parser.parse_args()
     folder = Path(__file__).resolve().parents[1]/'release'
     version = json.loads((folder.parent/'package.json').read_text())['version']
     content = set()
@@ -107,6 +132,6 @@ if __name__ == '__main__':
         assert filename in (f'Moyue-{version}-arm64.zip', f'Moyue-{version}-x64.zip')
         path = folder/filename
         assert sha256(path.read_bytes()).hexdigest() == expected
-        content.add(check(path,0x100000C if 'arm64' in filename else 0x1000007,version))
+        content.add(check(path,0x100000C if 'arm64' in filename else 0x1000007,version,options.compare_dist))
     assert len(content) == 1
     print('Verified app.asar SHA-256',content.pop().hex())

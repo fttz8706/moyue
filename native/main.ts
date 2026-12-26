@@ -6,14 +6,19 @@ import { windowBounds,exportPage,exportNotes,translate } from './services'
 import { app, ShareMenu, BrowserWindow, dialog, ipcMain, Menu, shell, clipboard, session, nativeTheme, type MenuItemConstructorOptions } from 'electron'
 import { watchFile, unwatchFile, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { writeFile, stat, realpath } from 'node:fs/promises'
-import { join, parse, extname, isAbsolute } from 'node:path'
+import { join, parse, extname, isAbsolute, resolve } from 'node:path'
 import { readDocument, readImage, recentFiles, linkedPath, safeExternal, isDocument } from './files'
 import { Folders } from './folders'
+import { writingBridge } from './writing'
 import { extensions, type Action, type Command, type OpenRequest, type OpenResult, type SearchOptions } from './shared'
 
 app.setName('墨阅')
 let win: BrowserWindow | null = null
 let pending = process.argv.slice(app.isPackaged ? 1 : 2).find(p => !p.startsWith('-') && (isAbsolute(p) || isDocument(p))) ?? ''
+if(pending) pending=resolve(pending)
+// Each user profile owns one recovery file. A second launch from Terminal
+// should forward the document to the existing editor, as Finder does.
+const primary=app.requestSingleInstanceLock({path:pending})
 let ready = false
 let deferred: Command | undefined
 let current = ''
@@ -23,6 +28,7 @@ let revision = 0
 const allowed = new Set<string>()
 const stateFile = (name='history') => join(app.getPath('userData'),name+'.json')
 let folders: Folders
+let writing:ReturnType<typeof writingBridge>
 const searches=new SearchClient()
 
 function send(action: Action) {
@@ -38,8 +44,12 @@ function savePaths(name:string, paths:string[]) {
 }
 
 function updateTitle() {
-  win?.setTitle((homeVisible?'阅读主页':current?parse(current).base:'快速入门.md')+' — 墨阅')
-  if(process.platform==='darwin') win?.setRepresentedFilename(homeVisible?'':current)
+  const active=writing?.active()
+  win?.setTitle((active?active.file.name+' · 编辑':homeVisible?'阅读主页':current?parse(current).base:'快速入门.md')+' — 墨阅')
+  if(process.platform==='darwin') {
+    win?.setRepresentedFilename(active?active.file.path:homeVisible?'':current)
+    win?.setDocumentEdited(!!active?.dirty)
+  }
 }
 
 function watch(path: string) {
@@ -52,8 +62,16 @@ function watch(path: string) {
 }
 
 type Request = OpenRequest | {kind:'drop', path:string}
+function remember(path:string) {
+  allowed.add(path)
+  if (path !== current || recent[0] !== path) {
+    recent = recentFiles(recent,path)
+    savePaths('history',recent)
+  }
+  watch(path)
+}
 async function openDocument(request: Request): Promise<OpenResult> {
-  if (!win) return null
+  if (!win || writing.active()) return null
   const serial = ++revision
   try {
     if (request.kind === 'folder') {
@@ -93,13 +111,8 @@ async function openDocument(request: Request): Promise<OpenResult> {
       return {folders:added}
     }
     const file = await readDocument(path)
-    if (!win || serial !== revision) return null
-    allowed.add(path)
-    if (path !== current || recent[0] !== path) {
-      recent = recentFiles(recent,path)
-      savePaths('history',recent)
-    }
-    watch(path)
+    if (!win || serial !== revision || writing.active()) return null
+    remember(path)
     return {file,recent}
   } catch (error) {
     if (serial !== revision) return null
@@ -137,6 +150,26 @@ async function output(pdf: boolean) {
 }
 
 function registerBridge() {
+  let editMenu=false
+  writing=writingBridge({
+    window:()=>win,current:()=>current,allowed:path=>allowed.has(path),
+    folder:path=>folders.allowsScope(path),
+    update(){
+      updateTitle()
+      const active=!!writing.active()
+      if(editMenu!==active) {
+        revision++
+        editMenu=active
+        menu()
+      }
+    },
+    saved(path) {
+      searches.dispose()
+      remember(path)
+      savePaths('active',[path])
+      send({folderChanged:parse(path).dir,structure:true})
+    }
+  })
   ipcMain.on('home',(_,shown)=>{homeVisible=shown===true;updateTitle()})
   ipcMain.handle('installed-fonts',installedFonts)
   ipcMain.on('cancel-search',()=>searches.cancel())
@@ -182,18 +215,21 @@ function registerBridge() {
   ipcMain.handle('export-notes',(_,markdown)=>win ? exportNotes(win,markdown) : '')
   ipcMain.handle('translate',(_,text,lang,local)=>translate(text,lang,local))
 
-  ipcMain.handle('start', (_,restore:boolean) => {
+  ipcMain.handle('start', async (_,restore:boolean) => {
+    // A renderer reload invalidates the old token. Finish any in-flight
+    // checkpoint before deciding whether to restore the interrupted edit.
+    const recovery=await writing.restart()
     ready = true
     const path = pending
     pending = ''
     if (path) allowed.add(path)
-    if (path) return {path,explicit:true,recent}
-    if (!restore) return {path:null,explicit:false,recent}
+    if (path) return {path,explicit:true,recent,recovery}
+    if (!restore) return {path:null,explicit:false,recent,recovery}
     try {
       const [active]=JSON.parse(readFileSync(stateFile('active'),'utf8'))
-      if (active==='' || allowed.has(active)) return {path:active,explicit:false,recent}
+      if (active==='' || allowed.has(active)) return {path:active,explicit:false,recent,recovery}
     } catch { /* Profiles from previous versions use the most recent file. */ }
-    return {path:recent[0] || null,explicit:false,recent}
+    return {path:recent[0] || null,explicit:false,recent,recovery}
   })
   ipcMain.on('mounted',() => {
     if (deferred) send({command:deferred})
@@ -234,17 +270,18 @@ function menu() {
       else deferred = command
     }})
   const sep: Item = {type:'separator'}
+  const editing=!!writing?.active()
   const items: Item[] = [
     {label:'墨阅',submenu:[{role:'about',label:'关于墨阅'},item('设置…','settings','CmdOrCtrl+,'),sep,
       {role:'services',label:'服务'},sep,{role:'hide',label:'隐藏墨阅'},{role:'hideOthers',label:'隐藏其他'},
       {role:'unhide',label:'显示全部'},sep,{role:'quit',label:'退出墨阅'}]},
-    {label:'文件',submenu:[item('打开文件…','open','CmdOrCtrl+O'),
+    {label:'文件',submenu:[item('新建 Markdown','new','CmdOrCtrl+N'),item('打开文件…','open','CmdOrCtrl+O'),
       item('打开文件夹…','folder','CmdOrCtrl+Alt+O'),item('最近打开','recent','CmdOrCtrl+Shift+O'),
       item('快速打开…','quick','CmdOrCtrl+K'),item('搜索全部文档…','global','CmdOrCtrl+Shift+K'),
       item('关闭标签页','closeTab','CmdOrCtrl+W'),item('重新打开关闭的标签页','reopen','CmdOrCtrl+Shift+T'),
       item('在 Finder 中显示','reveal','CmdOrCtrl+Shift+R'),item('重新载入','reload','CmdOrCtrl+R'),
       sep,item('导出 PDF…','pdf','CmdOrCtrl+Shift+E'),item('打印…','print','CmdOrCtrl+P'),sep,{role:'close',label:'关闭窗口',accelerator:'CmdOrCtrl+Shift+W'}]},
-    {label:'编辑',submenu:[{role:'undo',label:'撤销'},{role:'redo',label:'重做'},sep,{role:'cut',label:'剪切'},
+    {label:'编辑',submenu:[item('编辑当前文档','edit','CmdOrCtrl+E'),sep,{role:'undo',label:'撤销'},{role:'redo',label:'重做'},sep,{role:'cut',label:'剪切'},
       {role:'copy',label:'拷贝'}, {role:'paste',label:'粘贴'}, {role:'selectAll',label:'全选'},sep,
       item('查找…','find','CmdOrCtrl+F'), item('查找下一个','next','CmdOrCtrl+G'),item('查找上一个','prev','CmdOrCtrl+Shift+G')]},
     {label:'显示',submenu:[item('切换侧边栏','sidebar','CmdOrCtrl+\\'),item('专注阅读','focus','CmdOrCtrl+Shift+F'),
@@ -257,6 +294,27 @@ function menu() {
     {label:'窗口',role:'windowMenu'},
     {label:'帮助',role:'help',submenu:[item('快速入门','guide')]}
   ]
+  if(editing) {
+    items[1].submenu=[
+      item('新建 Markdown','new','CmdOrCtrl+N'),item('打开文件…','open','CmdOrCtrl+O'),sep,
+      item('保存','save','CmdOrCtrl+S'),item('另存为…','saveAs','CmdOrCtrl+Shift+S'),sep,
+      item('结束编辑','closeTab','CmdOrCtrl+W'),
+      {role:'close',label:'关闭窗口',accelerator:'CmdOrCtrl+Shift+W'}
+    ]
+    items[2].submenu=[
+      item('撤销','undo','CmdOrCtrl+Z'),item('重做','redo','CmdOrCtrl+Shift+Z'),sep,
+      {role:'cut',label:'剪切'},{role:'copy',label:'拷贝'},{role:'paste',label:'粘贴'},
+      {role:'selectAll',label:'全选'},sep,item('查找…','find','CmdOrCtrl+F'),
+      item('查找与替换…','replace','CmdOrCtrl+Alt+F'),item('查找下一个','next','CmdOrCtrl+G'),
+      item('查找上一个','prev','CmdOrCtrl+Shift+G')
+    ]
+    items[3].submenu=[
+      item('回到阅读','edit','CmdOrCtrl+E'),item('切换预览','split','CmdOrCtrl+Alt+S'),sep,
+      item('放大文字','larger','CmdOrCtrl+='),item('缩小文字','smaller','CmdOrCtrl+-'),
+      item('实际大小','resetSize','CmdOrCtrl+0'),sep,{role:'togglefullscreen',label:'切换全屏'}
+    ]
+    items.splice(4,1)
+  }
   Menu.setApplicationMenu(Menu.buildFromTemplate(items))
 }
 
@@ -277,8 +335,21 @@ function showWindow() {
   win.webContents.setWindowOpenHandler(() => ({action:'deny'}))
   win.webContents.on('will-navigate', e => e.preventDefault())
   win.webContents.on('will-attach-webview',e => e.preventDefault())
+  let lastRestart=0
+  win.webContents.on('render-process-gone',(_event,details)=>{
+    const editing=!!writing.active()
+    writing.detach()
+    ready=false
+    updateTitle()
+    menu()
+    if(editing && details.reason!=='clean-exit' && Date.now()-lastRestart>30000) {
+      lastRestart=Date.now()
+      win?.webContents.reload()
+    }
+  })
   win.webContents.on('context-menu',(_,params) => {
     const items: MenuItemConstructorOptions[] = []
+    if (params.isEditable && params.selectionText) items.push({role:'cut',label:'剪切'})
     if (params.selectionText) items.push({role:'copy',label:'拷贝'})
     if (params.isEditable) items.push({role:'paste',label:'粘贴'})
     if (params.linkURL && safeExternal(params.linkURL)) items.push({label:'拷贝链接',click:() => clipboard.writeText(params.linkURL)})
@@ -287,10 +358,16 @@ function showWindow() {
   })
   win.on('page-title-updated',e => e.preventDefault())
   win.once('ready-to-show',() => win?.show())
-  win.on('close',()=>{
+  win.on('close',event=>{
+    if(writing.active() && !win?.webContents.isCrashed()) {
+      event.preventDefault()
+      send({command:'closeWindow'})
+      return
+    }
     try { if(win) writeFileSync(stateFile('window'),JSON.stringify(win.getNormalBounds()),{mode:0o600}) } catch { /* Read-only profile. */ }
   })
   win.on('closed',() => {
+    writing.detach()
     if (current) unwatchFile(current)
     revision++
     searches.dispose()
@@ -305,14 +382,29 @@ function showWindow() {
   void win.loadFile(join(__dirname,'..','index.html'))
 }
 
-app.on('open-file',(event,path) => {
-  event.preventDefault()
+app.on('before-quit',event=>{
+  if(win && writing?.active() && !win.webContents.isCrashed()) {
+    event.preventDefault()
+    send({command:'quit'})
+  }
+})
+function receive(path:string) {
   allowed.add(path)
   if (ready) send({path})
   else pending = path
   if (app.isReady()) showWindow()
+}
+app.on('open-file',(event,path) => {
+  event.preventDefault()
+  receive(path)
 })
-app.whenReady().then(() => {
+app.on('second-instance',(_event,_args,_cwd,data)=>{
+  const path=(data as {path?:unknown})?.path
+  if(typeof path==='string' && isAbsolute(path)) receive(path)
+  else if(app.isReady()) showWindow()
+})
+if(!primary) app.quit()
+else app.whenReady().then(() => {
   try { recent = recentFiles(JSON.parse(readFileSync(stateFile(),'utf8'))) } catch { recent = [] }
   let stored:unknown = []
   try { stored = JSON.parse(readFileSync(stateFile('folders'),'utf8')) } catch { /* First launch. */ }

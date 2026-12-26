@@ -89,6 +89,12 @@ test('front matter is escaped, a horizontal line stays a rule',() => {
   assert.match(parseMarkdown('---\ntitle: <img>\n---\n## text'),/title: &lt;img&gt;/)
   assert.match(parseMarkdown('---\nHello\n\n---\n'),/<hr>/)
 })
+test('editor block positions include front matter and preserve the reading HTML',()=>{
+  const source='---\ntitle: 参考\n---\n# 标题\n\n段落\n\n- 甲\n- 乙\n\n> 引文\n\n```js\n1\n```'
+  const lines:number[]=[]
+  assert.equal(parseMarkdown(source,lines),parseMarkdown(source))
+  assert.deepEqual(lines,[1,4,6,8,11,13])
+})
 test('KaTeX display and inline formulas, invalid input and untrusted commands',() => {
   assert.match(parseMarkdown('$x^2$'),/katex-html/)
   assert.match(parseMarkdown('$$\nx^2\n$$'),/katex-display/)

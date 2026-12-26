@@ -6,12 +6,19 @@ await build({
   bundle:true, minify:true, format:'cjs',platform:'node',target:'node22',
   outfile:'dist/native/pinyin.cjs'
 })
+// Keep the legacy Chinese encoding tables off the normal reading path.
+await build({
+  stdin:{contents:"export {encode} from 'iconv-lite'", resolveDir:process.cwd()},
+  bundle:true, minify:true, format:'cjs',platform:'node',target:'node22',
+  outfile:'dist/native/encoding.cjs'
+})
 await build({
   entryPoints: ['native/main.ts', 'native/preload.ts', 'native/search-worker.ts'],
   bundle: true, format: 'cjs', platform: 'node', target: 'node22',
   supported:{'dynamic-import':false},
   plugins:[{name:'local-pinyin',setup(api){
     api.onResolve({filter:/^pinyin-pro$/},()=>({path:'./pinyin.cjs',external:true}))
+    api.onResolve({filter:/^iconv-lite$/},()=>({path:'./encoding.cjs',external:true}))
   }}],
   outdir: 'dist/native', outExtension: {'.js': '.cjs'}, external:['electron']
 })

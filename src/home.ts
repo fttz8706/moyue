@@ -47,7 +47,10 @@ export function homeScreen(actions:{
   appearance.ariaLabel='阅读样式'
   appearance.onclick=()=>actions.command('appearance')
   const today=el('time')
-  top.append(side,back,today,guide,appearance)
+  const create=button('FilePlus2','新建文档',()=>actions.command('new'))
+  create.id='home-new'
+  create.title='新建 Markdown  ⌘N'
+  top.append(side,back,today,create,guide,appearance)
   sheet.append(cover,tabs,list)
   scroll.append(sheet)
   home.append(top,scroll)

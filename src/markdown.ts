@@ -23,11 +23,21 @@ const md = new MarkdownIt({
 })
 
 // The resulting HTML must pass the renderer allowlist before insertion into the document.
-export function parseMarkdown(source:string) {
+export function parseMarkdown(source:string,editLines?:number[]) {
   const frontmatter = source.match(/^---[ \t]*\r?\n([\s\S]{1,32000}?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/)
   const info = frontmatter && /^\S+\s*:/m.test(frontmatter[1]) ? frontmatter : null
-  return (info ? '<details><summary>文档属性</summary><pre>'+md.utils.escapeHtml(info[1])+'</pre></details>' : '') +
-    md.render(info ? source.slice(info[0].length) : source)
+  const header=info ? '<details><summary>文档属性</summary><pre>'+md.utils.escapeHtml(info[1])+'</pre></details>' : ''
+  const body=info?source.slice(info[0].length):source
+  if(!editLines) return header+md.render(body)
+  // Only the editor needs this map. Keep positions outside the HTML so a
+  // document cannot supply attributes that control editor selections.
+  const env={}
+  const tokens=md.parse(body,env)
+  const first=info?info[0].split('\n').length:1
+  if(info) editLines.push(1)
+  for(const token of tokens)
+    if(token.level===0 && token.map && token.nesting!==-1) editLines.push(token.map[0]+first)
+  return header+md.renderer.render(tokens,md.options,env)
 }
 
 export function wordCount(text:string) {

@@ -96,3 +96,28 @@
 @media(max-width:870px){#sidebar .side-top{padding-right:8px}#show-home{gap:4px;padding-inline:6px}}
 @media(max-height:570px){.home-cover{min-height:158px;padding-block:15px}.home-blank{padding:11px 0}}
 @media print{#home{display:none!important}}
+
+/* Entry points for writing. Keep traffic lights and file titles clear. */
+header .right [data-action=edit]{width:auto;padding:0 9px;gap:6px;font-size:13px;color:var(--accent);background:var(--subtle);font-weight:550}
+header .right [data-action=edit]:hover{background:var(--selected);color:var(--accent)}
+#sidebar .nav .launch button{font-size:12.5px;gap:5px;padding:0 2px}
+#sidebar .nav .launch [data-action=folder]{flex:1.18}
+.tree-row .new-in-folder{position:absolute;right:4px;width:21px;height:22px;opacity:0;color:var(--secondary);pointer-events:none}
+.tree-root .new-in-folder{right:46px}
+.tree-row:is(:hover,:focus-within) .new-in-folder{opacity:1;pointer-events:auto}
+.tree-row:is(:hover,:focus-within) .tree-folder{padding-right:27px}
+.tree-root:is(:hover,:focus-within) .tree-folder{padding-right:68px}
+body.writing #app{visibility:hidden}
+@media(max-width:930px){
+  header .right [data-action=edit]{padding:0;width:30px}
+  header .right [data-action=edit] span{display:none}
+}
+@container (max-width:550px){
+  #home-return:not([hidden])+time{margin-right:auto;font-size:0;width:0;border:0;padding:0}
+  .home-top{gap:3px}
+}
+@media(max-width:870px){#sidebar .nav .launch button{gap:3px;font-size:12px}}
+@media(max-height:680px){
+  #sidebar:has(#folder-panel:not([hidden])) .nav .launch{width:49%}
+  #sidebar:has(#folder-panel:not([hidden])) .nav .library{width:50%}
+}

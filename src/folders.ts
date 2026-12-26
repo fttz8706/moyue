@@ -20,7 +20,7 @@ function sameListing(a:DirectoryResult|undefined,b:DirectoryResult) {
 const storageKey = 'openFolders'
 const fileName = (path:string) => path.split('/').at(-1) || '/'
 
-export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise<void>,star:(path:string)=>void,isStar:(path:string)=>boolean) {
+export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise<void>,star:(path:string)=>void,isStar:(path:string)=>boolean,create:(folder:string)=>void) {
   const panel = document.querySelector<HTMLElement>('#folder-panel')!
   const tree = document.querySelector<HTMLElement>('#folders')!
   const fold = document.querySelector<HTMLButtonElement>('#fold-folders')!
@@ -32,7 +32,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   const ordered = new Map<string,FolderEntry[]>()
   const pending = new Map<string,Promise<void>>()
   let visible = new Set<string>()
-  let current = '',drag='',expand=''
+  let current = '',drag='',expand='',created=''
   let counts=new Map<string,number>(),generation=0,scheduled=0
   const preview=quickLook(openDocument)
   const {options,status}=folderOptions(previous=>{
@@ -157,12 +157,34 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   }
 
   function markCurrent(path:string) {
+    if(created!==path) created=''
     current = path
     viewport.reveal(rows.findIndex(r=>!r.entry.directory && r.entry.path===path))
     for (const row of tree.querySelectorAll<HTMLButtonElement>('.tree-file')) {
       if (row.dataset.path === path) row.setAttribute('aria-current','page')
       else row.removeAttribute('aria-current')
     }
+  }
+
+  // After Save As or creating a document, reveal only the containing branch.
+  // Each directory is still read lazily as the parent listing arrives.
+  function showCreated(path:string) {
+    const root=[...groups.keys()].filter(r=>path.startsWith(r==='/'?'/':r+'/'))
+      .sort((a,b)=>b.length-a.length)[0]
+    if(!root) return
+    const group=groups.get(root)!
+    const folder=path.slice(0,path.lastIndexOf('/'))||'/'
+    let parent=folder
+    while(parent!==root && parent!=='/') {
+      group.expanded.add(parent)
+      parent=parent.slice(0,parent.lastIndexOf('/'))||'/'
+    }
+    group.expanded.add(root)
+    created=path
+    save()
+    draw()
+    if(visible.has(folder) && !pending.has(folder)) void read(folder)
+    if(options.hideEmpty || options.counts) recount(100)
   }
 
   function node({group,entry,depth,hint}:Line) {
@@ -218,6 +240,10 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       eye.className='peek-file'
       eye.tabIndex=-1
       row.append(eye)
+    } else {
+      const add=control('FilePlus2','在“'+name+'”中新建 Markdown',()=>create(path),14)
+      add.className='new-in-folder'
+      row.append(add)
     }
     if (root) {
       const close = document.createElement('button')
@@ -282,6 +308,10 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     }
     panel.hidden = groups.size === 0
     viewport.reset(rows.length)
+    if(created) {
+      const row=rows.findIndex(r=>!r.entry.directory && r.entry.path===created)
+      if(row>=0) {viewport.reveal(row);created=''}
+    }
     if(expand && listings.has(expand)) {
       const children=[...tree.querySelectorAll<HTMLElement>('.tree-row')].filter(n=>n.querySelector<HTMLElement>('button')?.dataset.path?.startsWith(expand+'/'))
       for(const row of children.slice(0,18)) reveal(row,[{translate:'0 -7px',opacity:0},{translate:'0 1px',opacity:1,offset:.7},{translate:'none'}],265)
@@ -388,5 +418,5 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   function scopes() {
     return [...new Set(rows.filter(r=>!r.hint && r.entry.directory).map(r=>r.entry.path))]
   }
-  return {add,restore,changed,markCurrent,scopes}
+  return {add,restore,changed,markCurrent,showCreated,scopes}
 }

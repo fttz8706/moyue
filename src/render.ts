@@ -19,8 +19,8 @@ const allowedAttrs = ('href name id src alt title align colspan rowspan start re
   'disabled class style aria-hidden encoding mathvariant display viewBox preserveAspectRatio d x1 y1 x2 y2 '+
   'stroke stroke-width fill xmlns stretchy accent columnalign scriptlevel displaystyle').split(' ')
 
-export function sanitized(markdown:string) {
-  const html=parseMarkdown(markdown)
+export function sanitized(markdown:string,editLines?:number[]) {
+  const html=parseMarkdown(markdown,editLines)
   let input:string|DocumentFragment=html
   // For raw HTML and media, parse in an inert template before handing nodes
   // to the sanitizer. Prose can go directly through the same DOMPurify policy,
@@ -61,7 +61,7 @@ export function sanitized(markdown:string) {
 }
 
 const types:Record<string,string> = {svg:'svg+xml',jpg:'jpeg',ico:'x-icon'}
-async function setImage(img:HTMLImageElement, src:string, path:string, urls:string[], live:()=>boolean) {
+async function setImage(img:HTMLImageElement, src:string, path:string, urls:string[], live:()=>boolean,guide:boolean) {
   const error = () => {
     const text = document.createElement('span')
     text.className = 'img-error'
@@ -70,7 +70,7 @@ async function setImage(img:HTMLImageElement, src:string, path:string, urls:stri
     img.replaceWith(text)
   }
   img.onerror = error
-  if (!path && src === 'mountains.webp') {
+  if (guide && src === 'mountains.webp') {
     img.className = 'panorama'
     // Keep the guide illustration out of the startup bundle. Retain a data
     // URL so the standalone export still embeds it without a file dependency.
@@ -119,7 +119,7 @@ async function diagram(pre:HTMLElement, code:string, urls:string[], live:()=>boo
   } catch { /* Leave the original highlighted source when the diagram is invalid. */ }
 }
 
-export function renderDocument(article:HTMLElement, file:DocumentData, source:boolean, toast:(s:string)=>void):DocumentView {
+export function renderDocument(article:HTMLElement, file:DocumentData, source:boolean, toast:(s:string)=>void,editLines?:number[]):DocumentView {
   const headings:Heading[] = []
   const anchors = new Map<string,HTMLElement>()
   const slugger = new Slugger()
@@ -128,11 +128,12 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
   let alive = true
   const live = () => alive
   const raw = source || /\.txt$/i.test(file.name)
+  const guide=!file.path && !source && !editLines
   const fragment = document.createDocumentFragment()
   let words = 0
   if (!file.text.trim()) {
     const p = document.createElement('p')
-    p.textContent = '这份文档是空的'
+    p.textContent = editLines?'预览会显示在这里':'这份文档是空的'
     p.className = 'empty-doc'
     fragment.append(p)
   } else if (raw) {
@@ -142,7 +143,7 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
     fragment.append(pre)
     words = wordCount(file.text)
   } else {
-    fragment.append(sanitized(file.text))
+    fragment.append(sanitized(file.text,editLines))
     for (const el of fragment.querySelectorAll<HTMLElement>('[id],[name]')) {
       anchors.set(el.id || el.getAttribute('name') || '',el)
       el.removeAttribute('id')
@@ -157,7 +158,7 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
     for (const img of fragment.querySelectorAll('img')) {
       const src = img.getAttribute('src') || ''
       img.removeAttribute('src')
-      tasks.push(setImage(img,src,file.path,urls,live))
+      tasks.push(setImage(img,src,file.path,urls,live,guide))
     }
     for (const table of fragment.querySelectorAll('table')) {
       const wrap = document.createElement('div')
@@ -195,7 +196,7 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
     }
   }
   article.replaceChildren(fragment)
-  article.classList.toggle('guide',!file.path && !source)
+  article.classList.toggle('guide',guide)
   return {headings,anchors,words,hasMedia:!!tasks.length,loaded:Promise.allSettled(tasks),dispose:() => {
     alive = false
     urls.forEach(url => URL.revokeObjectURL(url))

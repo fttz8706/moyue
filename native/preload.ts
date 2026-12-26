@@ -1,6 +1,13 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { ReaderBridge } from './shared'
 const reader: ReaderBridge = {
+  beginEdit: request=>ipcRenderer.invoke('begin-edit',request),
+  editChanged: id=>ipcRenderer.invoke('edit-changed',id),
+  editDirty: (id,dirty)=>ipcRenderer.send('edit-dirty',id,dirty),
+  editDraft: (id,text,cursor)=>ipcRenderer.invoke('edit-draft',id,text,cursor),
+  saveEdit: (id,text,copy)=>ipcRenderer.invoke('save-edit',id,text,copy),
+  editImage: id=>ipcRenderer.invoke('edit-image',id),
+  endEdit: (id,exit,keepDraft)=>ipcRenderer.invoke('end-edit',id,exit,keepDraft),
   fonts: ()=>ipcRenderer.invoke('installed-fonts'),
   search: (query,body,paths,options)=>ipcRenderer.invoke('search',query,body,paths,options),
   cancelSearch: ()=>ipcRenderer.send('cancel-search'),
@@ -22,7 +29,8 @@ const reader: ReaderBridge = {
   mounted: () => ipcRenderer.send('mounted'),
   showHome: shown => ipcRenderer.send('home',shown),
   start: restore => ipcRenderer.invoke('start',restore),
-  open: request => ipcRenderer.invoke('open', request),
+  open: request => request && ['picker','guide','folder','path','link'].includes(request.kind)
+    ? ipcRenderer.invoke('open', request) : Promise.resolve(null),
   drop: file => ipcRenderer.invoke('open', {kind: 'drop', path: webUtils.getPathForFile(file)}),
   remove: path => ipcRenderer.invoke('remove',path),
   image: (path, src) => ipcRenderer.invoke('image',path,src),

@@ -5,6 +5,7 @@ export type SearchOptions = {scope?:string,allWords?:boolean}
 export type FolderSort = 'name'|'size'|'modified'
 export type FolderCounts = {counts:[string,number][],partial:boolean}
 export type Command = 'quick' | 'global' | 'star' | 'stars' | 'notes' | 'bookmark' | 'split' | 'closeTab' |
+  'new' | 'edit' | 'save' | 'saveAs' | 'replace' | 'closeWindow' | 'quit' | 'undo' | 'redo' |
   'home' | 'later' | 'reopen' |
   'html' | 'png' | 'share' | 'editor' | 'VSCode' | 'Cursor' | 'Typora' | 'TextEdit' |
   'open' | 'folder' | 'recent' | 'guide' | 'reload' | 'find' | 'next' | 'prev' | 'source' |
@@ -23,7 +24,24 @@ export interface DocumentData {
 export interface FolderEntry {path:string, name:string, directory:boolean, size?:number, modified?:number}
 export type DirectoryResult = {entries:FolderEntry[]} | {error:string}
 export type OpenResult = {folders:string[]} | {file: DocumentData, recent: string[]} | {error: string} | null
+export type EditRequest = {kind:'new',folder?:string} | {kind:'edit',path:string} | {kind:'recover'}
+export type EditFile = {
+  path:string, name:string, folder:string, encoding:string, bom:boolean,
+  ending:'LF'|'CRLF'|'CR', mixed:boolean
+}
+export type EditStart = EditFile & {
+  id:string, text:string, cursor:number, recovered:boolean, conflict:boolean
+}
+export type EditError = {error:string, conflict?:boolean}
+export type ExitMode = 'closeWindow'|'quit'
 export interface ReaderBridge {
+  beginEdit(request:EditRequest):Promise<EditStart|EditError|null>
+  editChanged(id:string):Promise<boolean>
+  editDirty(id:string,dirty:boolean):void
+  editDraft(id:string,text:string|null,cursor:number):Promise<string>
+  saveEdit(id:string,text:string,copy:boolean):Promise<EditFile|EditError|null>
+  editImage(id:string):Promise<{src:string,alt:string}|EditError|null>
+  endEdit(id:string,exit?:ExitMode,keepDraft?:boolean):Promise<string>
   fonts():Promise<string[]>
   search(query:string,body:boolean,paths:string[],options?:SearchOptions):Promise<Hit[]>
   cancelSearch():void
@@ -37,7 +55,7 @@ export interface ReaderBridge {
   exportPage(format:'png'|'html',html:string):Promise<string>
   exportNotes(markdown:string):Promise<string>
   translate(text:string,lang:'zh'|'en',local:boolean):Promise<string>
-  start(restore:boolean): Promise<{path:string|null,explicit:boolean,recent:string[]}>
+  start(restore:boolean): Promise<{path:string|null,explicit:boolean,recent:string[],recovery?:boolean}>
   showHome(shown:boolean):void
   mounted():void
   roots():Promise<string[]>

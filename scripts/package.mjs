@@ -41,7 +41,7 @@ for (const arch of architectures) {
     extendInfo:{
       CFBundleDevelopmentRegion:'zh_CN',
       CFBundleDocumentTypes:[
-        {CFBundleTypeName:'Markdown',CFBundleTypeRole:'Viewer',LSHandlerRank:'Alternate',CFBundleTypeExtensions:md,LSItemContentTypes:['net.daringfireball.markdown']},
+        {CFBundleTypeName:'Markdown',CFBundleTypeRole:'Editor',LSHandlerRank:'Alternate',CFBundleTypeExtensions:md,LSItemContentTypes:['net.daringfireball.markdown']},
         {CFBundleTypeName:'Folder',CFBundleTypeRole:'Viewer',LSHandlerRank:'Alternate',LSItemContentTypes:['public.folder']},
         {CFBundleTypeName:'Text',CFBundleTypeRole:'Viewer',LSHandlerRank:'Alternate',CFBundleTypeExtensions:['txt'],LSItemContentTypes:['public.plain-text']}
       ],

@@ -23,7 +23,8 @@ import { folderPanel } from './folders'
 import { outline } from './outline'
 import { previewer } from './preview'
 import guide from './guide.md?raw'
-import type { Command, DocumentData, OpenRequest } from '../native/shared'
+import type { Command, DocumentData, EditRequest, OpenRequest } from '../native/shared'
+import type { Composer } from './editor'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector:string) => document.querySelector<T>(selector)!
 const main = $('main')
@@ -51,6 +52,8 @@ let pages:string[] = []
 let cursor = -1
 let toastTimer = 0
 let opening = 0
+let composer:Composer|undefined,startingEditor=false
+let readerChanged=false
 const position=readingPosition(main,()=>page,()=>source?undefined:file?.path,()=>recent)
 
 const map = minimap(main)
@@ -67,7 +70,8 @@ const workspace = library({
     }
   }
 })
-const folders = folderPanel((path,right)=>right?compare(path):navigate(path),path=>workspace.star(path,true),workspace.isStar)
+const folders = folderPanel((path,right)=>right?compare(path):navigate(path),path=>workspace.star(path,true),workspace.isStar,
+  folder=>void write({kind:'new',folder}))
 async function removeRecent(path?:string) {
   recent=await bridge.remove(path)
   clearPlaces(path)
@@ -214,6 +218,7 @@ function draw(place:Place|number,hash='',refresh=false) {
   marks.set(file.path,!source)
   $('#filename span').textContent = file.name
   $('#filename').title = file.path || '快速入门'
+  $('header [data-action=edit]').hidden=!file.path || /\.txt$/i.test(file.path)
   $('#count').textContent = view.words.toLocaleString('zh-CN')+' 字'
   $('#time').textContent = '约 '+Math.max(1,Math.ceil(view.words/350))+' 分钟'
   $<HTMLButtonElement>('[data-action=back]').disabled = cursor<=0
@@ -235,6 +240,7 @@ function draw(place:Place|number,hash='',refresh=false) {
 }
 
 async function navigate(target:string | OpenRequest | File, index?:number, refresh = false, hash='') {
+  if(startingEditor || composer && (refresh || !await composer.finish())) return
   const request:OpenRequest | File = typeof target === 'string'
     ? (target ? {kind:'path',path:target} : {kind:'guide'}) : target
   const id = ++opening
@@ -278,13 +284,74 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
   if (!refresh) enterPage(article)
 }
 
+async function write(request:EditRequest) {
+  if(startingEditor || composer || document.querySelector('dialog[open]')) return
+  startingEditor=true
+  menu.close()
+  if(find.visible()) find.close()
+  if(document.body.classList.contains('focused')) focus(false)
+  if(view) position.save()
+  $('#selection').hidden=true
+  $('#excerpt').hidden=true
+  try {
+    const {createComposer}=await import('./editor')
+    const session=await bridge.beginEdit(request)
+    if(!session) return
+    if('error' in session) {toast(session.error);return}
+    const app=$('#app')
+    app.inert=true
+    document.body.classList.add('writing')
+    try {
+      composer=createComposer(session,{
+        toast,command,
+        position:request.kind==='edit'?position.ratio():0,
+        async close(path,exit) {
+          composer=undefined
+          app.inert=false
+          document.body.classList.remove('writing')
+          if(exit) return
+          const refreshReader=readerChanged && prefs.refresh && file?.path
+          readerChanged=false
+          if(path) {
+            const refresh=path===file?.path && !home.visible()
+            if(refresh) source=false
+            await navigate(path,refresh?cursor:undefined,refresh)
+            if(path!==session.path && file?.path===path) folders.showCreated(path)
+            if(other===path && !right.hidden) await compare(path)
+          } else if(refreshReader) await navigate(refreshReader,cursor,true)
+          if(home.visible()) $('#home').focus({preventScroll:true})
+          else main.focus({preventScroll:true})
+        }
+      })
+    } catch(error) {
+      app.inert=false
+      document.body.classList.remove('writing')
+      $('#writing')?.remove()
+      await bridge.endEdit(session.id,undefined,true)
+      throw error
+    }
+  } catch {toast('无法启动编辑器，文档未改动，请重新打开墨阅')}
+  finally {startingEditor=false}
+}
+
 function focus(on:boolean) {
   relayout(article,()=>document.body.classList.toggle('focused',on))
   main.focus({preventScroll:true})
 }
 async function command(cmd:Command) {
+  if(startingEditor) return
+  if(composer) {
+    if(['new','open','folder','guide','home'].includes(cmd)) {
+      if(!await composer.finish()) return
+    } else {await composer.command(cmd);return}
+  }
   const modal=document.querySelector<HTMLDialogElement>('dialog[open]')
   if(modal) {if(cmd==='closeTab')modal.close();return}
+  if(cmd==='new') return write({kind:'new'})
+  if(cmd==='edit') {
+    if(home.visible() || !file?.path || /\.txt$/i.test(file.path)) return toast('请先打开要编辑的 Markdown 文件')
+    return write({kind:'edit',path:file.path})
+  }
   if(cmd==='home') {if(home.visible()) closeHome();else showHome();return}
   if(home.visible()) {
     if(cmd==='back'||cmd==='closeTab') {
@@ -386,6 +453,7 @@ main.addEventListener('click',async e => {
 })
 main.onauxclick = e => e.preventDefault()
 document.addEventListener('click',e => {
+  if(composer || startingEditor) return
   const button = (e.target as Element).closest<HTMLElement>('[data-action],[data-menu]')
   if (!button || article.contains(button)) return
   if (button.dataset.action) void command(button.dataset.action as Command)
@@ -395,6 +463,7 @@ document.addEventListener('click',e => {
   }
 })
 const shortcuts: Record<string,Command> = {
+  n:'new',e:'edit',
   'shift+h':'home','shift+l':'later','shift+t':'reopen',
   k:'quick','shift+k':'global','shift+m':'notes',d:'bookmark',w:'closeTab',o:'open', 'shift+o':'recent', f:'find', g:'next', 'shift+g':'prev', 'shift+f':'focus',
   '/':'source', '\\':'sidebar', t:'appearance', ',':'settings', p:'print', 'shift+e':'pdf',
@@ -402,9 +471,11 @@ const shortcuts: Record<string,Command> = {
   'shift++':'larger', '-':'smaller','0':'resetSize', arrowup:'top'
 }
 document.addEventListener('keydown',e => {
+  if(composer || startingEditor) return
   if (e.isComposing || document.querySelector('dialog[open],:popover-open')) return
   if(e.key==='Escape' && !$('#selection').hidden) {$('#selection').hidden=true;return}
   if(e.ctrlKey && e.key==='Tab'){e.preventDefault();workspace.cycle(e.shiftKey?-1:1);return}
+  if(e.ctrlKey && !e.metaKey && navigator.platform.startsWith('Mac')) return
   if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='KeyS'){e.preventDefault();void command('split');return}
   if(secondary.contains(e.target as Node) && !e.metaKey && !e.ctrlKey && e.key!=='Escape') return
   if (e.key === 'Escape') {
@@ -454,6 +525,10 @@ main.addEventListener('wheel',e=>{
 },{passive:false})
 const drop = $('#drop')
 document.addEventListener('dragover',e => {
+  if(composer || startingEditor) {
+    if(e.dataTransfer?.types.includes('Files')) {e.preventDefault();e.dataTransfer.dropEffect='none'}
+    return
+  }
   e.preventDefault()
   if (e.dataTransfer?.types.includes('Files')) {
     if (drop.hidden) toast('')
@@ -465,6 +540,7 @@ document.addEventListener('dragleave',e => { if (!e.relatedTarget) drop.hidden=t
 document.addEventListener('drop',async e => {
   e.preventDefault()
   drop.hidden=true
+  if(composer || startingEditor) return
   if (!e.dataTransfer) return
   const directories = [...e.dataTransfer.items].filter(item=>item.webkitGetAsEntry()?.isDirectory)
     .map(item=>item.getAsFile()).filter((file):file is File=>!!file)
@@ -478,7 +554,11 @@ bridge.onAction(action => {
   if ('path' in action) void navigate(action.path)
   else if ('folderChanged' in action) folders.changed(action.folderChanged,action.structure)
   else if ('changed' in action) {
-    if (file?.path === action.changed && prefs.refresh) void navigate(file.path,cursor,true)
+    if(composer) {
+      if(file?.path===action.changed) readerChanged=true
+      void composer.changed(action.changed)
+    }
+    else if (file?.path === action.changed && prefs.refresh) void navigate(file.path,cursor,true)
   } else if (file || home.visible()) void command(action.command)
   else queued = action.command
 })
@@ -489,6 +569,7 @@ folders.restore().then(()=>bridge.start(prefs.restore)).then(async start => {
   const pair=localStorage.getItem('compare')
   if(prefs.restore && pair && !home.visible()) await compare(pair)
   else if(!prefs.restore) localStorage.removeItem('compare')
+  if(start.recovery) await write({kind:'recover'})
   if (queued) void command(queued)
   bridge.mounted()
 })
