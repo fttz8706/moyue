@@ -8,10 +8,12 @@ A quiet place to read and write Markdown on your Mac.
 
 ## Your first document
 
-- **Open a file.** Press <kbd>⌘</kbd> <kbd>O</kbd> or drop a Markdown file into the window. Click a heading in the outline to jump to that section.
+- **Open a file.** Press <kbd>⌘</kbd> <kbd>O</kbd> or drop a Markdown file into the window. Click a heading in the outline on the right to jump to that section. Drag either divider to resize a panel, or double-click to reset its width.
 - **Open a folder.** Press <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>O</kbd>. Use the arrow keys to browse and press Space for a quick look. Closing a folder removes it from the sidebar and leaves your files on disk.
-- **Start writing.** Press <kbd>⌘</kbd> <kbd>N</kbd> to create a document or <kbd>⌘</kbd> <kbd>E</kbd> to edit the open file. The new document button next to a folder starts your first save there.
-- **Save your work.** Press <kbd>⌘</kbd> <kbd>S</kbd> to save. The first heading suggests a name for a new file. Save As creates a new file and puts you in the copy.
+- **Organize files.** Drag files within a folder to change their order. Right-click to edit, rename, or move a file to the Trash. Moyue follows open files and folders when you rename them in place in Finder.
+- **Close a tab.** Press <kbd>⌘</kbd> <kbd>W</kbd>. Closing the last tab takes you home.
+- **Start writing.** Press <kbd>⌘</kbd> <kbd>N</kbd> to create a document or <kbd>⌘</kbd> <kbd>E</kbd> to edit the open file. Type a name at the top and press Return to start writing. Moyue adds `.md` when you save. To start in a specific folder, hover over it and click the new document button.
+- **Save your work.** Press <kbd>⌘</kbd> <kbd>S</kbd> to save. Choose **Back to Reading** when you finish. Moyue asks whether to save only if you have unsaved text changes.
 - **Make it yours.** Open **Aa** to change the typeface, line spacing, reading width, or theme. Change the interface language, reading speed, and PDF paper size in **Settings**.
 
 ## Find your place
@@ -26,6 +28,8 @@ Use **⇧⌘L** to save a document for later. **⇧⌘H** takes you home to Rece
 > Press **⇧⌘F** to hide the surrounding controls while reading. Press **Esc** to bring them back.
 
 ## A few Markdown examples
+
+Press Return once for a line break in preview and reading view. Leave a blank line to start a new paragraph.
 
 You can use **bold**, *italics*, ~~strikethrough~~, and inline code like `README.md`. Follow a [link within this document](#keyboard-shortcuts) or explore the [CommonMark guide](https://commonmark.org/help/).
 

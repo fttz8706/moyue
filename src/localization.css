@@ -13,25 +13,16 @@ dialog#language-confirm.sheet{width:min(440px,88vw);text-align:center;padding:24
 #language-confirm .root-actions button{padding-inline:10px;flex:auto}
 #language-confirm [data-switch=apply]{background:var(--accent);color:var(--paper)}
 html[lang=en] #menu:not(.settings,.recent,.appearance){width:286px}
-html[lang=en] #sidebar .nav .library button{gap:4px;padding-inline:1px}
-html[lang=en] #sidebar .nav :is(.library,.launch) button{flex:1 1 auto;width:auto}
-html[lang=en] #sidebar .nav .launch button{gap:4px}
-@media(max-width:1050px){
-  html[lang=en] #sidebar .nav .library svg{display:none}
-  html[lang=en] #sidebar .nav .library{margin-top:3px}
+/* Both rows follow the width the user gives the sidebar. */
+html[lang=en] #sidebar .nav .launch button,html[lang=en] #sidebar .library button{flex:1 1 auto;width:auto;gap:4px}
+@container (max-width:275px){
+  html[lang=en] #sidebar .nav .launch button,html[lang=en] #sidebar .library button{
+    flex-direction:column;gap:3px;height:42px;font-size:12px}
+  html[lang=en] #sidebar .library{margin-inline:8px;padding-inline:2px}
 }
-@media(max-width:870px){
-  html[lang=en] #sidebar .nav .launch button{flex-direction:column;gap:3px;height:42px;padding:2px}
-}
-@media(max-height:680px){
-  html[lang=en] #sidebar:has(#folder-panel:not([hidden])) .nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  html[lang=en] #sidebar:has(#folder-panel:not([hidden])) .nav .quick{grid-column:span 2}
-  html[lang=en] #sidebar:has(#folder-panel:not([hidden])) .nav :is(.launch,.library){width:auto;margin:0;display:flex}
-  html[lang=en] #sidebar:has(#folder-panel:not([hidden])) .nav :is(.launch,.library) button{flex:1;gap:0;height:30px;padding:0}
-}
-@media (max-width:1100px) and (min-height:681px){
-  html[lang=en] #sidebar .nav .library button{font-size:12px;gap:3px}
-  html[lang=en] #sidebar .nav .library button svg{width:14px}
+@container (max-width:208px){
+  html[lang=en] #sidebar .library{margin-inline:5px}
+  html[lang=en] #sidebar .library button{font-size:11.5px}
 }
 html[lang=en] .home-top time{white-space:nowrap;letter-spacing:0}
 html[lang=en] .home-cover h1{line-height:1.17;letter-spacing:-.02em;font-weight:600;max-width:57%}

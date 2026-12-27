@@ -1,7 +1,7 @@
 import {t,locale} from '../shared/i18n'
 import { watch, type FSWatcher } from 'node:fs'
-import { readdir, realpath, stat, lstat } from 'node:fs/promises'
-import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { readdir, realpath, stat, lstat, link, unlink, rename } from 'node:fs/promises'
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { markdownExtensions, type DirectoryResult, type FolderEntry, type FolderCounts } from './shared'
 
 const natural={
@@ -73,6 +73,16 @@ export class Folders {
     }))
     for (const path of paths) this.roots.add(path)
     return [...new Set(paths)]
+  }
+
+  relocate(move:(path:string)=>string) {
+    this.generation++
+    const roots=this.paths().map(move)
+    this.roots.clear()
+    for(const root of roots) this.roots.add(root)
+    for(const path of this.watches.keys()) if(move(path)!==path) this.stop(path)
+    for(const path of this.listings.keys()) if(move(path)!==path) this.listings.delete(path)
+    this.counted.clear()
   }
 
   remove(root:string) {
@@ -201,4 +211,32 @@ export class Folders {
     this.prune()
     for(const path of this.listings.keys()) if(!this.visible.has(path)) this.listings.delete(path)
   }
+}
+
+// Reserve the new name without overwriting a sibling created concurrently.
+export async function changeFile(folders:Folders,path:string,name:string|null,trash:(path:string)=>Promise<void>) {
+  const folder=dirname(path)
+  if(!folders.allowsScope(folder) || !await folders.allowsFile(path) || !(await lstat(path)).isFile())
+    throw new Error(t('请选择已打开文件夹中的 Markdown 文档'))
+  if(name===null) {
+    await trash(path)
+    return ''
+  }
+  if(typeof name!=='string' || !name.trim() || /[\/\\:\x00-\x1f]/.test(name) || !isMarkdown(name))
+    throw new Error(t('请输入有效的 Markdown 文件名'))
+  const target=join(folder,name)
+  if(target===path) return path
+  try {await link(path,target)}
+  catch(error) {
+    if((error as NodeJS.ErrnoException).code!=='EEXIST') throw error
+    // A case-only rename on a case-insensitive volume refers to the same entry.
+    if(await realpath(target)===path && !(await lstat(target)).isSymbolicLink()) {
+      await rename(path,target)
+      return target
+    }
+    throw new Error(t('已有同名文件，请换一个名字'))
+  }
+  try {await unlink(path)}
+  catch(error) {await unlink(target);throw error}
+  return target
 }

@@ -241,7 +241,8 @@ try {
   })
   await step('new drafts, English defaults, Save As, straight quotes and double hyphens',async()=>{
     await shortcut('n')
-    await expectText('.edit-name','Untitled.md')
+    await see('input.edit-name[placeholder="Untitled"][aria-label="File name"]')
+    assert.equal(await p.inputValue('input.edit-name'),'')
     await paste('A "straight" quote -- and an em dash —.')
     await f.dirty()
     await click('#edit-save')

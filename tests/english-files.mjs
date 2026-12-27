@@ -58,7 +58,8 @@ try {
     await click('[data-action=folder]')
     await see('.tree-file')
     const files=await p.locator('.tree-file').allInnerTexts()
-    assert.ok(files[0].includes('Chapter 2.md') && files[1].includes('Chapter 10.md'),files.join(','))
+    assert.deepEqual(files.slice(0,2),['Chapter 2','Chapter 10'])
+    assert.equal(await p.locator('.tree-file').first().getAttribute('title'),main)
     assert.ok(!files.join().includes('leave-out'))
     await p.hover('.tree-root')
     await click('.close-folder')
@@ -68,7 +69,7 @@ try {
     await key('Enter')
     await hide('#close-root')
     await see('.tree-file')
-    await click('.tree-file:has-text("Chapter 2.md")')
+    await click('.tree-file:has-text("Chapter 2")')
     await expectText('#filename','Chapter 2.md')
   })
   await step('fuzzy file picker finds spaces, hyphens, underscores and camel case inside folded folders',async()=>{

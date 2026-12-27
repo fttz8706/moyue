@@ -24,7 +24,12 @@ Upgrading from a Chinese version keeps Simplified Chinese, A4, and your saved re
 
 ## Read and organize
 
-Press **⌘O** to open a document, or **⌥⌘O** to open folders. Only Markdown files appear in the folder tree. Use the arrow keys to browse, Space to preview, and Return to open. Closing a folder removes it from the sidebar and leaves the files on disk.
+Press **⌘O** to open a document, or **⌥⌘O** to open folders. The folder tree lists Markdown files without their extensions. Use the arrow keys to browse, Space to preview, and Return to open. Closing a folder removes it from the sidebar and leaves the files on disk.
+
+- Drag files within a folder to set a **Manual Order**. Right-click a file to edit, rename, or move it to the Trash. Hover over a folder or focus it with the keyboard to see its actions.
+- Rename an open file or folder in place in Finder and Moyue updates the tabs and reading history.
+- Use the **Outline** button to hide or show the headings on the right. Drag either divider to resize a panel and double-click to reset its width.
+- Press **⌘W** to close a tab. Closing the last tab takes you home.
 
 | Action | Shortcut |
 | --- | --- |
@@ -53,7 +58,13 @@ Select text to see the word count for that passage. Click the count for characte
 
 Press **⌘N** for a new document or **⌘E** to edit the current one. Use the toolbar for headings, emphasis, lists, tables, images, links, and code. In the editor, **⌘K** inserts a link. Use **Split** to see your work as you type. In windows narrower than 900 px, switch between **Edit** and **Preview**. Long documents may require a manual preview refresh.
 
-**⌘S** saves your changes. A first heading suggests a name for a new file. **⇧⌘S** creates a new UTF-8 file and continues editing the copy. Choose an unused name. If the original changes on disk, use **Save As** to keep both versions. Press **⌘E** to return to reading.
+Name a new document at the top of the editor and press Return to start writing. Moyue adds `.md` automatically. If you leave the name blank, Moyue suggests one from the first heading. To save in a specific folder, start with the new document button beside that folder.
+
+Press Return once for a line break or leave a blank line to start a new paragraph. Preview, reading view, and Finder Quick Look preserve line breaks in ordinary text.
+
+**⌘S** saves your changes. **⇧⌘S** creates a new UTF-8 file and continues editing the copy. Choose an unused name. If the original changes on disk, use **Save As** to keep both versions.
+
+Click **Back to Reading** or press **⌘E**. Moyue asks whether to save if you changed the text. If you only named a new document or undid all edits, you go straight back to reading.
 
 Files can be up to 12 MiB. Moyue supports `.md`, `.markdown`, `.mdown`, `.mkd`, `.mkdn`, `.mdwn`, and `.mdtxt`. You can open plain text files separately for reading.
 

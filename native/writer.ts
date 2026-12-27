@@ -211,7 +211,7 @@ export async function saveSource(source:Source,text:string,destination?:string):
   return {file,base:{target,hash:hash(bytes)}}
 }
 
-export type Draft = {path:string,folder:string,base:Identity|null,text:string,cursor:number}
+export type Draft = {path:string,folder:string,base:Identity|null,text:string,cursor:number,draftName?:string}
 export class DraftStore {
   constructor(readonly path:string) {}
   async put(draft:Draft) {
@@ -233,6 +233,7 @@ export class DraftStore {
           d.path && (!isAbsolute(d.path) || !isMarkdown(d.path) || typeof d.base?.hash!=='string' ||
             typeof d.base?.target!=='string')) throw new Error(t('草稿格式异常'))
         return {path:d.path,folder:d.folder,text:d.text,base:d.path?d.base:null,
+          ...(!d.path && typeof d.draftName==='string'?{draftName:d.draftName.slice(0,255)}:{}),
           cursor:Number.isSafeInteger(d.cursor)?Math.max(0,Math.min(d.text.length,d.cursor)):0}
       } finally {await file.close()}
     } catch(error) {

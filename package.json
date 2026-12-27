@@ -11,10 +11,10 @@
     "build": "tsc --noEmit && vite build && node scripts/native.mjs",
     "start": "npm run build && electron .",
     "test": "npm run build && node --import tsx --test tests/*.test.ts && node tests/desktop.mjs && node tests/folders.mjs && node tests/workspace.mjs && node tests/reading.mjs && node tests/scale.mjs && node tests/shelf.mjs && npm run test:editor && npm run test:english && node tests/quicklook.mjs",
-    "test:english": "node tests/english.mjs && node tests/english-files.mjs && node tests/english-layout.mjs && node tests/language.mjs && node tests/language-window.mjs",
+    "test:english": "node tests/english.mjs && node tests/english-files.mjs && node tests/english-workspace.mjs && node tests/english-layout.mjs && node tests/language.mjs && node tests/language-window.mjs",
     "test:large": "node tests/editor-large.mjs && node tests/english-large.mjs",
     "test:mac-language": "node tests/mac-language.mjs",
-    "test:editor": "node tests/editor.mjs && node tests/editor-input.mjs && node tests/editor-recovery.mjs && node tests/editor-flow.mjs",
+    "test:editor": "node tests/document.mjs && node tests/editor.mjs && node tests/editor-input.mjs && node tests/editor-recovery.mjs && node tests/editor-flow.mjs",
     "package": "npm run build && node scripts/package.mjs",
     "benchmark": "npm run build && node scripts/benchmark.mjs"
   },

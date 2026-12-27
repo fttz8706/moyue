@@ -165,6 +165,7 @@ try {
     assert.deepEqual(await search('独特新词'),[])
     await click('#refresh-folders')
     assert.equal((await search('原子保存词')).length,1)
+    await p.hover('.tree-root')
     await click('.close-folder')
     await click('#remove-root')
     await hidden('#folder-panel')

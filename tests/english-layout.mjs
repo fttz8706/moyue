@@ -124,6 +124,27 @@ try {
     await key('Escape')
     await f.finish()
   })
+  await step('a named draft remains editable in a narrow window and its confirmation wraps long names',async()=>{
+    await resize(660,460)
+    await shortcut('n')
+    const input='input.edit-name'
+    const name='Summer field notes – '+ 'Observations'.repeat(6)
+    await p.fill(input,name)
+    await key('Enter')
+    await f.insert('Some notes')
+    await f.dirty()
+    for(const width of [660,781,900]) {
+      await resize(width,460)
+      await layout('.edit-top,.edit-title')
+      assert.ok((await p.locator(input).boundingBox()).width>=80)
+    }
+    await resize(660,460)
+    await click('#edit-done')
+    await expectText('#edit-confirm h2',name)
+    await layout('#edit-confirm')
+    await f.choice('discard')
+    await f.hide('#writing')
+  })
   await f.stop()
   f.done()
 } finally {await f.cleanup()}

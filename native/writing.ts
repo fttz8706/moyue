@@ -38,7 +38,7 @@ export function writingBridge(options:Options) {
   }
   async function start(request:EditRequest):Promise<EditStart|EditError|null> {
     if(session) return {error:t('请先完成当前编辑')}
-    let text='',cursor=0,conflict=false
+    let text='',cursor=0,conflict=false,draftName=''
     let source:Source=blank()
     const recovered=request?.kind==='recover'
     if(recovered) {
@@ -50,6 +50,7 @@ export function writingBridge(options:Options) {
       if(!draft) return null
       text=draft.text
       cursor=draft.cursor
+      draftName=draft.draftName||''
       if(draft.path) {
         const path=draft.path
         const actual=options.allowed(path)?await openSource(path).catch(()=>null):null
@@ -82,7 +83,7 @@ export function writingBridge(options:Options) {
     const id=randomUUID()
     session={id,base:source.base,file:source.file,dirty:recovered}
     options.update()
-    return {...source.file,id,text,cursor,recovered,conflict}
+    return {...source.file,id,text,cursor,draftName,recovered,conflict}
   }
 
   ipcMain.handle('begin-edit',(e,request:EditRequest)=>serial(e,()=>start(request)).catch(writingError))
@@ -94,17 +95,17 @@ export function writingBridge(options:Options) {
       options.update()
     }
   })
-  ipcMain.handle('edit-draft',(e,id:string,text:string|null,cursor:number)=>serial(e,async()=>{
+  ipcMain.handle('edit-draft',(e,id:string,text:string|null,cursor:number,draftName?:string)=>serial(e,async()=>{
     if(!session || session.id!==id) return expired()
     if(text===null) await store.clear()
     else {
       const {file,base}=session
-      await store.put({path:file.path,folder:file.folder,base,text,cursor})
+      await store.put({path:file.path,folder:file.folder,base,text,cursor,draftName:file.path?undefined:draftName})
     }
     return ''
   }).catch(()=> t('未能更新本机草稿，请尽快保存文档')))
 
-  async function save(id:string,text:string,copy:boolean):Promise<EditFile|EditError|null> {
+  async function save(id:string,text:string,copy:boolean,draftName=''):Promise<EditFile|EditError|null> {
     const current=session,win=options.window()
     if(!current || current.id!==id || !win) return {error:expired()}
     const {file}=current
@@ -112,7 +113,10 @@ export function writingBridge(options:Options) {
       return {error:t('此草稿的原文件不可用，请另存为新文件'),conflict:true}
     let destination:string|undefined
     if(copy || !file.path) {
-      const title=file.path?parse(file.name).name+t(' 副本'):suggestName(text)
+      // A draft name is only a suggested basename. The save panel chooses the path.
+      if(!file.path && (typeof draftName!=='string' || /[\/\\:\x00-\x1f]/.test(draftName) || /^\.{1,2}$/.test(draftName)))
+        return {error:t('文件名不能是路径，请修改顶部的文件名')}
+      const title=file.path?parse(file.name).name+t(' 副本'):draftName || suggestName(text)
       const result=await dialog.showSaveDialog(win,{
         title:file.path?t('另存为新的 Markdown 文件'):t('保存 Markdown 文件'),
         defaultPath:join(file.folder,title+'.md'),buttonLabel:t('保存'),
@@ -134,7 +138,7 @@ export function writingBridge(options:Options) {
     }
     return saved.file
   }
-  ipcMain.handle('save-edit',(e,id:string,text:string,copy:boolean)=>serial(e,()=>save(id,text,copy)).catch(writingError))
+  ipcMain.handle('save-edit',(e,id:string,text:string,copy:boolean,name?:string)=>serial(e,()=>save(id,text,copy,name)).catch(writingError))
   ipcMain.handle('edit-image',(e,id:string)=>serial(e,async()=>{
     const win=options.window(),current=session
     if(!win || !current || current.id!==id) return {error:expired()}
@@ -162,6 +166,17 @@ export function writingBridge(options:Options) {
   }))
   return {
     active:()=>session,
+    relocate(move:(path:string)=>string) {
+      if(!session) return
+      const {file,base}=session
+      file.folder=move(file.folder)
+      if(file.path) {
+        file.path=move(file.path)
+        file.name=basename(file.path)
+        if(base) base.target=move(base.target)
+      }
+      options.update()
+    },
     async restart() {
       await pending
       if(session) {
@@ -177,5 +192,5 @@ export function writingBridge(options:Options) {
 function suggestName(text:string) {
   const title=text.slice(0,4096).match(/^#{1,6}[ \t]+(.+)/m)?.[1]
   return Array.from((title||'').replace(/[\u0000-\u001f\\/:*?"<>|]/g,' ').replace(/^[.\s]+|[#.\s]+$/g,'').trim())
-    .slice(0,50).join('') || t('未命名')
+    .slice(0,50).join('').replace(/(\.md)+$/i,'') || t('未命名')
 }

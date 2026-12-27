@@ -9,7 +9,7 @@ import {statistics,type Statistics} from '../shared/statistics'
 // A single syntax configuration for reading, source, preview and word counts.
 // Parsing for statistics never renders HTML, highlights code or loads a resource.
 export function makeParser(highlight?:MarkdownItOptions['highlight']) {
-  return new MarkdownIt({html:true,linkify:true,highlight}).use(tasklist,{label:false})
+  return new MarkdownIt({html:true,linkify:true,breaks:true,highlight}).use(tasklist,{label:false})
     .use(alert).use(footnote).use(katex,{
       trust:false,maxSize:50,maxExpand:1000,mathFence:true,logger:()=>'ignore' as const
     })

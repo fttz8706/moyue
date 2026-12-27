@@ -166,7 +166,7 @@ try {
     const empty=join(root,'第一篇 🌿.md')
     await option(empty)
     await shortcut('s')
-    await expectText('.edit-name','第一篇 🌿.md')
+    await see('bdi.edit-name:text-is("第一篇 🌿")')
     assert.equal(await read(empty),'')
     await insert('# 第一篇 🌿')
     await dirty()

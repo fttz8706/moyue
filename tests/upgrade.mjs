@@ -9,8 +9,8 @@ import {createHash} from 'node:crypto'
 const previous=process.env.TEST_LEGACY_ASAR
 const legacy=process.env.TEST_LEGACY_VERSION || '2.2.0'
 const current=JSON.parse(await readFile('package.json','utf8')).version
-if(!previous) throw new Error('Specify a 2.2.0, 2.3.0 or 2.4.0 app.asar via TEST_LEGACY_ASAR')
-assert.ok(['2.2.0','2.3.0','2.4.0'].includes(legacy))
+if(!previous) throw new Error('Specify a 2.2.0, 2.3.0, 2.4.0 or 2.4.3 app.asar via TEST_LEGACY_ASAR')
+assert.ok(['2.2.0','2.3.0','2.4.0','2.4.3'].includes(legacy))
 const base=await realpath(await mkdtemp(join(tmpdir(),'moyue-migration-')))
 const profile=join(base,'profile'),root=join(base,'旧资料'),doc=join(root,'山中札记.md')
 const text='# 山中札记\n\n'+Array.from({length:160},(_,i)=>'第 '+i+' 段　'+'山远天高烟水寒。'.repeat(8)).join('\n\n')
@@ -37,6 +37,7 @@ try {
   const metadata=JSON.parse(await readFile('benchmarks/2.2.0/2.2.0-1.json','utf8'))
   const digest=createHash('sha256').update(await readFile(previous)).digest('hex')
   console.log('Old ASAR',legacy,digest,'matches measured package:',digest===(legacy==='2.2.0'?metadata.sha256:
+    legacy==='2.4.3'?'4407097f9963758e1296eb142ce0228cb3e5c599a72197b072accdc7cb10f400':
     legacy==='2.4.0'?'cb0dc9e0913ab559ae5208e0cbf5c78f516fbf28e6973ce00a577086452bcb43':
     '9f2bbaac191865f64bfb4ba64b7abf537f5f067bc06ada9cfe7b679579ed9dba'))
   await mkdir(root)

@@ -3,9 +3,10 @@ import {join,resolve} from 'node:path'
 import {readFile,writeFile,stat} from 'node:fs/promises'
 import {fixture,editor} from './editor-fixture.mjs'
 
-// With TEST_EDITOR_ASAR this begins using a real 2.4.0 installation and
+// With TEST_EDITOR_ASAR this begins using a real 2.4 installation and
 // intentionally interrupts its editor after the recovery draft is durable.
 const legacy=process.env.TEST_EDITOR_ASAR
+const legacyVersion=process.env.TEST_EDITOR_VERSION || '2.4.0'
 const f=await fixture('language',null)
 const {step,click,see,hide,wait,expectText,shortcut,key,screen,resize,open,copy,paste}=f
 const doc=join(f.root,'第一章 — Notes.md'),other=join(f.root,'第二章.md')
@@ -54,9 +55,9 @@ try {
   await writeFile(other,'# 第二章\n\n黄昏时分，河岸边的柳树长出新叶。\n')
   let snapshot
   if(legacy) {
-    await step('2.4.0 history, pin, favorite, folded folder, bookmark, progress and unsaved local draft',async()=>{
+    await step(legacyVersion+' history, pin, favorite, folded folder, bookmark, progress and unsaved local draft',async()=>{
       await f.launch(doc,resolve(legacy))
-      assert.equal(await f.app.evaluate(({app})=>app.getVersion()),'2.4.0')
+      assert.equal(await f.app.evaluate(({app})=>app.getVersion()),legacyVersion)
       await prepare()
       snapshot=await store()
       // Chromium in 2.4 batches localStorage writes. Confirm this is a
@@ -68,6 +69,7 @@ try {
       assert.deepEqual(await store(),snapshot)
       await shortcut('n')
       await see(editor)
+      if(legacyVersion==='2.4.3') await f.p.fill('input.edit-name','Draft — 初稿.md')
       await paste(personal)
       await expectText('.edit-hint','本机草稿已更新')
       assert.equal(JSON.parse(await read(f.draft)).text,personal)
@@ -80,6 +82,7 @@ try {
       await see(editor)
       assert.deepEqual(await settings(),{paper:'A4',language:'zh-CN',spellcheck:false})
       assert.equal(await copy(),personal)
+      if(legacyVersion==='2.4.3') assert.equal(await f.p.inputValue('input.edit-name'),'Draft — 初稿')
       await switchTo('en')
       await see('#edit-confirm')
       await f.choice('cancel')
@@ -165,19 +168,23 @@ try {
     await key('Escape')
     await hide('#menu')
     await switchTo('zh-CN')
-    await expectText('#edit-confirm','Save changes to “Untitled.md”?')
+    await expectText('#edit-confirm','Save changes to “Untitled”?')
     await screen('en-unsaved')
     await f.choice('cancel')
     await hide('#edit-confirm')
     assert.equal(await copy(),personal)
+    await f.p.fill('input.edit-name','Saved 草稿.md')
+    await key('Enter')
     for(const target of [null,join(f.root,'missing','file.md')]) {
       if(target) await f.option(target)
       await switchTo('zh-CN')
+      await expectText('#edit-confirm','Save changes to “Saved 草稿”?')
       await f.choice('save')
       await see('#writing[data-dirty=true][data-busy=false]')
       assert.equal(await copy(),personal)
       assert.equal((await settings()).language,'en')
       assert.equal(JSON.parse(await read(f.draft)).text,personal)
+      assert.equal(JSON.parse(await read(f.draft)).draftName,'Saved 草稿')
     }
   })
   await step('canceling a deferred switch by pinning the current language leaves a dirty draft open',async()=>{
@@ -208,6 +215,7 @@ try {
     await checkLanguage('zh-CN')
     await expectText('.edit-notice','已恢复')
     assert.deepEqual(await store(),beforeCrash)
+    assert.equal(await f.p.inputValue('input.edit-name'),'Saved 草稿')
     assert.equal(await copy(),personal)
     await resize(1100,760)
     const path=join(f.root,'Saved 草稿.md')

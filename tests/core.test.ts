@@ -89,6 +89,14 @@ test('front matter is escaped, a horizontal line stays a rule',() => {
   assert.match(parseMarkdown('---\ntitle: <img>\n---\n## text'),/title: &lt;img&gt;/)
   assert.match(parseMarkdown('---\nHello\n\n---\n'),/<hr>/)
 })
+test('single newlines break lines in editor and reader without splitting paragraphs or code',()=>{
+  const text='第一行\n第二行  \n第三行\n\n另一段\n\n~~~\na\nb\n~~~'
+  const expected='<p>第一行<br>\n第二行<br>\n第三行</p>\n<p>另一段</p>\n<pre><code>a\nb\n</code></pre>\n'
+  const lines:number[]=[]
+  assert.equal(parseMarkdown(text,lines),expected)
+  assert.deepEqual(lines,[1,5,7])
+  assert.equal(parseMarkdown(text.replaceAll('\n','\r\n')),expected)
+})
 test('editor block positions include front matter and preserve the reading HTML',()=>{
   const source='---\ntitle: 参考\n---\n# 标题\n\n段落\n\n- 甲\n- 乙\n\n> 引文\n\n```js\n1\n```'
   const lines:number[]=[]

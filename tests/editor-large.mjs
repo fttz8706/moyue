@@ -64,7 +64,7 @@ try {
     await f.launch(other)
     await see(editor)
     await expectText('.edit-notice','已恢复')
-    await expectText('.edit-name','长文.md')
+    await see('bdi.edit-name:text-is("长文")')
     await f.p.focus(editor)
     await f.key('Backspace')
     await shortcut('s')

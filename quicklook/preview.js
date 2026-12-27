@@ -1,6 +1,6 @@
 import {documentLanguage,frontMatter,prose} from '../shared/prose'
 import MarkdownIt from 'markdown-it'
-const md=new MarkdownIt({html:false,linkify:false})
+const md=new MarkdownIt({html:false,linkify:false,breaks:true})
 md.renderer.rules.image=(tokens,i)=>md.utils.escapeHtml(tokens[i].content || globalThis.imageLabel || 'Image')
 md.renderer.rules.link_open=()=>'<span class="link">'
 md.renderer.rules.link_close=()=>'</span>'

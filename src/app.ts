@@ -9,7 +9,11 @@ import './workspace.css'
 import './annotations.css'
 import './shelf.css'
 import './home.css'
+import './columns.css'
 import './localization.css'
+import {relocated} from '../native/paths'
+import {nameOf} from './ui'
+import {columns} from './columns'
 import {homeScreen} from './home'
 import {clearPlaces,readingPosition,savedPlaces,type Place} from './places'
 import { library } from './library'
@@ -37,6 +41,7 @@ let article = $('article')
 const bridge = window.reader
 localizeShell()
 mountIcons()
+const showOutline=columns()
 initMotion()
 style()
 const deck=readingPages(main,toast,()=>{
@@ -45,8 +50,8 @@ const deck=readingPages(main,toast,()=>{
   map.redraw()
   if(find.visible()) find.search()
 })
-let page:ReturnType<typeof deck.show>
-const find=initFind(main,()=>article,()=>page.indexed())
+let page:ReturnType<typeof deck.show>|undefined
+const find=initFind(main,()=>article,()=>page!.indexed())
 const counts=readerCounts(main,()=>article)
 const toc = outline(main)
 
@@ -68,11 +73,11 @@ function libraryChanged() {
   bridge.flushProfile()
   home.refresh()
 }
-const marks = annotations(main,()=>article,()=>page.indexed(),toast,()=>{workspace.save();libraryChanged()})
+const marks = annotations(main,()=>article,()=>page!.indexed(),toast,()=>{workspace.save();libraryChanged()})
 // A language change keeps this window's state even if reopening the last
 // session on a future launch is disabled. Never store document contents.
 const resumeKey='moyue.ui-switch'
-type Resume={source:boolean,focus:boolean,place?:Place,compareRatio:number,reading:boolean}
+type Resume={source:boolean,focus:boolean,outline:boolean,place?:Place,compareRatio:number,reading:boolean}
 function resumeWindow():Resume|undefined {
   try {
     const state=sessionStorage.getItem(resumeKey)
@@ -85,7 +90,7 @@ const restoreSession=prefs.restore || !!resume?.reading
 const workspace = library({
   restore:restoreSession,
   open:path=>navigate(path),compare,toast,forget:deck.forget,marks:marks.all,jump:marks.jump,edit:marks.edit,
-  scopes:()=>folders.scopes(),onChange:libraryChanged,
+  scopes:()=>folders.scopes(),onChange:libraryChanged,empty:closeReader,
   locate(term,nth,options) {
     if(!find.locate(term,nth,options,source?undefined:file.text) && !source) {
       source=true
@@ -96,7 +101,31 @@ const workspace = library({
   }
 })
 const folders = folderPanel((path,right)=>right?compare(path):navigate(path),path=>workspace.star(path,true),workspace.isStar,
-  folder=>void write({kind:'new',folder}))
+  folder=>void write({kind:'new',folder}),async(path,next,history)=>{
+    const active=file?.path===path
+    const atHome=home.visible()
+    if(active) position.save()
+    recent=history
+    clearPlaces(path,next)
+    if(next) marks.rename(path,next)
+    if(other===path) {
+      if(next) await compare(next)
+      else endSplit()
+    }
+    const fallback=workspace.changePath(path,next)
+    const replacement=next || fallback
+    pages=pages.map(p=>p===path?replacement:p)
+    if(active) {
+      await navigate(replacement,cursor,!!next)
+      folders.markCurrent(replacement)
+      if(atHome || !replacement) showHome()
+    }
+    home.refresh()
+    toast(next?t('已重命名'):t('已移到废纸篓'))
+  },async path=>{
+    if(home.visible() || file?.path!==path) await navigate(path)
+    if(file?.path===path) await command('edit')
+  })
 async function removeRecent(path?:string) {
   recent=await bridge.remove(path)
   clearPlaces(path)
@@ -114,6 +143,29 @@ const home=homeScreen({
     if(mark && file?.path===path) marks.jump(mark)
   }
 })
+function closeReader() {
+  opening++
+  position.save()
+  if(find.visible()) find.close()
+  if(document.body.classList.contains('focused')) focus(false)
+  endSplit()
+  bridge.closeDocument()
+  deck.clear()
+  page=view=undefined
+  file={name:'',path:'',text:'',encoding:'',modified:0}
+  source=false
+  pages=[]
+  cursor=-1
+  article=document.createElement('article')
+  main.replaceChildren(article)
+  position.restore({ratio:0})
+  toc.set(article,[],false,jump)
+  map.set(article)
+  marks.set('',false)
+  folders.markCurrent('')
+  $('#filename span').textContent=$('#filename').title=''
+  showHome()
+}
 function showHome() {
   if(home.visible()) return
   menu.close()
@@ -209,6 +261,7 @@ function toast(text:string) {
 document.addEventListener('moyue-switch',()=>{
   const state:Resume={
     source,focus:document.body.classList.contains('focused'),reading:!!view,
+    outline:!$('#outline-panel').hidden,
     place:view && !home.visible()?position.save():undefined,
     compareRatio:secondary.scrollTop/Math.max(1,secondary.scrollHeight-secondary.clientHeight)
   }
@@ -301,6 +354,7 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
     return
   }
   if (!refresh) home.hide()
+  if (!refresh && result.file.path && !/\.txt$/i.test(result.file.path)) showOutline()
   const previous = position.save()
   if (!refresh) {
     toast('')
@@ -420,7 +474,7 @@ async function command(cmd:Command) {
       if(right.hidden) workspace.show('quick',true)
       else relayout(article,endSplit)
       break
-    case 'closeTab': if(!file.path && !$('#tabs').childElementCount) window.close();else await workspace.close();break
+    case 'closeTab': if(!$('#tabs').childElementCount) closeReader();else await workspace.close();break
     case 'editor':menu.show('editor');break
     case 'VSCode':case 'TextEdit':case 'Cursor':case 'Typora':
       if(!await bridge.editor(cmd)) toast(t('无法打开，请检查是否已安装该编辑器'))
@@ -593,9 +647,36 @@ document.addEventListener('drop',async e => {
   } else if (e.dataTransfer.files.length) await navigate(e.dataTransfer.files[0])
 })
 
+function renamed(path:string,next:string,history:string[]) {
+  const move=relocated(path,next)
+  recent=history
+  pages=pages.map(move)
+  clearPlaces(path,next)
+  marks.rename(path,next)
+  if(file?.path && move(file.path)!==file.path) {
+    file.path=move(file.path)
+    file.name=nameOf(file.path)
+    $('#filename span').textContent=file.name
+    $('#filename').title=file.path
+    $('header [data-action=edit]').hidden=/\.txt$/i.test(file.path)
+  }
+  if(other && move(other)!==other) {
+    other=move(other)
+    $('#compare-name').textContent=nameOf(other)
+    $('#compare-name').title=other
+  }
+  const pair=localStorage.getItem('compare')
+  if(pair) localStorage.setItem('compare',move(pair))
+  composer?.relocate(move)
+  folders.rename(path,next)
+  workspace.changePath(path,next)
+  home.refresh()
+}
+
 let queued:Command | undefined
 bridge.onAction(action => {
   if ('path' in action) void navigate(action.path)
+  else if ('renamed' in action) renamed(action.renamed,action.next,action.recent)
   else if ('folderChanged' in action) folders.changed(action.folderChanged,action.structure)
   else if ('changed' in action) {
     if(composer) {
@@ -614,6 +695,7 @@ folders.restore().then(()=>bridge.start(restoreSession)).then(async start => {
   else {
     await navigate(start.path??'')
     if(resuming && view) {
+      if(resume.outline===false) showOutline(false)
       if(resume.source) {source=true;draw(resume.place||0)}
       else if(resume.place) position.restore(resume.place)
       if(resume.focus) focus(true)

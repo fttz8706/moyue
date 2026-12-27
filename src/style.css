@@ -181,15 +181,7 @@ footer button{width:24px;height:24px;margin-left:-8px}
 @media(max-height:680px){.toc-row{height:30px}.nav{margin-top:0;padding-bottom:8px}#outline-title{margin-top:11px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #side-content{display:flex;flex:1;min-height:0;flex-direction:column}
-#toggle-outline{width:auto;height:24px;font:inherit;letter-spacing:inherit;gap:5px}
-#toggle-outline svg{opacity:0;transition:transform .2s ease,opacity .15s ease}
-#toggle-outline[aria-expanded=false] svg,#toggle-outline:hover svg,#toggle-outline:focus-visible svg{opacity:1}
-#toggle-outline[aria-expanded=false] svg{transform:rotate(-90deg)}
-#toggle-outline[aria-expanded=false]+#collapse{display:none}
-#folder-panel{display:flex;flex-direction:column;min-height:0;max-height:62%;flex:none;position:relative;padding-bottom:12px}
-#folder-panel::after{content:"";height:1px;background:var(--hair);position:absolute;left:17px;right:17px;bottom:0}
-#folder-panel:not([hidden])+#outline-title{margin-top:13px}
-#side-content:has(#outline[hidden]) #folder-panel{max-height:calc(100% - 48px)}
+#folder-panel{display:flex;flex-direction:column;min-height:0;max-height:100%;flex:none;position:relative}
 #folder-title{margin-top:13px;margin-bottom:6px}
 #refresh-folders{margin-left:auto;margin-right:3px}
 #folders{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:transparent transparent;padding:0 8px 0 13px}
@@ -209,9 +201,8 @@ footer button{width:24px;height:24px;margin-left:-8px}
 .tree-folder svg:first-child{color:var(--dim);transition:transform .16s ease}
 .tree-folder[aria-expanded=true] svg:first-child{transform:rotate(90deg)}
 .tree-folder svg:nth-child(2){color:var(--accent);fill:color-mix(in srgb,var(--accent) 10%,transparent)}
-.tree-root .tree-folder{color:var(--ink);font-size:13.5px;font-weight:600;padding-right:27px}
-.tree-root .close-folder{width:22px;height:22px;position:absolute;right:3px;color:var(--dim);opacity:0}
-.tree-root:is(:hover,:focus-within) .close-folder{opacity:1}
+.tree-root .tree-folder{color:var(--ink);font-size:13.5px;font-weight:600}
+.tree-root .close-folder{width:22px;height:22px;position:absolute;right:3px;color:var(--dim)}
 .tree-hint{font-size:12px;color:var(--dim);padding:5px 5px 7px calc(min(var(--level)*14px,26%) + 40px)}
 @media(max-width:870px){
   #folders{padding-left:8px;padding-right:3px}
@@ -221,11 +212,6 @@ footer button{width:24px;height:24px;margin-left:-8px}
 @media(max-height:680px){
   #sidebar .nav button{height:33px}
   #folder-title{margin-top:7px;margin-bottom:3px}
-  #folder-panel{max-height:59%;padding-bottom:6px}
-  #folder-panel:not([hidden])+#outline-title{margin-top:6px;margin-bottom:4px}
   .tree-row :is(.tree-folder,.tree-file){height:29px}
   #sidebar:has(#folder-panel:not([hidden])) #brandbar{height:44px}
-  #sidebar:has(#folder-panel:not([hidden])) .nav{display:flex;justify-content:space-around;padding:3px 0 8px;gap:2px}
-  #sidebar:has(#folder-panel:not([hidden])) .nav button{width:auto;flex:1;padding:0;justify-content:center;gap:0;font-size:0}
-  #sidebar:has(#folder-panel:not([hidden])) .nav :is(.keys,svg:last-child){display:none}
 }

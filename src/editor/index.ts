@@ -57,12 +57,29 @@ export function createComposer(start:EditStart,hooks:Hooks) {
   const top=el('div','','edit-top drag')
   const back=control('ChevronLeft',t('结束编辑  ⌘E'),()=>void session.finish(),17)
   back.id='edit-done'
-  back.append(t('返回'))
+  back.append(t('返回阅读'))
   const name=el('div','','edit-title')
-  const title=el('bdi',start.name,'edit-name')
+  name.append(icon('FileText',16))
+  if(start.path) name.append(el('bdi','','edit-name'))
+  else {
+    const input=el('input','','edit-name')
+    input.ariaLabel=t('文件名')
+    input.placeholder=t('未命名')
+    input.title=t('输入文件名，保存时自动添加 .md')
+    input.maxLength=255
+    input.autocomplete='off'
+    input.spellcheck=false
+    input.value=start.draftName||''
+    input.onkeydown=event=>{
+      if(event.isComposing || event.keyCode===229 || event.key!=='Enter') return
+      event.preventDefault()
+      focus()
+    }
+    name.append(input)
+  }
   const status=el('span','','edit-state')
   status.role='status'
-  name.append(icon('FileText',16),title,status)
+  name.append(status)
   const group=el('div','','edit-modes')
   group.role='group'
   group.ariaLabel=t('显示方式')
@@ -371,5 +388,5 @@ export function createComposer(start:EditStart,hooks:Hooks) {
   if(initial) view.dispatch({effects:EditorView.scrollIntoView(initial,{y:'center'})})
   position(view.state)
   counts=editorCounts(stats,view,pane,preview.stats,signal)
-  return {command,finish:session.finish,changed:session.check}
+  return {command,finish:session.finish,changed:session.check,relocate:session.relocate}
 }

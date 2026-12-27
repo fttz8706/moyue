@@ -10,6 +10,11 @@
 .edit-title{gap:7px;flex:1;min-width:0;white-space:nowrap}
 .edit-title svg{color:var(--dim)}
 .edit-name{font-size:14px;font-weight:550;overflow:hidden;text-overflow:ellipsis;min-width:0;color:var(--ink)}
+input.edit-name{width:clamp(130px,20vw,300px);height:30px;padding:0 9px;border-radius:7px;
+  user-select:text;background:var(--subtle);border:1px solid var(--hair)}
+input.edit-name::placeholder{color:var(--dim);font-weight:400}
+input.edit-name:hover{border-color:var(--dim)}
+input.edit-name:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--selected)}
 .edit-state{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px;margin-left:3px}
 #writing[data-dirty=true] .edit-state::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .edit-modes{border-radius:9px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--hair);padding:3px;gap:2px}

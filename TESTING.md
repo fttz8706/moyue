@@ -2,7 +2,17 @@
 
 测试使用 Ubuntu 24.04 x86-64、Node.js 22.24.0、Electron 42.11.18、Xvfb 和 Playwright。桌面用例实际启动 Electron，使用独立用户目录及临时文件。为了适配虚拟环境，Linux 测试进程带有 `--no-sandbox`。交付的 macOS 应用未加入这个启动参数。
 
-## 2.5 双语版
+## 2.5 双语版同步主分支 2.4.3
+
+本次合并沿用 2.5.0 版本号。下面的初版记录对应合并前的构建，安装包校验值以各自目录中的 `SHA256SUMS` 为准。
+
+单元测试 86 项通过。快速查看脚本覆盖中英文标签和段落内换行。固定种子的 Unicode 比对覆盖 5,000 次搜索、2,500 次字素计数和 3 篇长文。
+
+- `document` 和 `english-workspace` 验证文件树名称、文件操作、正文变更提示、单次换行和最后一个标签的关闭与恢复。新建文件用多段名称和大写扩展名检查保存结果。
+- `english-layout` 验证最小窗口、加长标签及窄窗口中长文件名的编辑和保存确认。`language-window` 检查切换语言后大纲宽度和收起状态。
+- `upgrade`、`identity` 和 `language` 可从实际的 2.4.3 应用代码启动，使用临时资料验证阅读位置、书签、目录、未保存草稿和语言切换。复现命令见文末。
+
+## 2.5 双语版初版记录
 
 严格类型检查和生产构建通过，82 项单元测试全部通过，无跳过或取消。用 `npm ci --offline --ignore-scripts` 在独立目录安装依赖，171 个包的版本均与锁文件和当前构建环境一致。`npm audit --package-lock-only` 本次报告的已知漏洞为 0。
 
@@ -248,13 +258,13 @@ Linux Electron 加载本次安装包内的 `app.asar`，共通过 125 个桌面�
 
 ```sh
 export TEST_ASAR="/Applications/墨阅.app/Contents/Resources/app.asar"
-for suite in desktop folders workspace reading scale shelf editor editor-input editor-recovery editor-flow editor-large english english-files english-layout english-large language language-window
+for suite in desktop folders workspace reading scale shelf document editor editor-input editor-recovery editor-flow editor-large english english-files english-workspace english-layout english-large language language-window
 do
   node "tests/$suite.mjs" || exit 1
 done
 ```
 
-`npm run test:large` 包括 `editor-large` 和 `english-large`，分别验证文件上限附近的读写恢复和英文长文的后台统计，需要额外的内存、临时空间和剪贴板。这两组专项测试独立于日常 `npm test`。另用 `node --import tsx tests/unicode-stress.mjs` 复现固定种子的 Unicode 随机比对和三篇长文的一致性测试。Linux 上设置 `MOYUE_PDF_TEXT=1` 可调用 Poppler 的 `pdftotext` 额外检查英文 PDF 的内容。升级测试另需保留旧安装包。将 2.2.0、2.3.0、2.4.0 分别解压到临时目录，保留上一步的 `TEST_ASAR`，设置下方路径后运行。
+`npm run test:large` 包括 `editor-large` 和 `english-large`，分别验证文件上限附近的读写恢复和英文长文的后台统计，需要额外的内存、临时空间和剪贴板。这两组专项测试独立于日常 `npm test`。另用 `node --import tsx tests/unicode-stress.mjs` 复现固定种子的 Unicode 随机比对和三篇长文的一致性测试。Linux 上设置 `MOYUE_PDF_TEXT=1` 可调用 Poppler 的 `pdftotext` 额外检查英文 PDF 的内容。升级测试另需保留旧安装包。将 2.2.0、2.3.0、2.4.0、2.4.3 分别解压到临时目录，保留上一步的 `TEST_ASAR`，设置下方路径后运行。
 
 ```sh
 TEST_LEGACY_ASAR="/tmp/moyue-2.2.0/墨阅.app/Contents/Resources/app.asar" node tests/upgrade.mjs
@@ -262,6 +272,9 @@ TEST_LEGACY_VERSION=2.3.0 TEST_LEGACY_ASAR="/tmp/moyue-2.3.0/墨阅.app/Contents
 previous="/tmp/moyue-2.4.0/墨阅.app/Contents/Resources/app.asar"
 TEST_LEGACY_VERSION=2.4.0 TEST_LEGACY_ASAR="$previous" node tests/upgrade.mjs
 TEST_EDITOR_ASAR="$previous" node tests/language.mjs
+previous="/tmp/moyue-2.4.3/墨阅.app/Contents/Resources/app.asar"
+TEST_LEGACY_VERSION=2.4.3 TEST_LEGACY_ASAR="$previous" node tests/upgrade.mjs
+TEST_EDITOR_VERSION=2.4.3 TEST_EDITOR_ASAR="$previous" node tests/language.mjs
 if [ "$(uname -s)" = Linux ]; then
   TEST_EDITOR_ASAR="$previous" node tests/identity.mjs
 fi
