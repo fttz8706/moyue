@@ -2,8 +2,8 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { mkdtemp, writeFile, mkdir, symlink, rm, realpath } from 'node:fs/promises'
-import { Folders, folderEntries, inside, isMarkdown } from '../native/folders'
+import { mkdtemp, readFile, writeFile, mkdir, symlink, rm, realpath } from 'node:fs/promises'
+import { Folders, changeFile, folderEntries, inside, isMarkdown } from '../native/folders'
 
 const base = await realpath(await mkdtemp(join(tmpdir(),'moyue-folders-')))
 const notes = join(base,'读书 笔记')
@@ -56,4 +56,27 @@ test('missing root and invalid folder selection are recoverable',async()=>{
   assert.ok('error' in await store.list(missing))
   await assert.rejects(store.add([notes,file]))
   assert.deepEqual(store.paths(),[missing])
+})
+
+test('file changes stay in the opened folder, preserve content and never overwrite siblings',async()=>{
+  const root=join(base,'manage')
+  await mkdir(root)
+  const folders=new Folders([root],()=>{})
+  const path=join(root,'a.md'),target=join(root,'b.md')
+  await writeFile(path,'first')
+  await writeFile(target,'second')
+  const trashed:string[]=[]
+  const trash=async(p:string)=>{trashed.push(p)}
+  await assert.rejects(changeFile(folders,path,'b.md',trash),/同名/)
+  for(const name of ['../other.md','x.txt','folder/file.md','']) await assert.rejects(changeFile(folders,path,name,trash))
+  await assert.rejects(changeFile(folders,file,null,trash))
+  const shortcut=join(root,'link.md')
+  await symlink(file,shortcut)
+  await assert.rejects(changeFile(folders,shortcut,null,trash))
+  const renamed=await changeFile(folders,path,'新文档.md',trash)
+  assert.equal(await readFile(renamed,'utf8'),'first')
+  assert.equal(await readFile(target,'utf8'),'second')
+  await assert.rejects(readFile(path))
+  assert.equal(await changeFile(folders,renamed,null,trash),'')
+  assert.deepEqual(trashed,[renamed])
 })

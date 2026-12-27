@@ -303,7 +303,25 @@ export function library(actions:{
     dialog.showModal()
     set(m,true)
   }
-  return {show,activate,star,isStar,save,reopen,toggleLater,later:()=>later,stars:()=>stars,close:()=>close(current),cycle:(by:number)=>{
+  function changePath(path:string,next:string) {
+    const index=tabs.findIndex(t=>t.path===path)
+    const replace=<T extends {path:string}>(items:T[])=>items
+      .filter(item=>item.path!==path || next)
+      .map(item=>item.path===path?{...item,path:next}:item)
+    tabs=replace(tabs)
+    stars=replace(stars)
+    later=later.map(p=>p===path?next:p).filter(Boolean)
+    localStorage.setItem('moyue.later',JSON.stringify(later))
+    for(let i=closed.length-1;i>=0;i--) if(closed[i].tab.path===path) {
+      if(next) closed[i].tab.path=next
+      else closed.splice(i,1)
+    }
+    if(current===path) current=next
+    actions.forget(path)
+    paint()
+    return tabs[index]?.path??tabs.at(-1)?.path??''
+  }
+  return {changePath,show,activate,star,isStar,save,reopen,toggleLater,later:()=>later,stars:()=>stars,close:()=>close(current),cycle:(by:number)=>{
     if(tabs.length>1) void actions.open(tabs[(tabs.findIndex(t=>t.path===current)+by+tabs.length)%tabs.length].path)
   }}
 }

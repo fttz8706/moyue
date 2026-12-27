@@ -19,7 +19,7 @@
 .toc-row[aria-current]{background:none;isolation:isolate}
 .toc-row[aria-current]::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:7px;background:var(--selected)}
 .toc-row[aria-current]:hover{background:none}
-#sidebar .toc-row button:hover{color:var(--accent)}
+#outline .toc-row button:hover{color:var(--accent)}
 @media(prefers-reduced-motion:no-preference) {
   #drop::before{animation:beam 2.3s linear infinite}
   #find:focus-within::before{animation:beam 1.3s ease-in-out,glimmer 1.3s ease-out}

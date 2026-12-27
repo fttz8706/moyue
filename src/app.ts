@@ -6,6 +6,8 @@ import './workspace.css'
 import './annotations.css'
 import './shelf.css'
 import './home.css'
+import './columns.css'
+import {columns} from './columns'
 import {homeScreen} from './home'
 import {clearPlaces,readingPosition,savedPlaces,type Place} from './places'
 import { library } from './library'
@@ -31,6 +33,7 @@ const main = $('main')
 let article = $('article')
 const bridge = window.reader
 mountIcons()
+const showOutline=columns()
 initMotion()
 style()
 const deck=readingPages(main,toast,()=>{
@@ -71,7 +74,31 @@ const workspace = library({
   }
 })
 const folders = folderPanel((path,right)=>right?compare(path):navigate(path),path=>workspace.star(path,true),workspace.isStar,
-  folder=>void write({kind:'new',folder}))
+  folder=>void write({kind:'new',folder}),async(path,next,history)=>{
+    const active=file?.path===path
+    const atHome=home.visible()
+    if(active) position.save()
+    recent=history
+    clearPlaces(path,next)
+    if(next) marks.rename(path,next)
+    if(other===path) {
+      if(next) await compare(next)
+      else endSplit()
+    }
+    const fallback=workspace.changePath(path,next)
+    const replacement=next || fallback
+    pages=pages.map(p=>p===path?replacement:p)
+    if(active) {
+      await navigate(replacement,cursor,!!next)
+      folders.markCurrent(replacement)
+      if(atHome || !replacement) showHome()
+    }
+    home.refresh()
+    toast(next?'已重命名':'已移到废纸篓')
+  },async path=>{
+    if(home.visible() || file?.path!==path) await navigate(path)
+    if(file?.path===path) await command('edit')
+  })
 async function removeRecent(path?:string) {
   recent=await bridge.remove(path)
   clearPlaces(path)
@@ -262,6 +289,7 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
     return
   }
   if (!refresh) home.hide()
+  if (!refresh && result.file.path && !/\.txt$/i.test(result.file.path)) showOutline()
   const previous = position.save()
   if (!refresh) {
     toast('')

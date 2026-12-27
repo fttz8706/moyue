@@ -22,6 +22,7 @@ const reader: ReaderBridge = {
   exportNotes: markdown=>ipcRenderer.invoke('export-notes',markdown),
   translate: (text,lang,local)=>ipcRenderer.invoke('translate',text,lang,local),
   roots: () => ipcRenderer.invoke('roots'),
+  changeFile:(path,name)=>ipcRenderer.invoke('change-file',path,name),
   listFolder: (path,details) => ipcRenderer.invoke('list-folder',path,details),
   folderCounts: enabled => ipcRenderer.invoke('folder-counts',enabled),
   closeFolder: path => ipcRenderer.send('close-folder',path),

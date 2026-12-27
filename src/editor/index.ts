@@ -54,7 +54,7 @@ export function createComposer(start:EditStart,hooks:Hooks) {
   const top=el('div','','edit-top drag')
   const back=control('ChevronLeft','结束编辑  ⌘E',()=>void session.finish(),17)
   back.id='edit-done'
-  back.append('返回')
+  back.append('返回阅读')
   const name=el('div','','edit-title')
   const title=el('bdi',start.name,'edit-name')
   const status=el('span','','edit-state')

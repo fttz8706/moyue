@@ -2,7 +2,7 @@ export const markdownExtensions = ['md', 'markdown', 'mdown', 'mkd', 'mkdn', 'md
 export const extensions = [...markdownExtensions,'txt']
 export type Hit = {path:string,snippet?:string,nth?:number,term?:string}
 export type SearchOptions = {scope?:string,allWords?:boolean}
-export type FolderSort = 'name'|'size'|'modified'
+export type FolderSort = 'manual'|'name'|'size'|'modified'
 export type FolderCounts = {counts:[string,number][],partial:boolean}
 export type Command = 'quick' | 'global' | 'star' | 'stars' | 'notes' | 'bookmark' | 'split' | 'closeTab' |
   'new' | 'edit' | 'save' | 'saveAs' | 'replace' | 'closeWindow' | 'quit' | 'undo' | 'redo' |
@@ -59,6 +59,7 @@ export interface ReaderBridge {
   showHome(shown:boolean):void
   mounted():void
   roots():Promise<string[]>
+  changeFile(path:string,name:string|null):Promise<{path:string,recent:string[]}|{error:string}>
   listFolder(path:string,details?:boolean):Promise<DirectoryResult>
   folderCounts(enabled:boolean):Promise<FolderCounts|null>
   closeFolder(path:string):void

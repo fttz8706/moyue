@@ -18,9 +18,10 @@ export function savedPlaces():Record<string,Place> {
     if(path.startsWith('/') && !saved[path]) saved[path]={ratio:bounded(value)}
   return saved
 }
-export function clearPlaces(path?:string) {
+export function clearPlaces(path?:string,next?:string) {
   if(path) {
     const saved=savedPlaces()
+    if(next && saved[path]) saved[next]=saved[path]
     delete saved[path]
     localStorage.setItem(key,JSON.stringify(saved))
   } else localStorage.removeItem(key)

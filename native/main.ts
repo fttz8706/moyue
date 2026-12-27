@@ -8,7 +8,7 @@ import { watchFile, unwatchFile, readFileSync, writeFileSync, renameSync } from 
 import { writeFile, stat, realpath } from 'node:fs/promises'
 import { join, parse, extname, isAbsolute, resolve } from 'node:path'
 import { readDocument, readImage, recentFiles, linkedPath, safeExternal, isDocument } from './files'
-import { Folders } from './folders'
+import { Folders, changeFile } from './folders'
 import { writingBridge } from './writing'
 import { extensions, type Action, type Command, type OpenRequest, type OpenResult, type SearchOptions } from './shared'
 
@@ -236,6 +236,21 @@ function registerBridge() {
     deferred = undefined
   })
   ipcMain.handle('roots',() => folders.paths())
+  ipcMain.handle('change-file',async(_,path:string,name:string|null)=>{
+    if(writing.active()) return {error:'请先结束编辑'}
+    try {
+      const next=await changeFile(folders,path,name,p=>shell.trashItem(p))
+      allowed.delete(path)
+      if(next) allowed.add(next)
+      if(current===path) watch(next)
+      recent=[...new Set(recent.map(p=>p===path?next:p).filter(Boolean))]
+      savePaths('history',recent)
+      searches.dispose()
+      return {path:next,recent}
+    } catch(error) {
+      return {error:error instanceof Error && !('code' in error)?error.message:'操作失败，请检查文件和文件夹权限'}
+    }
+  })
   ipcMain.handle('list-folder',(_,path:string,details:boolean)=>folders.list(path,details===true))
   ipcMain.handle('folder-counts',(_,enabled:boolean)=>folders.counts(enabled===true))
   ipcMain.on('visible-folders',(_,paths:string[])=>folders.keepVisible(paths))

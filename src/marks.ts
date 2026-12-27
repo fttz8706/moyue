@@ -232,5 +232,10 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     CSS.highlights.set('pulse',pulse)
     setTimeout(()=>{if(CSS.highlights.get('pulse')===pulse)CSS.highlights.delete('pulse')},1800)
   }
-  return {set(p:string,on:boolean){path=p;enabled=on;pending=undefined;painted=undefined;bar.hidden=true;paint()},paint,bookmark,edit,jump,all:()=>marks}
+  function rename(from:string,to:string) {
+    const updated=marks.map(m=>m.path===from?{...m,path:to}:m)
+    localStorage.setItem(key,JSON.stringify(updated))
+    marks=updated
+  }
+  return {rename,set(p:string,on:boolean){path=p;enabled=on;pending=undefined;painted=undefined;bar.hidden=true;paint()},paint,bookmark,edit,jump,all:()=>marks}
 }

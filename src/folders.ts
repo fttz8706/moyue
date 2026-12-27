@@ -1,4 +1,5 @@
 import type {DirectoryResult, FolderEntry} from '../native/shared'
+import {fileActions,manualOrder,type FileChanged} from './file-actions'
 import {icon} from './icons'
 import {rowWindow} from './row-window'
 import {reveal} from './motion'
@@ -20,13 +21,11 @@ function sameListing(a:DirectoryResult|undefined,b:DirectoryResult) {
 const storageKey = 'openFolders'
 const fileName = (path:string) => path.split('/').at(-1) || '/'
 
-export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise<void>,star:(path:string)=>void,isStar:(path:string)=>boolean,create:(folder:string)=>void) {
+export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise<void>,star:(path:string)=>void,isStar:(path:string)=>boolean,create:(folder:string)=>void,onFile:FileChanged,edit:(path:string)=>void) {
   const panel = document.querySelector<HTMLElement>('#folder-panel')!
   const tree = document.querySelector<HTMLElement>('#folders')!
   const fold = document.querySelector<HTMLButtonElement>('#fold-folders')!
   const refresh = document.querySelector<HTMLButtonElement>('#refresh-folders')!
-  const outline = document.querySelector<HTMLElement>('#outline')!
-  const toggleOutline = document.querySelector<HTMLButtonElement>('#toggle-outline')!
   const groups = new Map<string,Group>()
   const listings = new Map<string,DirectoryResult>()
   const ordered = new Map<string,FolderEntry[]>()
@@ -35,12 +34,13 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   let current = '',drag='',expand='',created=''
   let counts=new Map<string,number>(),generation=0,scheduled=0
   const preview=quickLook(openDocument)
-  const {options,status}=folderOptions(previous=>{
+  const details=(sort:string)=>sort==='size' || sort==='modified'
+  const {options,status,manual}=folderOptions(previous=>{
     if(previous.sort!==options.sort || previous.descending!==options.descending) {
       ordered.clear()
-      if(previous.sort==='name' && options.sort!=='name')
+      if(!details(previous.sort) && details(options.sort))
         for(const path of visible) void read(path)
-      if(options.sort==='name') {
+      if(!details(options.sort)) {
         // Invalidate metadata requests still in progress when switching back.
         for(const path of pending.keys()) if(visible.has(path)) void read(path)
       }
@@ -73,11 +73,19 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     if(!values) {
       const result=listings.get(path)
       if(!result || !('entries' in result)) return []
-      values=arranged(result.entries,options)
+      values=arranged(result.entries,options,options.sort==='manual'?manualOrder(path):[])
       ordered.set(path,values)
     }
     return values
   }
+  fileActions(tree,path=>list(path).filter(e=>!e.directory).map(e=>e.name),path=>{
+    ordered.delete(path)
+    manual()
+  },async(path,next,recent)=>{
+    const folder=path.slice(0,path.lastIndexOf('/'))||'/'
+    if(visible.has(folder)) void read(folder)
+    await onFile(path,next,recent)
+  },edit)
   function previewFile(group:Group,path:string) {
     const siblings=list(path.slice(0,path.lastIndexOf('/'))||'/').filter(e=>!e.directory).map(e=>e.path)
     preview(siblings,path,target=>{
@@ -89,7 +97,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   const rows:Line[]=[]
   const viewport=rowWindow(tree,index=>node(rows[index]),{
     key:i=>rows[i].entry.directory ? undefined : rows[i].group.root+'\0'+rows[i].entry.path+
-      (options.sort==='name'?'':'\0'+rows[i].entry.modified+'/'+rows[i].entry.size)
+      (!details(options.sort)?'':'\0'+rows[i].entry.modified+'/'+rows[i].entry.size)
   })
   function focusRow(index:number) {
     viewport.reveal(index)?.querySelector<HTMLButtonElement>('[data-path]')?.focus({preventScroll:true})
@@ -129,19 +137,13 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     confirmation.showModal()
   }
 
-  toggleOutline.onclick = () => {
-    outline.hidden = !outline.hidden
-    toggleOutline.ariaExpanded = String(!outline.hidden)
-    if (!outline.hidden) outline.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'})
-  }
-
   function save() {
     const state = [...groups.values()].map(g=>[g.root,[...g.expanded]])
     localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(state)))
   }
 
   function read(path:string) {
-    const job = window.reader.listFolder(path,options.sort!=='name').then(result=>{
+    const job = window.reader.listFolder(path,details(options.sort)).then(result=>{
       if (pending.get(path) !== job) return
       pending.delete(path)
       if (!visible.has(path)) {
@@ -219,8 +221,9 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       }
     } else {
       if (path===current) button.setAttribute('aria-current','page')
+      button.draggable=true
       button.append(icon('FileText',15))
-      if(options.sort!=='name' && entry.size!==undefined && entry.modified!==undefined)
+      if(details(options.sort) && entry.size!==undefined && entry.modified!==undefined)
         button.title+='\n'+entry.size.toLocaleString()+' 字节 · '+new Date(entry.modified).toLocaleString('zh-CN')
       button.onclick = async event => {
         await openDocument(path,event.altKey)
@@ -412,7 +415,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   }
   function changed(path:string,structure:boolean) {
     // A content-only edit cannot change the count or the natural name order.
-    if(visible.has(path) && (structure || options.sort!=='name')) void read(path)
+    if(visible.has(path) && (structure || details(options.sort))) void read(path)
     if(structure && (options.hideEmpty || options.counts)) recount(120)
   }
   function scopes() {

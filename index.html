@@ -22,11 +22,6 @@
         <button data-action="open" title="打开文件  ⌘O" aria-label="打开文件"><i data-icon="FileText" data-size="16"></i>打开</button>
         <button data-action="folder" title="打开文件夹  ⌥⌘O"><i data-icon="FolderPlus" data-size="17"></i>文件夹</button>
       </div>
-      <div class="library">
-        <button data-action="recent" title="最近打开  ⇧⌘O"><i data-icon="History" data-size="16"></i>最近</button>
-        <button data-action="stars" title="我的收藏"><i data-icon="Star" data-size="16"></i>收藏</button>
-        <button data-action="notes" title="书签与批注  ⇧⌘M"><i data-icon="BookMarked" data-size="16"></i>批注</button>
-      </div>
     </div>
     <div id="side-content">
       <section id="folder-panel" hidden>
@@ -37,12 +32,14 @@
         </div>
         <nav id="folders" aria-label="文件夹"></nav>
       </section>
-      <div id="outline-title">
-        <button id="toggle-outline" aria-expanded="true" aria-controls="outline">文档大纲<i data-icon="ChevronDown" data-size="13"></i></button>
-        <button id="collapse" title="折叠全部" aria-label="折叠全部"><i data-icon="ChevronsDownUp" data-size="16"></i></button></div>
-      <nav id="outline" aria-label="文档大纲"></nav>
       <div id="scenery"></div>
     </div>
+    <div class="library">
+      <button data-action="recent" title="最近打开  ⇧⌘O"><i data-icon="History" data-size="16"></i>最近</button>
+      <button data-action="stars" title="我的收藏"><i data-icon="Star" data-size="16"></i>收藏</button>
+      <button data-action="notes" title="书签与批注  ⇧⌘M"><i data-icon="BookMarked" data-size="16"></i>批注</button>
+    </div>
+    <div class="resize" role="separator" aria-label="调整侧边栏宽度" aria-orientation="vertical" tabindex="0"></div>
     <div id="brandbar">
       <button data-action="guide" title="查看快速入门"><span id="logo"></span>墨阅</button>
       <button data-action="settings" title="设置  ⌘," aria-label="设置"><i data-icon="Settings" data-size="18"></i></button>
@@ -67,6 +64,7 @@
         <button data-action="focus" title="专注阅读  ⇧⌘F" aria-label="专注阅读"><i data-icon="Maximize" data-size="17"></i></button>
         <span class="divider"></span>
         <button data-menu="export" title="导出与打印" aria-label="导出与打印"><i data-icon="Share" data-size="19"></i></button>
+        <button id="toggle-outline" aria-label="文档大纲" aria-expanded="true" aria-controls="outline-panel" title="收起文档大纲"><i data-icon="PanelRightClose"></i></button>
         <button data-menu="more" title="更多" aria-label="更多"><i data-icon="Ellipsis" data-size="21"></i></button>
       </div>
     </header>
@@ -80,7 +78,13 @@
       <button id="swap" title="交换左右文档" aria-label="交换左右文档"><i data-icon="ArrowLeftRight" data-size="15"></i></button>
       <button data-action="split" title="关闭分栏" aria-label="关闭分栏"><i data-icon="X" data-size="16"></i></button></div>
       <div id="secondary" tabindex="0"><article></article></div>
-    </div></div>
+    </div>
+    <aside id="outline-panel">
+      <div class="resize" role="separator" aria-label="调整大纲宽度" aria-orientation="vertical" tabindex="0"></div>
+      <div id="outline-title">文档大纲<button id="collapse" title="折叠全部" aria-label="折叠全部"></button></div>
+      <nav id="outline" aria-label="文档大纲"></nav>
+    </aside>
+    </div>
     <footer>
       <span><i data-icon="BookOpen" data-size="14"></i><span id="count"></span></span>
       <span><i data-icon="Clock3" data-size="13"></i><span id="time"></span></span>
@@ -101,8 +105,22 @@
   <button id="close-find" title="关闭  Esc" aria-label="关闭查找"><i data-icon="X" data-size="16"></i></button>
 </div>
 <div id="menu" class="floating" hidden></div>
+<div id="file-actions" popover="manual" class="floating">
+  <button id="edit-file"><i data-icon="Pencil" data-size="15"></i>编辑</button>
+  <button id="rename-file"><i data-icon="FileText" data-size="15"></i>重命名</button>
+  <button id="delete-file"><i data-icon="Trash2" data-size="15"></i>删除…</button>
+</div>
+<dialog id="file-dialog" class="sheet" aria-labelledby="file-title">
+  <form>
+    <h2 id="file-title"></h2>
+    <input aria-label="文件名" required>
+    <p role="alert"></p>
+    <div class="root-actions"><button type="button" autofocus>取消</button><button type="submit"></button></div>
+  </form>
+</dialog>
 <div id="folder-options" popover class="floating">
   <strong>排序方式</strong>
+  <button data-sort="manual">手动排序</button>
   <button data-sort="name">名称</button>
   <button data-sort="modified">修改时间</button>
   <button data-sort="size">文件大小</button>

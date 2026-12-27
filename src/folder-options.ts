@@ -5,7 +5,7 @@ import {icon} from './icons'
 type Options={sort:FolderSort,descending:boolean,hideEmpty:boolean,counts:boolean}
 const key='moyue.folderOptions'
 const defaults:Options={sort:'name',descending:false,hideEmpty:false,counts:false}
-const labels={name:['名称升序','名称降序'],size:['小文件优先','大文件优先'],modified:['最早修改优先','最近修改优先']}
+const labels={manual:['手动排序','手动排序'],name:['名称升序','名称降序'],size:['小文件优先','大文件优先'],modified:['最早修改优先','最近修改优先']}
 
 export function folderOptions(onChange:(previous:Options)=>void) {
   const saved=read<Options>(key,defaults)
@@ -22,6 +22,7 @@ export function folderOptions(onChange:(previous:Options)=>void) {
       item.ariaPressed=String(options.sort===item.dataset.sort)
     const text=labels[options.sort][Number(options.descending)]
     button.title='排序与显示 · '+text
+    direction.hidden=options.sort==='manual'
     direction.replaceChildren(icon(options.descending?'ArrowDown':'ArrowUp',15),text)
     direction.title='切换为'+labels[options.sort][Number(!options.descending)]
   }
@@ -52,18 +53,21 @@ export function folderOptions(onChange:(previous:Options)=>void) {
   }
   window.addEventListener('resize',()=>{if(pane.matches(':popover-open')) pane.hidePopover()})
   update()
-  return {options,status:(partial:boolean)=>{
+  return {options,manual:()=>set({sort:'manual',descending:false}),status:(partial:boolean)=>{
     pane.querySelector('small')!.textContent=partial?'部分目录无法实时统计，可手动刷新。':'子目录中的文档也计入总数。'
   }}
 }
 
 // Listings arrive in natural name order. Keep folders first and reuse the
 // original array on the default path. Ties retain stable natural order.
-export function arranged(entries:FolderEntry[],options:Options) {
+export function arranged(entries:FolderEntry[],options:Options,order:string[]=[]) {
   const {sort,descending}=options
   if(sort==='name' && !descending) return entries
   const folders=entries.filter(e=>e.directory),docs=entries.filter(e=>!e.directory)
-  if(sort==='name') {folders.reverse();docs.reverse()}
+  if(sort==='manual') {
+    const rank=new Map(order.map((name,i)=>[name,i]))
+    docs.sort((a,b)=>(rank.get(a.name)??order.length)-(rank.get(b.name)??order.length))
+  } else if(sort==='name') {folders.reverse();docs.reverse()}
   else {
     docs.sort((a,b)=>{
       const x=a[sort],y=b[sort]
