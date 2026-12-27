@@ -52,5 +52,10 @@ export function readingPages(main:HTMLElement,toast:(s:string)=>void,refresh:()=
     active=next
     return next
   }
-  return {show,forget}
+  function clear() {
+    if(active) discard(active)
+    if(previous) discard(previous)
+    active=previous=undefined
+  }
+  return {show,forget,clear}
 }

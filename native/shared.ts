@@ -11,7 +11,7 @@ export type Command = 'quick' | 'global' | 'star' | 'stars' | 'notes' | 'bookmar
   'open' | 'folder' | 'recent' | 'guide' | 'reload' | 'find' | 'next' | 'prev' | 'source' |
   'settings' | 'appearance' | 'back' | 'forward' | 'sidebar' | 'focus' | 'print' | 'pdf' |
   'larger' | 'smaller' | 'resetSize' | 'reveal' | 'copyPath' | 'copyText' | 'top'
-export type Action = {command: Command} | {path: string} | {changed: string} | {folderChanged:string,structure:boolean}
+export type Action = {renamed:string,next:string,recent:string[]} | {command: Command} | {path: string} | {changed: string} | {folderChanged:string,structure:boolean}
 export type OpenRequest = {kind:'picker' | 'guide' | 'folder'} | {kind:'path'|'link', path:string}
 export interface DocumentData {
   path: string
@@ -49,13 +49,14 @@ export interface ReaderBridge {
   excerpt(path:string,link:boolean):Promise<{name:string,title:string,snippet:string}|null>
   peek(path:string,link?:boolean,base?:string):Promise<DocumentData|null>
   quickLook(path:string):Promise<DocumentData|null>
-  saveSession(paths:string[]):void
+  saveSession(paths:string[],open:string[]):void
   editor(app:string):Promise<boolean>
   share():void
   exportPage(format:'png'|'html',html:string):Promise<string>
   exportNotes(markdown:string):Promise<string>
   translate(text:string,lang:'zh'|'en',local:boolean):Promise<string>
   start(restore:boolean): Promise<{path:string|null,explicit:boolean,recent:string[],recovery?:boolean}>
+  closeDocument():void
   showHome(shown:boolean):void
   mounted():void
   roots():Promise<string[]>

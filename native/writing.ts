@@ -161,6 +161,17 @@ export function writingBridge(options:Options) {
   }))
   return {
     active:()=>session,
+    relocate(move:(path:string)=>string) {
+      if(!session) return
+      const {file,base}=session
+      file.folder=move(file.folder)
+      if(file.path) {
+        file.path=move(file.path)
+        file.name=basename(file.path)
+        if(base) base.target=move(base.target)
+      }
+      options.update()
+    },
     async restart() {
       await pending
       if(session) {

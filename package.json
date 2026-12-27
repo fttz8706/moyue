@@ -1,7 +1,7 @@
 {
   "name": "moyue",
   "productName": "墨阅",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "private": true,
   "description": "为 macOS 设计的本地 Markdown 阅读与编辑工具",
   "author": "Moyue",

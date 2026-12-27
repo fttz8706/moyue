@@ -1,3 +1,4 @@
+import {relocated} from '../native/paths'
 import { $,el,control,nameOf,read } from './ui'
 import { reveal } from './motion'
 import { prefs } from './appearance'
@@ -14,7 +15,7 @@ export function library(actions:{
   open:(path:string)=>Promise<void>, compare:(path:string)=>Promise<void>,
   locate:(term:string,nth:number)=>void, marks:()=>Mark[], jump:(mark:Mark)=>void,
   edit:(mark:Mark)=>void, forget:(path:string)=>void, toast:(s:string)=>void,
-  scopes:()=>string[],onChange:()=>void
+  scopes:()=>string[],onChange:()=>void,empty:()=>void
 }) {
   const bar=$('#tabs')
   const dialog=$<HTMLDialogElement>('#palette')
@@ -34,11 +35,13 @@ export function library(actions:{
     localStorage.setItem('tabs',JSON.stringify(tabs))
     localStorage.setItem('stars',JSON.stringify(stars))
     const paths=[...stars,...tabs,...actions.marks()].map(i=>i.path)
-    const unique=[...new Set([...paths,...later,localStorage.getItem('compare')||''].filter(Boolean))]
-    const session=JSON.stringify([current,unique])
+    const pair=localStorage.getItem('compare')||''
+    const unique=[...new Set([...paths,...later,pair].filter(Boolean))]
+    const open=[...tabs.map(t=>t.path),pair].filter(Boolean)
+    const session=JSON.stringify([current,unique,open])
     if(session===lastSession) return
     lastSession=session
-    window.reader.saveSession(unique)
+    window.reader.saveSession(unique,open)
   }
   function toggleLater(path:string) {
     if(!path) return
@@ -78,8 +81,12 @@ export function library(actions:{
     }
     actions.forget(path)
     if (path===current) {
-      await actions.open(tabs[index]?.path ?? tabs.at(-1)?.path ?? '')
-      if(current===path && path) await actions.open('')
+      const next=tabs[index] ?? tabs.at(-1)
+      if(next) await actions.open(next.path)
+      if(!next || current===path) {
+        current=''
+        actions.empty()
+      }
     }
     paint()
   }
@@ -105,7 +112,7 @@ export function library(actions:{
   }
   function paint() {
     const old=bar.querySelector('.tab[aria-current]')?.getBoundingClientRect()
-    bar.hidden=tabs.length<2 && !tabs[0]?.pin
+    bar.hidden=!tabs.length
     bar.replaceChildren()
     tabs.sort((a,b)=>Number(b.pin)-Number(a.pin))
     for(const tab of tabs) {
@@ -305,20 +312,23 @@ export function library(actions:{
   }
   function changePath(path:string,next:string) {
     const index=tabs.findIndex(t=>t.path===path)
+    const move=relocated(path,next)
     const replace=<T extends {path:string}>(items:T[])=>items
       .filter(item=>item.path!==path || next)
-      .map(item=>item.path===path?{...item,path:next}:item)
+      .map(item=>({...item,path:move(item.path)}))
     tabs=replace(tabs)
     stars=replace(stars)
-    later=later.map(p=>p===path?next:p).filter(Boolean)
+    later=later.map(move).filter(Boolean)
     localStorage.setItem('moyue.later',JSON.stringify(later))
-    for(let i=closed.length-1;i>=0;i--) if(closed[i].tab.path===path) {
-      if(next) closed[i].tab.path=next
-      else closed.splice(i,1)
+    for(let i=closed.length-1;i>=0;i--) {
+      const tab=closed[i].tab
+      tab.path=move(tab.path)
+      if(!tab.path) closed.splice(i,1)
     }
-    if(current===path) current=next
+    current=move(current)
     actions.forget(path)
     paint()
+    if(dialog.open) {filters.show(mode);refresh()}
     return tabs[index]?.path??tabs.at(-1)?.path??''
   }
   return {changePath,show,activate,star,isStar,save,reopen,toggleLater,later:()=>later,stars:()=>stars,close:()=>close(current),cycle:(by:number)=>{

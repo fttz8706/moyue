@@ -71,6 +71,16 @@ export class Folders {
     return [...new Set(paths)]
   }
 
+  relocate(move:(path:string)=>string) {
+    this.generation++
+    const roots=this.paths().map(move)
+    this.roots.clear()
+    for(const root of roots) this.roots.add(root)
+    for(const path of this.watches.keys()) if(move(path)!==path) this.stop(path)
+    for(const path of this.listings.keys()) if(move(path)!==path) this.listings.delete(path)
+    this.counted.clear()
+  }
+
   remove(root:string) {
     this.generation++
     this.roots.delete(root)

@@ -6,9 +6,11 @@ import { windowBounds,exportPage,exportNotes,translate } from './services'
 import { app, ShareMenu, BrowserWindow, dialog, ipcMain, Menu, shell, clipboard, session, nativeTheme, type MenuItemConstructorOptions } from 'electron'
 import { watchFile, unwatchFile, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { writeFile, stat, realpath } from 'node:fs/promises'
-import { join, parse, extname, isAbsolute, resolve } from 'node:path'
+import { dirname, join, parse, extname, isAbsolute, resolve } from 'node:path'
 import { readDocument, readImage, recentFiles, linkedPath, safeExternal, isDocument } from './files'
-import { Folders, changeFile } from './folders'
+import { relocated } from './paths'
+import { RenameTracker } from './renames'
+import { Folders, changeFile, inside } from './folders'
 import { writingBridge } from './writing'
 import { extensions, type Action, type Command, type OpenRequest, type OpenResult, type SearchOptions } from './shared'
 
@@ -30,6 +32,46 @@ const stateFile = (name='history') => join(app.getPath('userData'),name+'.json')
 let folders: Folders
 let writing:ReturnType<typeof writingBridge>
 const searches=new SearchClient()
+
+let openFiles:string[]=[],visibleFolders:string[]=[]
+const renames=new RenameTracker((from,to)=>{
+  const move=relocated(from,to)
+  folders.relocate(move)
+  savePaths('folders',folders.paths())
+  for(const path of [...allowed]) if(move(path)!==path) {
+    allowed.delete(path)
+    allowed.add(move(path))
+  }
+  openFiles=openFiles.map(move)
+  visibleFolders=visibleFolders.map(move)
+  recent=[...new Set(recent.map(move))]
+  savePaths('history',recent)
+  writing.relocate(move)
+  if(move(current)!==current) {
+    watch(move(current))
+    savePaths('active',[current])
+  }
+  searches.dispose()
+  trackRenames()
+  send({renamed:from,next:to,recent})
+})
+
+function trackRenames() {
+  const roots=folders.paths()
+  const paths=new Set([...roots,...visibleFolders.filter(p=>folders.allowsScope(p))])
+  for(const path of [...openFiles,current]) {
+    if(!path) continue
+    paths.add(path)
+    // Keep watching a document's parent even when its tree is collapsed.
+    let parent=dirname(path)
+    paths.add(parent)
+    while(!paths.has(dirname(parent)) && roots.some(root=>inside(root,dirname(parent)))) {
+      parent=dirname(parent)
+      paths.add(parent)
+    }
+  }
+  renames.track(paths)
+}
 
 function send(action: Action) {
   if (ready && win && !win.isDestroyed()) win.webContents.send('action', action)
@@ -69,6 +111,7 @@ function remember(path:string) {
     savePaths('history',recent)
   }
   watch(path)
+  trackRenames()
 }
 async function openDocument(request: Request): Promise<OpenResult> {
   if (!win || writing.active()) return null
@@ -170,6 +213,12 @@ function registerBridge() {
       send({folderChanged:parse(path).dir,structure:true})
     }
   })
+  ipcMain.on('close-document',()=>{
+    if(writing.active()) return
+    revision++
+    watch('')
+    savePaths('active',[])
+  })
   ipcMain.on('home',(_,shown)=>{homeVisible=shown===true;updateTitle()})
   ipcMain.handle('installed-fonts',installedFonts)
   ipcMain.on('cancel-search',()=>searches.cancel())
@@ -196,11 +245,13 @@ function registerBridge() {
       return doc
     } catch { return null }
   })
-  ipcMain.on('session',(_,paths:string[])=>{
+  ipcMain.on('session',(_,paths:string[],open:string[]=[])=>{
     if (!Array.isArray(paths)) return
     const roots=folders.paths()
     const saved = paths.filter(p=>allowed.has(p) || roots.includes(p))
     for (const p of saved) allowed.add(p)
+    openFiles=Array.isArray(open)?open.filter(p=>allowed.has(p)):[]
+    trackRenames()
     savePaths('library',saved)
     savePaths('active',[current])
   })
@@ -243,6 +294,8 @@ function registerBridge() {
       allowed.delete(path)
       if(next) allowed.add(next)
       if(current===path) watch(next)
+      openFiles=openFiles.map(p=>p===path?next:p).filter(Boolean)
+      trackRenames()
       recent=[...new Set(recent.map(p=>p===path?next:p).filter(Boolean))]
       savePaths('history',recent)
       searches.dispose()
@@ -253,7 +306,11 @@ function registerBridge() {
   })
   ipcMain.handle('list-folder',(_,path:string,details:boolean)=>folders.list(path,details===true))
   ipcMain.handle('folder-counts',(_,enabled:boolean)=>folders.counts(enabled===true))
-  ipcMain.on('visible-folders',(_,paths:string[])=>folders.keepVisible(paths))
+  ipcMain.on('visible-folders',(_,paths:string[])=>{
+    visibleFolders=paths
+    folders.keepVisible(paths)
+    trackRenames()
+  })
   ipcMain.on('close-folder',(_,root:string)=>{
     searches.dispose()
     folders.remove(root)
@@ -381,7 +438,10 @@ function showWindow() {
     }
     try { if(win) writeFileSync(stateFile('window'),JSON.stringify(win.getNormalBounds()),{mode:0o600}) } catch { /* Read-only profile. */ }
   })
+  win.on('focus',()=>renames.refresh())
   win.on('closed',() => {
+    visibleFolders=openFiles=[]
+    renames.track(new Set())
     writing.detach()
     if (current) unwatchFile(current)
     revision++

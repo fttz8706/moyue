@@ -1,3 +1,4 @@
+import {relocated} from '../native/paths'
 import {prefs} from './appearance'
 import {read} from './ui'
 import type {Paragraph, TextIndex} from './text-index'
@@ -21,8 +22,11 @@ export function savedPlaces():Record<string,Place> {
 export function clearPlaces(path?:string,next?:string) {
   if(path) {
     const saved=savedPlaces()
-    if(next && saved[path]) saved[next]=saved[path]
-    delete saved[path]
+    const move=relocated(path,next||'')
+    for(const p of Object.keys(saved)) if(move(p)!==p) {
+      if(next) saved[move(p)]=saved[p]
+      delete saved[p]
+    }
     localStorage.setItem(key,JSON.stringify(saved))
   } else localStorage.removeItem(key)
   localStorage.removeItem('positions')

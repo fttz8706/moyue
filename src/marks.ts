@@ -1,3 +1,4 @@
+import {relocated} from '../native/paths'
 import { $,el,control,nameOf,read } from './ui'
 import {icon} from './icons'
 import {marker,placeSelection} from './selection'
@@ -233,7 +234,9 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     setTimeout(()=>{if(CSS.highlights.get('pulse')===pulse)CSS.highlights.delete('pulse')},1800)
   }
   function rename(from:string,to:string) {
-    const updated=marks.map(m=>m.path===from?{...m,path:to}:m)
+    const move=relocated(from,to)
+    path=move(path)
+    const updated=marks.map(m=>({...m,path:move(m.path)}))
     localStorage.setItem(key,JSON.stringify(updated))
     marks=updated
   }

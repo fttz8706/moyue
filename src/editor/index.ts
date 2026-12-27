@@ -350,5 +350,5 @@ export function createComposer(start:EditStart,hooks:Hooks) {
   if(initial) view.dispatch({effects:EditorView.scrollIntoView(initial,{y:'center'})})
   position(view.state)
   recount()
-  return {command,finish:session.finish,changed:session.check}
+  return {command,finish:session.finish,changed:session.check,relocate:session.relocate}
 }

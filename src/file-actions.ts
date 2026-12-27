@@ -9,6 +9,22 @@ export function manualOrder(folder:string) {
   return Array.isArray(value)?value:[]
 }
 
+export function updateOrder(path:string,next:string) {
+  const folder=parent(path)
+  const order=manualOrder(folder)
+  try {
+    if(order.includes(nameOf(path))) {
+      const updated=order.map(n=>n===nameOf(path)?next && nameOf(next):n).filter(Boolean)
+      localStorage.setItem(key(folder),JSON.stringify(updated))
+    }
+    if(next) for(const id of Object.keys(localStorage)) {
+      if(id!==key(path) && !id.startsWith(key(path)+'/')) continue
+      localStorage.setItem(key(next)+id.slice(key(path).length),localStorage.getItem(id)!)
+      localStorage.removeItem(id)
+    }
+  } catch { /* Keep the open document in sync even if storage is full. */ }
+}
+
 export function fileActions(tree:HTMLElement,files:(folder:string)=>string[],redraw:(folder:string)=>void,changed:FileChanged,edit:(path:string)=>void) {
   const menu=$('#file-actions')
   const dialog=$<HTMLDialogElement>('#file-dialog')
@@ -42,12 +58,7 @@ export function fileActions(tree:HTMLElement,files:(folder:string)=>string[],red
           .catch(()=>({error:'文件操作失败，请刷新后重试'}))
         if('error' in result) {message.textContent=result.error;return}
         dialog.close()
-        const folder=parent(path)
-        const order=manualOrder(folder)
-        if(order.includes(name)) {
-          const updated=order.map(n=>n===name?result.path.split('/').pop():n).filter(Boolean)
-          try {localStorage.setItem(key(folder),JSON.stringify(updated))} catch { /* Keep the open document in sync even if storage is full. */ }
-        }
+        updateOrder(path,result.path)
         await changed(path,result.path,result.recent)
       } finally {cancel.disabled=submit.disabled=false}
     }

@@ -250,7 +250,16 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
     }
   }
 
+  function relocate(move:(path:string)=>string) {
+    if(move(file.path)===file.path && move(file.folder)===file.folder) return
+    file.path=move(file.path)
+    file.folder=move(file.folder)
+    if(file.path) file.name=file.path.split('/').at(-1)!
+    update()
+    if(dirty && !locked) void snapshot()
+    void check(file.path)
+  }
   signal.addEventListener('abort',cancelDraft)
   update()
-  return {save,finish,change,check,file:()=>file,locked:()=>locked,readOnly:()=>locked && !allowInput}
+  return {save,finish,change,check,relocate,file:()=>file,locked:()=>locked,readOnly:()=>locked && !allowInput}
 }

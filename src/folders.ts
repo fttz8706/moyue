@@ -1,5 +1,6 @@
 import type {DirectoryResult, FolderEntry} from '../native/shared'
-import {fileActions,manualOrder,type FileChanged} from './file-actions'
+import {relocated} from '../native/paths'
+import {fileActions,updateOrder,manualOrder,type FileChanged} from './file-actions'
 import {icon} from './icons'
 import {rowWindow} from './row-window'
 import {reveal} from './motion'
@@ -413,6 +414,28 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     recount()
     draw()
   }
+  function rename(path:string,next:string) {
+    const move=relocated(path,next)
+    updateOrder(path,next)
+    const previous=[...groups.values()]
+    groups.clear()
+    for(const group of previous) {
+      group.root=move(group.root)
+      group.expanded=new Set([...group.expanded].map(move))
+      groups.set(group.root,group)
+    }
+    current=move(current)
+    created=move(created)
+    const parent=path.slice(0,path.lastIndexOf('/'))||'/'
+    for(const dir of visible) if(dir===parent || move(dir)!==dir) {
+      pending.delete(dir)
+      listings.delete(dir)
+      ordered.delete(dir)
+    }
+    save()
+    recount()
+    draw()
+  }
   function changed(path:string,structure:boolean) {
     // A content-only edit cannot change the count or the natural name order.
     if(visible.has(path) && (structure || details(options.sort))) void read(path)
@@ -421,5 +444,5 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   function scopes() {
     return [...new Set(rows.filter(r=>!r.hint && r.entry.directory).map(r=>r.entry.path))]
   }
-  return {add,restore,changed,markCurrent,showCreated,scopes}
+  return {add,restore,rename,changed,markCurrent,showCreated,scopes}
 }
