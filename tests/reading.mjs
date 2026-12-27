@@ -6,6 +6,11 @@ import {tmpdir} from 'node:os'
 
 const dir=await mkdtemp(join(tmpdir(),'moyue-reading-'))
 const article=join(dir,'山居随笔.md')
+const table=(cols,rows)=>[
+  Array.from({length:cols},(_,i)=>'第'+(i+1)+'站'),
+  Array(cols).fill('---'),
+  ...Array.from({length:rows},(_,i)=>Array(cols).fill('路程'+(i+1)))
+].map(row=>'| '+row.join(' | ')+' |').join('\n')
 const doc=`# 山色入窗
 
 清晨，我从竹林尽头的小径下山。雾气还停在水面上，远处的山影一层一层，像纸上慢慢洇开的墨。
@@ -26,7 +31,12 @@ const doc=`# 山色入窗
 const count = 42
 ~~~
 
-${'山路蜿蜒。微风穿过竹林。\n\n'.repeat(20)}`
+${'山路蜿蜒。微风穿过竹林。\n\n'.repeat(20)}
+${table(2,25)}
+
+${table(12,30)}
+
+${'步行回家。\n\n'.repeat(20)}`
 await mkdir('test-results',{recursive:true})
 await writeFile(article,doc)
 await copyFile('src/mountains.webp',join(dir,'山水.webp'))
@@ -182,6 +192,58 @@ try {
     await shown('.font-list [data-font-name^="local:"]')
     await screen('fonts-compact')
     assert.ok(await p.locator('#menu').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight))
+  })
+  await check('table headers stay aligned in the reading pane and leave with the last row',async()=>{
+    await key('Escape')
+    const scrollTo=(i,edge,offset)=>p.locator('main table').nth(i).evaluate((table,[edge,y])=>{
+      const main=table.closest('main')
+      main.scrollTop+=table.getBoundingClientRect()[edge]-main.getBoundingClientRect().top-y
+    },[edge,offset])
+    const pinned=i=>p.waitForFunction(i=>{
+      const main=document.querySelector('main')
+      const head=main.querySelectorAll('thead')[i].getBoundingClientRect()
+      return Math.abs(head.top-main.getBoundingClientRect().top)<1
+    },i)
+    await scrollTo(0,'top',-340)
+    await pinned(0)
+    // A newly attached table needs the correct scroll range even without a window resize.
+    const next=join(dir,'沿途笔记.md')
+    await writeFile(next,'# 沿途笔记\n\n'+table(2,25))
+    const open=path=>app.evaluate(({app},path)=>app.emit('open-file',{preventDefault(){}},path),path)
+    await open(next)
+    await shown('main h1:text-is("沿途笔记")')
+    await scrollTo(0,'top',-340)
+    await pinned(0)
+    await open(article)
+    await shown('main h1:text-is("山色入窗")')
+    await p.waitForFunction(()=>document.querySelector('main img').naturalWidth>0)
+    await pinned(0)
+    await scrollTo(0,'bottom',20)
+    await p.waitForFunction(()=>{
+      const table=document.querySelector('main table')
+      return Math.abs(table.tHead.getBoundingClientRect().bottom-table.getBoundingClientRect().bottom)<1
+    })
+    await scrollTo(0,'bottom',-10)
+    assert.ok(await p.evaluate(()=>document.querySelector('main thead').getBoundingClientRect().bottom<
+      document.querySelector('main').getBoundingClientRect().top))
+    await key(ctrl+'+Shift+f')
+    await shown('#focus-title')
+    await scrollTo(1,'top',-420)
+    await pinned(1)
+    const wide=p.locator('main .table-scroll').nth(1)
+    assert.ok(await wide.evaluate(el=>{
+      el.scrollLeft=el.scrollWidth
+      const head=el.querySelector('th:last-child').getBoundingClientRect()
+      const cell=el.querySelector('td:last-child').getBoundingClientRect()
+      return el.scrollLeft>0 && Math.abs(head.x-cell.x)<1 && Math.abs(head.right-cell.right)<1
+    }))
+    await screen('reading-table')
+    await scrollTo(1,'top',75)
+    await p.waitForFunction(()=>{
+      const table=document.querySelectorAll('main table')[1]
+      return Math.abs(table.tHead.getBoundingClientRect().top-table.getBoundingClientRect().top)<1
+    })
+    await key('Escape')
   })
   assert.equal(await readFile(article,'utf8'),doc)
   assert.deepEqual(errors,[])

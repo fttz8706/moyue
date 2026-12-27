@@ -3,12 +3,12 @@ import {$} from './ui'
 export function columns() {
   const toggle=$<HTMLButtonElement>('#toggle-outline')
   const panel=$('#outline-panel')
-  function show(open=true) {
+  toggle.onclick=()=>{
+    const open=panel.hidden
     panel.hidden=!open
     toggle.ariaExpanded=String(open)
     toggle.title=open?'收起文档大纲':'展开文档大纲'
   }
-  toggle.onclick=()=>show(panel.hidden)
   for(const side of [$('#sidebar'),panel]) {
     const handle=side.querySelector<HTMLElement>('.resize')!
     const key='moyue.width.'+side.id
@@ -36,5 +36,4 @@ export function columns() {
     }
     handle.ondblclick=()=>{side.style.width='';localStorage.removeItem(key)}
   }
-  return show
 }

@@ -64,10 +64,14 @@
         <button data-action="focus" title="专注阅读  ⇧⌘F" aria-label="专注阅读"><i data-icon="Maximize" data-size="17"></i></button>
         <span class="divider"></span>
         <button data-menu="export" title="导出与打印" aria-label="导出与打印"><i data-icon="Share" data-size="19"></i></button>
-        <button id="toggle-outline" aria-label="文档大纲" aria-expanded="true" aria-controls="outline-panel" title="收起文档大纲"><i data-icon="PanelRightClose"></i></button>
+        <button id="toggle-outline" aria-label="文档大纲" aria-expanded="false" aria-controls="outline-panel" title="展开文档大纲"><i data-icon="PanelRightClose"></i></button>
         <button data-menu="more" title="更多" aria-label="更多"><i data-icon="Ellipsis" data-size="21"></i></button>
       </div>
     </header>
+    <div id="focus-tools" class="drag">
+      <span id="focus-title"></span>
+      <button data-action="focus" aria-label="退出专注阅读" title="退出专注阅读  Esc"><i data-icon="Minimize" data-size="16"></i></button>
+    </div>
     <div id="panes"><div id="primary">
     <nav id="tabs" aria-label="已打开的标签页" hidden></nav>
     <main tabindex="0" aria-label="阅读区"><article></article></main>
@@ -79,7 +83,7 @@
       <button data-action="split" title="关闭分栏" aria-label="关闭分栏"><i data-icon="X" data-size="16"></i></button></div>
       <div id="secondary" tabindex="0"><article></article></div>
     </div>
-    <aside id="outline-panel">
+    <aside id="outline-panel" hidden>
       <div class="resize" role="separator" aria-label="调整大纲宽度" aria-orientation="vertical" tabindex="0"></div>
       <div id="outline-title">文档大纲<button id="collapse" title="折叠全部" aria-label="折叠全部"></button></div>
       <nav id="outline" aria-label="文档大纲"></nav>
@@ -93,7 +97,6 @@
       <button data-action="top" title="回到顶部  ⌘↑" aria-label="回到顶部"><i data-icon="ArrowUp" data-size="15"></i></button>
     </footer>
   </section>
-  <div id="focus-tools" class="drag"><button data-action="focus" aria-label="退出专注阅读" title="退出专注阅读  Esc"><i data-icon="Minimize" data-size="16"></i></button></div>
 </div>
 <div id="find" class="floating" hidden>
   <i data-icon="Search" data-size="16"></i>

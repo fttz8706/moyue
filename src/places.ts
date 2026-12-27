@@ -47,6 +47,8 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
     for(const dy of [32,54,12,86,120]) {
       const caret=document.caretPositionFromPoint(left,box.top+dy)
       if(!caret || !page.article.contains(caret.offsetNode)) continue
+      // A pinned heading can be many rows away from the current reading position.
+      if(caret.offsetNode.parentElement?.closest('thead')) continue
       const index=page.indexed()
       const anchor=index.paragraph(caret.offsetNode,caret.offset)
       if(!anchor) continue

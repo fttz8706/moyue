@@ -171,8 +171,11 @@ try {
   })
   await step('windowed outline follows the final heading, nested branch folding and first section',async()=>{
     await open(a,'春日旅途')
+    await hidden('#outline-panel')
     assert.ok(await p.locator('.toc-link').count()<100)
     await p.locator('main').evaluate(el=>el.scrollTop=el.scrollHeight)
+    await visible('#percent:text-is("100%")')
+    await click('#toggle-outline')
     await visible('.toc-row[aria-current] [title="春日旅途 末章"]')
     await click('#collapse')
     assert.equal(await p.locator('.toc-link').count(),1)

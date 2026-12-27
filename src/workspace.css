@@ -25,7 +25,7 @@ header [aria-pressed=true]{color:var(--accent)}
 .split article{width:min(calc(100% - 64px),var(--measure));padding-top:32px;font-size:var(--size)}
 .split article h1{font-size:1.78em}
 .focused #tabs,.focused #compare,.focused #map{display:none}
-.focused article{width:min(calc(100% - 94px),var(--measure));font-size:var(--size);padding-top:65px}
+.focused article{width:min(calc(100% - 94px),var(--measure));font-size:var(--size);padding-top:24px}
 #tabs{display:flex;flex:none;gap:3px;overflow:auto;scrollbar-width:none;padding:0 16px;border-bottom:1px solid var(--line);background:linear-gradient(var(--paper) 25%,color-mix(in srgb,var(--side) 46%,var(--paper)));height:39px}
 @media screen{
   .split:not(.focused) #tabs[hidden]{display:flex!important}
@@ -69,7 +69,17 @@ article :is(h1,h2,h3,h4,h5,h6):hover .section-toggle,.section-toggle:is([aria-ex
 .section-toggle[aria-expanded=false] svg,.closed .fold-code svg{rotate:-90deg}
 @media screen{.folded,pre.closed code{display:none}}
 .table-box{position:relative}
-.table-box>button{position:absolute;right:6px;top:7px;width:28px;height:27px;background:var(--panel);border:1px solid var(--hair);opacity:0;color:var(--accent)}
+@media screen{
+  /* Keep the range valid before the first ResizeObserver measurement. */
+  :is(main,#secondary) .table-scroll{view-timeline:--table;--head-start:1px;--head-travel:0px}
+  :is(main,#secondary) .table-scroll>table>thead{
+    position:relative;z-index:1;background:var(--subtle);box-shadow:0 1px var(--hair);
+    animation:pin-head auto linear both;animation-timeline:--table;
+    animation-range:exit-crossing var(--head-start) exit-crossing calc(var(--head-start) + var(--head-travel))
+  }
+  @keyframes pin-head{from{translate:0 0}to{translate:0 var(--head-travel)}}
+}
+.table-box>button{position:absolute;z-index:2;right:6px;top:7px;width:28px;height:27px;background:var(--panel);border:1px solid var(--hair);opacity:0;color:var(--accent)}
 .table-box:hover>button,.table-box>button:focus-visible{opacity:1}
 .code-head{justify-content:flex-start;gap:3px}
 .code-head button:first-child{margin-left:auto;order:5}

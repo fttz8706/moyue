@@ -118,6 +118,8 @@ export function outline(main:HTMLElement) {
     const close=rows.some(item=>item.branch && !item.closed)
     for(const item of rows) if(item.branch) item.closed=close
     rebuild()
+    // Expanding a long outline may leave the current heading outside the mounted rows.
+    if(!close && selected) viewport.reveal(selected.visible)
   }
   function set(article:HTMLElement,headings:Heading[],raw:boolean,navigate:(element:HTMLElement)=>void) {
     observer.disconnect()

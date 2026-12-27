@@ -35,7 +35,7 @@ const main = $('main')
 let article = $('article')
 const bridge = window.reader
 mountIcons()
-const showOutline=columns()
+columns()
 initMotion()
 style()
 const deck=readingPages(main,toast,()=>{
@@ -118,6 +118,12 @@ const home=homeScreen({
     if(mark && file?.path===path) marks.jump(mark)
   }
 })
+function updateFilename() {
+  const focusTitle=$('#focus-title')
+  focusTitle.textContent=$('#filename span').textContent=file.name
+  focusTitle.title=$('#filename').title=file.path || (file.name ? '快速入门' : '')
+  $('header [data-action=edit]').hidden=!file.path || /\.txt$/i.test(file.path)
+}
 function closeReader() {
   opening++
   position.save()
@@ -138,7 +144,7 @@ function closeReader() {
   map.set(article)
   marks.set('',false)
   folders.markCurrent('')
-  $('#filename span').textContent=$('#filename').title=''
+  updateFilename()
   showHome()
 }
 function showHome() {
@@ -268,9 +274,7 @@ function draw(place:Place|number,hash='',refresh=false) {
   article=page.article
   const current=view=page.view
   marks.set(file.path,!source)
-  $('#filename span').textContent = file.name
-  $('#filename').title = file.path || '快速入门'
-  $('header [data-action=edit]').hidden=!file.path || /\.txt$/i.test(file.path)
+  updateFilename()
   $('#count').textContent = view.words.toLocaleString('zh-CN')+' 字'
   $('#time').textContent = '约 '+Math.max(1,Math.ceil(view.words/350))+' 分钟'
   $<HTMLButtonElement>('[data-action=back]').disabled = cursor<=0
@@ -314,7 +318,6 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
     return
   }
   if (!refresh) home.hide()
-  if (!refresh && result.file.path && !/\.txt$/i.test(result.file.path)) showOutline()
   const previous = position.save()
   if (!refresh) {
     toast('')
@@ -611,9 +614,7 @@ function renamed(path:string,next:string,history:string[]) {
   if(file?.path && move(file.path)!==file.path) {
     file.path=move(file.path)
     file.name=nameOf(file.path)
-    $('#filename span').textContent=file.name
-    $('#filename').title=file.path
-    $('header [data-action=edit]').hidden=/\.txt$/i.test(file.path)
+    updateFilename()
   }
   if(other && move(other)!==other) {
     other=move(other)

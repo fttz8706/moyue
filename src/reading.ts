@@ -51,6 +51,22 @@ function lines(code:HTMLElement) {
   code.replaceChildren(out)
 }
 
+// The horizontal scroller would trap position:sticky. Use its progress through
+// the reading pane to move the real header, keeping cell widths and selection.
+function pinTableHead(wrap:HTMLElement) {
+  const table=wrap.querySelector<HTMLTableElement>(':scope > table')
+  if(!table?.tHead) return
+  const head=table.tHead
+  const size=new ResizeObserver(()=>{
+    const caption=table.caption?.getBoundingClientRect().height ?? 0
+    const travel=table.getBoundingClientRect().height-caption-head.getBoundingClientRect().height
+    wrap.style.setProperty('--head-start',wrap.clientTop+caption+'px')
+    wrap.style.setProperty('--head-travel',Math.max(0,travel)+'px')
+  })
+  size.observe(table)
+  size.observe(head)
+}
+
 export function enhance(article:HTMLElement,refresh:()=>void) {
   for(const h of article.querySelectorAll<HTMLElement>(':scope > :is(h1,h2,h3,h4,h5,h6)')) {
     if(!h.nextElementSibling) continue
@@ -98,6 +114,7 @@ export function enhance(article:HTMLElement,refresh:()=>void) {
     }
   }
   for(const wrap of article.querySelectorAll<HTMLElement>('.table-scroll')) {
+    pinTableHead(wrap)
     const box=el('div','','table-box')
     wrap.replaceWith(box)
     box.append(wrap,control('Maximize','放大表格',()=>{

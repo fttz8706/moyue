@@ -38,7 +38,9 @@ export function initMotion() {
     action.oncancel = () => ink.remove()
   })
   reduced.onchange = () => {
-    if (reduced.matches) document.getAnimations().forEach(animation=>animation.cancel())
+    // Keep scroll-linked positioning, such as table headers, in sync with the reader.
+    if (reduced.matches) for(const animation of document.getAnimations())
+      if(animation.timeline===document.timeline) animation.cancel()
   }
 }
 
