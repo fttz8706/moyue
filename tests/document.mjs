@@ -78,6 +78,26 @@ try {
     await finish()
     assert.deepEqual((await readdir(root)).sort(),['目录.md','记录.一.MD'])
   })
+  await step('Enter keeps two lines in live preview, full preview and reading without rewriting the source',async()=>{
+    await shortcut('e')
+    await see(editor)
+    await click('button[data-layout=both]')
+    await shortcut('a')
+    await f.insert('第一行')
+    await key('Enter')
+    await f.insert('第二行')
+    const text='第一行\n第二行'
+    const preview='.edit-preview article p'
+    await wait(([selector,text])=>document.querySelector(selector)?.innerText===text,[preview,text])
+    await click('button[data-layout=preview]')
+    assert.equal(await p.innerText(preview),text)
+    await click('#edit-done')
+    await choice('save')
+    await hide('#writing')
+    await see('main article p:has(br)')
+    assert.equal(await p.innerText('main article p'),text)
+    assert.equal(await readFile(doc,'utf8'),text)
+  })
   await step('name before writing, cancel return, then save with one .md in the chosen folder',async()=>{
     await p.hover('.tree-root')
     await click('.tree-root .new-in-folder')

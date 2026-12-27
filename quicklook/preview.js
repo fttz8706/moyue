@@ -1,5 +1,5 @@
 import MarkdownIt from 'markdown-it'
-const md=new MarkdownIt({html:false,linkify:false})
+const md=new MarkdownIt({html:false,linkify:false,breaks:true})
 md.renderer.rules.image=(tokens,i)=>md.utils.escapeHtml(tokens[i].content || '图片')
 md.renderer.rules.link_open=()=>'<span class="link">'
 md.renderer.rules.link_close=()=>'</span>'

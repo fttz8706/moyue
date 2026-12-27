@@ -12,7 +12,7 @@ import lua from 'highlight.js/lib/languages/lua'
 for (const [name,language] of Object.entries({swift,kotlin,dart,lua})) hljs.registerLanguage(name,language)
 
 const md = new MarkdownIt({
-  html:true, linkify:true,
+  html:true, linkify:true, breaks:true,
   highlight(code, lang) {
     if (lang && code.length <= 80000 && hljs.getLanguage(lang))
       return hljs.highlight(code,{language:lang,ignoreIllegals:true}).value
