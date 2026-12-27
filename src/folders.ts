@@ -1,4 +1,4 @@
-import type {DirectoryResult, FolderEntry} from '../native/shared'
+import {markdownStem,type DirectoryResult,type FolderEntry} from '../native/shared'
 import {relocated} from '../native/paths'
 import {fileActions,updateOrder,manualOrder,type FileChanged} from './file-actions'
 import {icon} from './icons'
@@ -210,7 +210,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     button.dataset.root = group.root
     button.title = path
     const label = document.createElement('span')
-    label.textContent = name
+    label.textContent = directory ? name : markdownStem(name)
     if (directory) {
       button.ariaExpanded = String(open)
       button.append(icon('ChevronRight',13),icon(open?'FolderOpen':'Folder',16))

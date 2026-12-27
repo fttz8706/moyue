@@ -45,6 +45,8 @@ try {
       await confirm()
       await choice('cancel')
       await hide('#edit-confirm')
+      // The dialog hides before its close event releases the editor's input lock.
+      await see('#writing[data-busy=false]')
       assert.equal(await copy(),text)
       assert.equal(await read(doc),original)
     }
@@ -52,6 +54,7 @@ try {
     await confirm()
     await f.key('Escape')
     await hide('#edit-confirm')
+    await see('#writing[data-busy=false]')
     assert.equal(await copy(),text)
     await click('#edit-done')
     await choice('discard')
@@ -76,7 +79,7 @@ try {
     await option(copyPath)
     await shortcut('Shift+s')
     await saved()
-    await expectText('.edit-name','保留两个版本.md')
+    await see('bdi.edit-name:text-is("保留两个版本")')
     assert.equal(await read(copyPath),text)
     assert.equal(await read(doc),'# 标题\n\n新文\n')
     await finish()
@@ -145,6 +148,7 @@ try {
   await step('untitled snapshot survives an abrupt main-process kill and reopens in editing mode',async()=>{
     await shortcut('n')
     await see(editor)
+    await f.p.fill('input.edit-name','未完成的故事')
     await paste(text)
     await dirty()
     await checkpoint(text)
@@ -152,6 +156,7 @@ try {
     await f.launch()
     await see(editor)
     await expectText('.edit-notice','已恢复')
+    assert.equal(await f.p.inputValue('input.edit-name'),'未完成的故事')
     assert.equal(await copy(),text)
     assert.equal(await read(doc),'# 标题\n\n新文\n')
     await discard()

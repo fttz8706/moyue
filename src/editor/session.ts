@@ -1,6 +1,6 @@
 import type {EditorView} from '@codemirror/view'
 import type {Text} from '@codemirror/state'
-import type {EditFile,EditStart,ExitMode} from '../../native/shared'
+import {markdownStem,type EditFile,type EditStart,type ExitMode} from '../../native/shared'
 import {el} from '../ui'
 import {icon} from '../icons'
 import {confirmEdit,closeButton,dismissPopup} from './dialog'
@@ -16,7 +16,9 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
     refresh:()=>void,destroy:()=>void,signal:AbortSignal) {
   const bridge=window.reader
   const {id}=start
-  const filename=root.querySelector<HTMLElement>('.edit-name')!
+  const filename=root.querySelector<HTMLElement>('bdi.edit-name') ?? el('bdi','','edit-name')
+  const input=root.querySelector<HTMLInputElement>('input.edit-name')
+  const draftName=()=>!file.path && input ? input.value.trim().replace(/(\.md)+$/i,'').trim() : ''
   const status=root.querySelector<HTMLElement>('.edit-state')!
   const format=root.querySelector<HTMLElement>('.edit-encoding')!
   const button=root.querySelector<HTMLButtonElement>('#edit-save')!
@@ -32,7 +34,10 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
   let pendingSave:Promise<boolean>|undefined
 
   function update() {
-    filename.textContent=file.name
+    if(file.path) {
+      if(input?.isConnected) input.replaceWith(filename)
+      filename.textContent=markdownStem(file.name)
+    } else if(input) input.disabled=locked
     filename.title=file.path || file.folder || '首次保存时选择文件夹'
     root.dataset.dirty=String(dirty)
     root.dataset.busy=String(locked)
@@ -83,7 +88,7 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
   async function snapshot() {
     cancelDraft()
     const token=generation
-    const error=await bridge.editDraft(id,dirty?view.state.doc.toString():null,view.state.selection.main.head)
+    const error=await bridge.editDraft(id,dirty?view.state.doc.toString():null,view.state.selection.main.head,draftName())
       .catch(()=>'未能更新本机草稿，请尽快保存文档')
     if(token!==generation || signal.aborted) return
     drafted=dirty && !error
@@ -91,7 +96,9 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
     update()
   }
   function change() {
-    const next=!baseline || !view.state.doc.eq(baseline)
+    // Naming a new document alone is not a content edit. An empty existing
+    // document can still represent a deliberate deletion of its original text.
+    const next=file.path ? !baseline || !view.state.doc.eq(baseline) : view.state.doc.length>0
     const redraw=next!==dirty || drafted || !!message
     if(next!==dirty) {dirty=next;bridge.editDirty(id,dirty)}
     generation++
@@ -102,6 +109,10 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
     if(!due) due=performance.now()+3000
     timer=window.setTimeout(()=>void snapshot(),dirty?Math.min(460,due-performance.now()):0)
     if(redraw) update()
+  }
+  if(input) {
+    input.oninput=()=>{if(dirty || message) change()}
+    input.onblur=()=>{input.value=draftName()}
   }
   window.addEventListener('blur',()=>{
     if(!locked && timer) void snapshot()
@@ -154,7 +165,7 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
     update()
     const text=requested.toString()
     try {
-      let result=await bridge.saveEdit(id,text,copy)
+      let result=await bridge.saveEdit(id,text,copy,draftName())
       if(result && 'error' in result && result.conflict && !copy) {
         conflict=true
         if(!await chooseCopy(result.error)) return false
@@ -228,7 +239,8 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
     try {
       if(dirty) {
         if(timer || !drafted) await snapshot()
-        const choice=await confirmEdit(root,'保存对“'+file.name+'”的更改？',
+        const name=file.path?markdownStem(file.name):draftName()||'未命名'
+        const choice=await confirmEdit(root,'保存对“'+name+'”的更改？',
           '如果不保存，这次的修改和本机恢复草稿都将丢失。',[
             ['discard','不保存'],['cancel','取消'],[conflict?'copy':'save',conflict?'另存为…':'保存']
           ])

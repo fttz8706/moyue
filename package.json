@@ -1,7 +1,7 @@
 {
   "name": "moyue",
   "productName": "墨阅",
-  "version": "2.4.2",
+  "version": "2.4.3",
   "private": true,
   "description": "为 macOS 设计的本地 Markdown 阅读与编辑工具",
   "author": "Moyue",
@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build && node scripts/native.mjs",
     "start": "npm run build && electron .",
     "test": "npm run build && node --import tsx --test tests/*.test.ts && node tests/desktop.mjs && node tests/folders.mjs && node tests/workspace.mjs && node tests/reading.mjs && node tests/scale.mjs && node tests/shelf.mjs && npm run test:editor && node tests/quicklook.mjs",
-    "test:editor": "node tests/editor.mjs && node tests/editor-input.mjs && node tests/editor-recovery.mjs && node tests/editor-flow.mjs",
+    "test:editor": "node tests/document.mjs && node tests/editor.mjs && node tests/editor-input.mjs && node tests/editor-recovery.mjs && node tests/editor-flow.mjs",
     "package": "npm run build && node scripts/package.mjs",
     "benchmark": "npm run build && node scripts/benchmark.mjs"
   },

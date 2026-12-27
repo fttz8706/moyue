@@ -99,11 +99,13 @@ header .right [data-action=edit]{width:auto;padding:0 9px;gap:6px;font-size:13px
 header .right [data-action=edit]:hover{background:var(--selected);color:var(--accent)}
 #sidebar .nav .launch button{font-size:12.5px;gap:5px;padding:0 2px}
 #sidebar .nav .launch [data-action=folder]{flex:1.18}
-.tree-row .new-in-folder{position:absolute;right:4px;width:21px;height:22px;opacity:0;color:var(--secondary);pointer-events:none}
+.tree-row .new-in-folder{position:absolute;right:4px;width:21px;height:22px;color:var(--secondary)}
 .tree-root .new-in-folder{right:46px}
-.tree-row:is(:hover,:focus-within) .new-in-folder{opacity:1;pointer-events:auto}
-.tree-row:is(:hover,:focus-within) .tree-folder{padding-right:27px}
-.tree-root:is(:hover,:focus-within) .tree-folder{padding-right:68px}
+/* Mouse clicks leave DOM focus behind. Only keyboard focus should keep actions visible. */
+.tree-row :is(.new-in-folder,.folder-star,.close-folder){opacity:0;pointer-events:none}
+.tree-row:is(:hover,:has(:focus-visible)) :is(.new-in-folder,.folder-star,.close-folder){opacity:1;pointer-events:auto}
+.tree-row:is(:hover,:has(:focus-visible)) .tree-folder{padding-right:27px}
+.tree-root:is(:hover,:has(:focus-visible)) .tree-folder{padding-right:68px}
 body.writing #app{visibility:hidden}
 @media(max-width:930px){
   header .right [data-action=edit]{padding:0;width:30px}

@@ -59,11 +59,9 @@ export function panels(actions:{
       const title = document.createElement('strong')
       title.textContent = doc.name
       info.append(title,doc.encoding+'　·　'+(doc.modified?new Date(doc.modified).toLocaleString('zh-CN'):'内置指南'))
-      menu.append(info,document.createElement('hr'))
-      item('打开文件…','FileText','open','⌘O')
-      item('打开文件夹…','FolderOpen','folder','⌥⌘O')
-      item('最近打开','History','recent','⇧⌘O')
+      menu.append(info)
       if (!builtIn) {
+        menu.append(document.createElement('hr'))
         item(actions.later(doc.path)?'移出稍后阅读':'加入稍后阅读','ClockPlus','later','⇧⌘L')
         item('在 Finder 中显示','FolderSearch','reveal','⇧⌘R')
         item('复制文件路径','Copy','copyPath')

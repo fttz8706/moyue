@@ -56,10 +56,27 @@ export function createComposer(start:EditStart,hooks:Hooks) {
   back.id='edit-done'
   back.append('返回阅读')
   const name=el('div','','edit-title')
-  const title=el('bdi',start.name,'edit-name')
+  name.append(icon('FileText',16))
+  if(start.path) name.append(el('bdi','','edit-name'))
+  else {
+    const input=el('input','','edit-name')
+    input.ariaLabel='文件名'
+    input.placeholder='未命名'
+    input.title='输入文件名，保存时自动添加 .md'
+    input.maxLength=255
+    input.autocomplete='off'
+    input.spellcheck=false
+    input.value=start.draftName||''
+    input.onkeydown=event=>{
+      if(event.isComposing || event.keyCode===229 || event.key!=='Enter') return
+      event.preventDefault()
+      focus()
+    }
+    name.append(input)
+  }
   const status=el('span','','edit-state')
   status.role='status'
-  name.append(icon('FileText',16),title,status)
+  name.append(status)
   const group=el('div','','edit-modes')
   group.role='group'
   group.ariaLabel='显示方式'

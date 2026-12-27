@@ -10,9 +10,7 @@
 #sidebar .nav .launch button{flex:1;min-width:0;color:var(--secondary)}
 #sidebar .nav .launch button{color:var(--ink);font-weight:550}
 #sidebar .nav .launch svg,#sidebar .nav button:hover svg{color:var(--accent)}
-.tree-root .folder-star{position:absolute;right:25px;width:20px;height:22px;opacity:0}
-.tree-root:is(:hover,:focus-within) .folder-star,.tree-root .folder-star[aria-pressed=true]{opacity:1}
-.tree-root:is(:hover,:focus-within) .tree-folder,.tree-root:has([aria-pressed=true]) .tree-folder{padding-right:46px}
+.tree-root .folder-star{position:absolute;right:25px;width:20px;height:22px}
 :is(.folder-star,[data-action=star])[aria-pressed=true] svg,.pinned button:first-child svg{fill:currentColor;color:var(--gold)}
 header [data-action=star]{margin-left:-12px;color:var(--dim);width:27px}
 header [aria-pressed=true]{color:var(--accent)}

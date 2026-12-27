@@ -1,4 +1,8 @@
 export const markdownExtensions = ['md', 'markdown', 'mdown', 'mkd', 'mkdn', 'mdwn', 'mdtxt']
+export function markdownStem(name:string) {
+  const dot=name.lastIndexOf('.')
+  return dot>0 && markdownExtensions.includes(name.slice(dot+1).toLowerCase()) ? name.slice(0,dot) : name
+}
 export const extensions = [...markdownExtensions,'txt']
 export type Hit = {path:string,snippet?:string,nth?:number,term?:string}
 export type SearchOptions = {scope?:string,allWords?:boolean}
@@ -30,7 +34,7 @@ export type EditFile = {
   ending:'LF'|'CRLF'|'CR', mixed:boolean
 }
 export type EditStart = EditFile & {
-  id:string, text:string, cursor:number, recovered:boolean, conflict:boolean
+  id:string, text:string, cursor:number, draftName?:string, recovered:boolean, conflict:boolean
 }
 export type EditError = {error:string, conflict?:boolean}
 export type ExitMode = 'closeWindow'|'quit'
@@ -38,8 +42,8 @@ export interface ReaderBridge {
   beginEdit(request:EditRequest):Promise<EditStart|EditError|null>
   editChanged(id:string):Promise<boolean>
   editDirty(id:string,dirty:boolean):void
-  editDraft(id:string,text:string|null,cursor:number):Promise<string>
-  saveEdit(id:string,text:string,copy:boolean):Promise<EditFile|EditError|null>
+  editDraft(id:string,text:string|null,cursor:number,draftName?:string):Promise<string>
+  saveEdit(id:string,text:string,copy:boolean,draftName?:string):Promise<EditFile|EditError|null>
   editImage(id:string):Promise<{src:string,alt:string}|EditError|null>
   endEdit(id:string,exit?:ExitMode,keepDraft?:boolean):Promise<string>
   fonts():Promise<string[]>

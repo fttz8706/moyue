@@ -201,9 +201,8 @@ footer button{width:24px;height:24px;margin-left:-8px}
 .tree-folder svg:first-child{color:var(--dim);transition:transform .16s ease}
 .tree-folder[aria-expanded=true] svg:first-child{transform:rotate(90deg)}
 .tree-folder svg:nth-child(2){color:var(--accent);fill:color-mix(in srgb,var(--accent) 10%,transparent)}
-.tree-root .tree-folder{color:var(--ink);font-size:13.5px;font-weight:600;padding-right:27px}
-.tree-root .close-folder{width:22px;height:22px;position:absolute;right:3px;color:var(--dim);opacity:0}
-.tree-root:is(:hover,:focus-within) .close-folder{opacity:1}
+.tree-root .tree-folder{color:var(--ink);font-size:13.5px;font-weight:600}
+.tree-root .close-folder{width:22px;height:22px;position:absolute;right:3px;color:var(--dim)}
 .tree-hint{font-size:12px;color:var(--dim);padding:5px 5px 7px calc(min(var(--level)*14px,26%) + 40px)}
 @media(max-width:870px){
   #folders{padding-left:8px;padding-right:3px}
