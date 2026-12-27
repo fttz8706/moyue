@@ -1,8 +1,61 @@
-# 墨阅 2.4.0 测试记录
+# 墨阅 2.5.0 测试记录
 
 测试使用 Ubuntu 24.04 x86-64、Node.js 22.24.0、Electron 42.11.18、Xvfb 和 Playwright。桌面用例实际启动 Electron，使用独立用户目录及临时文件。为了适配虚拟环境，Linux 测试进程带有 `--no-sandbox`。交付的 macOS 应用未加入这个启动参数。
 
-## 2.4 新建、编辑与文件安全
+## 2.5 双语版
+
+严格类型检查和生产构建通过，82 项单元测试全部通过，无跳过或取消。用 `npm ci --offline --ignore-scripts` 在独立目录安装依赖，171 个包的版本均与锁文件和当前构建环境一致。`npm audit --package-lock-only` 本次报告的已知漏洞为 0。
+
+Apple 芯片和 Intel 两个 ZIP 中的 `app.asar` 逐字节相同，包内 `dist` 的 251 个文件与生产构建一致。每个包检查了 16 个 Mach-O 的架构、签名分页摘要、14 个符号链接、应用和扩展标识、英文及简体中文资源。两份安装包内的 Quick Look 脚本分别执行通过。核验覆盖 ASAR 中的长文统计线程，测试从包内加载该线程进行统计。
+
+固定种子的附加比对通过 5,000 次搜索位置验证、2,500 次字素计数验证和 3 份超过 25 万字符的 Markdown 分段与整篇解析对照。另在隔离的构建副本中模拟启用 Mac 文本服务，关闭 Linux 词典请求，验证查词调用时保留选区、拼写开关同步与代码排除。3 个模拟场景单列，未计入安装包桌面测试。
+
+### 安装包桌面回归
+
+从 Apple 芯片版应用包取出 `app.asar`，在本机 Electron 中运行。随后从最终交付的两份 ZIP 各取出内层文件，逐字节核对与被测代码一致。应用代码的 SHA-256 为 `87e278f2bfd0e1a676c8eec5d2e54ca170bc382c8386715fb5e2e6de4322ca93`。
+
+| 组别 | 通过场景 |
+| --- | ---: |
+| 中文阅读、文件夹、工作区、字体、长文和主页 | 70 |
+| 编辑、输入、读写切换、异常恢复和大文件 | 47 |
+| 英文读写、文件搜索、切换语言、窗口状态、布局和长文 | 35 |
+| 2.2.0、2.3.0、2.4.0 分别升级 | 12 |
+| 使用 2.4.0 实际资料和草稿升级后切换语言 | 9 |
+| 独立用户环境下的应用名称和默认存储路径 | 2 |
+| **合计** | **175** |
+
+按执行场景计数，包含同一流程在不同旧版本和不同设置下的复测。Linux 桌面测试使用独立配置、真实临时文件和剪贴板，脚本控制系统文件选择面板的返回值。中途宿主进程曾中断一次打包和语言测试，重新执行后的完整结果通过。两次执行没有重复计数。
+
+### 这次验证了什么
+
+**资料和语言切换**　全新配置按系统偏好选择语言。原位升级保留中文、A4 和旧阅读样式。分别在开启、关闭“启动时恢复”时切换语言，检查活动文档、固定标签、文件夹折叠、左右栏、收藏、书签、阅读位置与草稿。覆盖首页、入门文档、源码、专注模式和停用启动恢复后的切换。旧版恢复测试先验证 2.4.0 自身能正常重开已有资料，再在独立编辑过程中强制结束进程，避免把旧版尚未落盘的资料当成迁移数据。
+
+**写作安全**　检查取消切换、下次启动、撤销延后切换、另存、取消保存、磁盘写入失败、外部变更及异常退出。测试中对比保存前后的 UTF-8 内容，核对文件路径、草稿和应用数据目录。另用独立的 Linux HOME 与 XDG 目录启动，不指定 `--user-data-dir`，检查显示名从墨阅变为 Moyue 时应用和浏览器会话沿用旧目录。
+
+**英文阅读**　涵盖直撇号、弯撇号、连字符、分解重音、扩展汉字、组合表情及纯代码。对比阅读、编辑、预览和选区的统计，核对左右栏独立语言、混排时间以及改变阅读速度后的结果。极长单行会按纯文本统计，分块边界处的复杂 Markdown 和截断选区可能产生近似值。
+
+**找词与导出**　核对大小写、整词、跨行和跨文件、短语和分散关键词、文件夹范围、历史、连字符与驼峰文件名、替换后一键撤销。特地构造链接地址和正文包含相同词的文档，核对两个结果在源码中的位置。实际导出 HTML、Markdown 摘录和 PDF，抽查锚点、正文语言、来源、原文和私人批注边界。PDF 的 MediaBox 实测 US Letter 为 612 × 792 pt，A4 为 595.92 × 842.88 pt。使用 pdftotext 验证指定正文存在且未包含私人批注。
+
+**界面**　在 660 × 460、899 和 900 像素分栏临界宽度、深色与暖纸主题、28 px 正文下检查布局。把测试中的英文标签加长约 35%，检查常用控件、键盘焦点、可访问名称、长文件名和长链接。程序自动检查标签无法代替 VoiceOver 听读。
+
+### 开发中发现并修正
+
+- 语言切换会触发界面重新加载。增加切换专用状态，只暂存当前窗口的阅读信息，留在原应用和资料目录。切换前先完成未保存确认，切换本身不写入 Markdown。
+- 旧版 Chromium 可能延迟写入本机存储。切换语言、进入编辑及改动收藏和批注时主动刷新，减少意外中断造成的遗失。尚未写入的内容仍有丢失风险。
+- 缩窄窗口时长文件名会把阅读区挤出窗口，扩展文案也会挤压按钮。为标题加入截断和完整提示，调整窄窗操作区。
+- 单次插入大量多行文字可能触发大量浏览器输入事件。对可取消且未处于输入法组词阶段的大段直接输入，改为一次编辑操作，验证撤销、保存、恢复与文件内容。
+- 长文末尾的重音匹配曾要求遍历全文字素。改为仅处理可能改变源码偏移的字符段，补测大小写扩展和 Unicode 合并互相抵消的情况。
+
+### 2.5 真机待验
+
+安装包内的系统查词和拼写检查暂未开放。模拟的查词调用只能验证选区、事件和选项状态。使用未打包的 macOS 开发版验证下列事项，验收后再决定是否向安装包开放。
+
+1. 分别用美、英、加、澳地区和简体中文系统设置新建测试用户。验证应用专属语言、时制、地区数字、自定义纸张、应用菜单、Finder 名称、Quick Look 与系统面板。
+2. 在中英文界面用 VoiceOver 听读按钮、标签和切换提示，在全屏与分屏之间切换，验证输入法候选和 ⌥ 方向键、⌥ Delete。
+3. 在开发版调用原生查词，检查释义面板显示所选文字。启用拼写检查，切换美式、英式和多语言词典，检查正文建议、确认替换和撤销。检查链接目标、代码、路径、公式及元数据，验证未选择建议时不会改写用户输入。
+4. 在两种 CPU 的 Mac 上完成本文末尾的通用平台验收，尤其留意系统签名、安装、文件权限和旧版升级。
+
+## 2.4 新建、编辑与文件安全（历史记录）
 
 严格类型检查和生产构建通过。Node 单元测试共 67 项，全部通过，无跳过或取消。独立安装后比较了 171 个依赖的版本，均与工作目录和锁文件一致。运行 `npm audit` 时未报告已知漏洞。
 
@@ -195,15 +248,23 @@ Linux Electron 加载本次安装包内的 `app.asar`，共通过 125 个桌面�
 
 ```sh
 export TEST_ASAR="/Applications/墨阅.app/Contents/Resources/app.asar"
-for suite in desktop folders workspace reading scale shelf editor editor-input editor-recovery editor-flow editor-large
+for suite in desktop folders workspace reading scale shelf editor editor-input editor-recovery editor-flow editor-large english english-files english-layout english-large language language-window
 do
   node "tests/$suite.mjs" || exit 1
 done
 ```
 
-`editor-large` 单独验证接近文件大小上限的读写和恢复，需要额外的内存、临时空间和剪贴板。该专项测试不包含在日常 `npm test` 中。升级测试另需保留旧安装包。将 2.2.0 和 2.3.0 分别解压到临时目录，保留上一步的 `TEST_ASAR`，设置下方路径后运行。
+`npm run test:large` 包括 `editor-large` 和 `english-large`，分别验证文件上限附近的读写恢复和英文长文的后台统计，需要额外的内存、临时空间和剪贴板。这两组专项测试独立于日常 `npm test`。另用 `node --import tsx tests/unicode-stress.mjs` 复现固定种子的 Unicode 随机比对和三篇长文的一致性测试。Linux 上设置 `MOYUE_PDF_TEXT=1` 可调用 Poppler 的 `pdftotext` 额外检查英文 PDF 的内容。升级测试另需保留旧安装包。将 2.2.0、2.3.0、2.4.0 分别解压到临时目录，保留上一步的 `TEST_ASAR`，设置下方路径后运行。
 
 ```sh
 TEST_LEGACY_ASAR="/tmp/moyue-2.2.0/墨阅.app/Contents/Resources/app.asar" node tests/upgrade.mjs
 TEST_LEGACY_VERSION=2.3.0 TEST_LEGACY_ASAR="/tmp/moyue-2.3.0/墨阅.app/Contents/Resources/app.asar" node tests/upgrade.mjs
+previous="/tmp/moyue-2.4.0/墨阅.app/Contents/Resources/app.asar"
+TEST_LEGACY_VERSION=2.4.0 TEST_LEGACY_ASAR="$previous" node tests/upgrade.mjs
+TEST_EDITOR_ASAR="$previous" node tests/language.mjs
+if [ "$(uname -s)" = Linux ]; then
+  TEST_EDITOR_ASAR="$previous" node tests/identity.mjs
+fi
 ```
+
+在安装了开发工具的 Mac 上，可用 `unset TEST_ASAR` 和 `npm run build && npm run test:mac-language` 运行开发版接口测试。该测试替换系统释义调用，避免自动把样本交给词典服务。实际弹窗、建议与纠错仍需手动验证。

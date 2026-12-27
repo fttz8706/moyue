@@ -1,3 +1,4 @@
+import {t} from '../shared/i18n'
 import { $,el,control,pop } from './ui'
 import {reveal} from './motion'
 import {prefs} from './appearance'
@@ -54,7 +55,7 @@ function lines(code:HTMLElement) {
 export function enhance(article:HTMLElement,refresh:()=>void) {
   for(const h of article.querySelectorAll<HTMLElement>(':scope > :is(h1,h2,h3,h4,h5,h6)')) {
     if(!h.nextElementSibling) continue
-    const button=control('ChevronDown','折叠或展开章节',()=>{
+    const button=control('ChevronDown',t('折叠或展开章节'),()=>{
       button.ariaExpanded=String(button.ariaExpanded!=='true')
       syncSections(article)
       refresh()
@@ -72,14 +73,14 @@ export function enhance(article:HTMLElement,refresh:()=>void) {
       button.ariaPressed=String(pre.classList.contains(className))
       head.append(button)
     }
-    const numbers=control('ListOrdered','行号',()=>{
+    const numbers=control('ListOrdered',t('行号'),()=>{
       lines(code)
       numbers.ariaPressed=String(pre.classList.toggle('numbered'))
       refresh()
     })
-    const wrap=control('WrapText','自动换行',()=>wrap.ariaPressed=String(pre.classList.toggle('wrapped')))
-    const theme=control('Palette','切换代码配色',()=>theme.ariaPressed=String(pre.classList.toggle('contrast')))
-    const fold=control('ChevronDown','折叠或展开代码',()=>fold.ariaPressed=String(pre.classList.toggle('closed')))
+    const wrap=control('WrapText',t('自动换行'),()=>wrap.ariaPressed=String(pre.classList.toggle('wrapped')))
+    const theme=control('Palette',t('切换代码配色'),()=>theme.ariaPressed=String(pre.classList.toggle('contrast')))
+    const fold=control('ChevronDown',t('折叠或展开代码'),()=>fold.ariaPressed=String(pre.classList.toggle('closed')))
     tool('numbered',numbers);tool('wrapped',wrap);tool('contrast',theme);tool('fold-code',fold)
   }
   const wide=$<HTMLDialogElement>('#wide')
@@ -93,14 +94,14 @@ export function enhance(article:HTMLElement,refresh:()=>void) {
       window.reader.write(cell.textContent || '')
       reveal(cell,[{background:'var(--selected)'},{background:'transparent'}],600)
       const hint=wide.querySelector('span')!
-      hint.textContent='已复制单元格'
-      setTimeout(()=>hint.textContent='点击单元格复制',1100)
+      hint.textContent=t('已复制单元格')
+      setTimeout(()=>hint.textContent=t('点击单元格复制'),1100)
     }
   }
   for(const wrap of article.querySelectorAll<HTMLElement>('.table-scroll')) {
     const box=el('div','','table-box')
     wrap.replaceWith(box)
-    box.append(wrap,control('Maximize','放大表格',()=>{
+    box.append(wrap,control('Maximize',t('放大表格'),()=>{
       target.replaceChildren(wrap.firstElementChild!.cloneNode(true))
       wide.showModal()
       target.scrollTo(0,0)
@@ -126,11 +127,11 @@ export function previews(getView:()=>DocumentView|undefined) {
         try {key=decodeURIComponent(key)} catch {return}
         const element=getView()?.anchors.get(key) || getView()?.anchors.get(key.toLowerCase())
         if(!element) return
-        caption='本文章节'
+        caption=t('本文章节')
         title=element.textContent||''
         snippet=element.nextElementSibling?.textContent?.trim().slice(0,145)||''
       } else if(href && /^https?:/i.test(href)) {
-        try {caption='外部链接';title=new URL(href).hostname;snippet=href.slice(0,120)} catch {return}
+        try {caption=t('外部链接');title=new URL(href).hostname;snippet=href.slice(0,120)} catch {return}
       } else {
         if(!path && !href) return
         const file=await window.reader.excerpt((path||href)!,!!href)

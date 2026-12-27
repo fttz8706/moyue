@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { ReaderBridge } from './shared'
 const reader: ReaderBridge = {
+  locale:ipcRenderer.sendSync('locale'),
+  preferences:(settings,apply)=>ipcRenderer.invoke('preferences',settings,apply),
+  reloadUI:()=>ipcRenderer.send('reload-ui'),
+  lookUp:()=>ipcRenderer.send('look-up'),
   beginEdit: request=>ipcRenderer.invoke('begin-edit',request),
   editChanged: id=>ipcRenderer.invoke('edit-changed',id),
   editDirty: (id,dirty)=>ipcRenderer.send('edit-dirty',id,dirty),
@@ -16,6 +20,7 @@ const reader: ReaderBridge = {
   peek: (path,link,base)=>ipcRenderer.invoke('peek',path,link,base),
   quickLook: path=>ipcRenderer.invoke('peek',path,false,undefined,'quick'),
   saveSession: paths=>ipcRenderer.send('session',paths),
+  flushProfile:()=>ipcRenderer.send('flush-profile'),
   editor: app=>ipcRenderer.invoke('editor',app),
   share: ()=>ipcRenderer.send('share'),
   exportPage: (format,html)=>ipcRenderer.invoke('export-page',format,html),

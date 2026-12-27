@@ -1,3 +1,4 @@
+import {literalMatches,fold,type MatchOptions} from '../shared/matches'
 import {basename,join} from 'node:path'
 import {watch,type FSWatcher} from 'node:fs'
 import {realpath} from 'node:fs/promises'
@@ -10,6 +11,10 @@ import type {Hit} from './shared'
 function rank(lower:string,key:string,letters:string) {
   const at=lower.indexOf(key)
   if(at>=0) return at ? 100+at : 0
+  if(/[\s_\-]/.test(key) || /[\s_\-]/.test(lower)) {
+    const joined=compact(lower).indexOf(letters)
+    if(joined>=0) return 180+joined
+  }
   let cursor=-1,gaps=0
   for(const c of letters) {
     const i=lower.indexOf(c,cursor+1)
@@ -19,10 +24,11 @@ function rank(lower:string,key:string,letters:string) {
   }
   return 500+gaps
 }
-const normalize=(value:string)=>value.normalize('NFC').toLowerCase()
+const normalize=(value:string)=>fold(value)
+const compact=(key:string)=>key.replace(/[\s_\-]+/g,'')||key
 export function score(name:string,query:string) {
   const key=normalize(query)
-  return rank(normalize(name),key,key.replaceAll(' ',''))
+  return rank(normalize(name),key,compact(key))
 }
 
 type FileRow={path:string,name:string,watched:boolean,filter?:Uint32Array,initials?:string}
@@ -37,7 +43,7 @@ const maxAge=90_000
 async function matchNames(rows:FileRow[],key:string,stop:Stop) {
   const results:Ranked[]=[]
   const query=normalize(key)
-  const letters=query.replaceAll(' ','')
+  const letters=compact(query)
   const words=query.split(/\s+/)
   const useInitials=words.some(s=>/^[a-z][a-z0-9]*$/.test(s))
   const han=/\p{Script=Han}/u
@@ -89,14 +95,14 @@ async function matchNames(rows:FileRow[],key:string,stop:Stop) {
   return results.sort((a,b)=>a.rank-b.rank).slice(0,limit)
 }
 
-function appendHits(hits:Hit[],path:string,text:string,lower:string,key:string,multi:boolean) {
+function appendHits(hits:Hit[],path:string,text:string,normalized:string,key:string,multi:boolean,options:MatchOptions) {
   let nth=0,last=-1,count=0
-  for(let i=lower.indexOf(key);i!==-1;i=lower.indexOf(key,i+key.length)) {
-    if(i>last) {
-      const start=text.lastIndexOf('\n',i)+1
-      last=text.indexOf('\n',i)
+  for(const {from,to} of literalMatches(text,key,options,normalized)) {
+    if(from>last) {
+      const start=text.lastIndexOf('\n',from)+1
+      last=text.indexOf('\n',from)
       if(last<0) last=text.length
-      const snippet=text.slice(Math.max(start,i-38),Math.min(last,i+key.length+78)).trim()
+      const snippet=text.slice(Math.max(start,from-38),Math.min(last,to+78)).trim()
       hits.push(multi?{path,snippet,nth,term:key}:{path,snippet,nth})
       if(++count===5 || hits.length>=limit || last===text.length) break
     }
@@ -190,19 +196,19 @@ export class SearchIndex {
     return rows
   }
 
-  async run(roots:string[],known:string[],query:string,body:boolean,stop:Stop,allWords=false) {
-    const key=query.trim().slice(0,200).toLowerCase()
+  async run(roots:string[],known:string[],query:string,body:boolean,stop:Stop,allWords=false,options:MatchOptions={}) {
+    const key=fold(query.trim().slice(0,200),options.matchCase)
     if(stop()) return []
     const catalog=await this.list(roots,stop)
     if(stop()) return []
-    if(!catalog) return search(roots,known,query,body,stop,allWords)
+    if(!catalog) return search(roots,known,query,body,stop,allWords,options)
     // Opening a hit reorders recent documents. Keep filters for all other files.
     const first=new Set(known.filter(isMarkdown))
     const head=[...first].map(path=>this.byPath.get(path)??{path,name:normalize(basename(path)),watched:false})
     const rows:FileRow[]=first.size ? [...head,...catalog.filter(row=>!first.has(row.path))] : catalog
     if(!body || !key) return matchNames(rows,key,stop)
     const terms=allWords?[...new Set(key.split(/\s+/))]:[key]
-    const version=this.revision,hits:Hit[]=[],checks=terms.flatMap(probes)
+    const version=this.revision,hits:Hit[]=[],checks=terms.flatMap(term=>probes(fold(term)))
     let slice=performance.now()
     for(const row of rows) {
       if(stop()) return []
@@ -218,27 +224,27 @@ export class SearchIndex {
         const result=this.read(row.path)
         text=typeof result==='string'?result:await result
       } catch {continue}
-      const lower=text.toLowerCase()
+      const normalized=fold(text,options.matchCase)
       if(row.watched && !row.filter && this.bytes<maxBytes && version===this.revision) {
-        const filter=signature(lower)
+        const filter=signature(options.matchCase?fold(normalized):normalized)
         if(filter && this.bytes+filter.byteLength<=maxBytes) {
           row.filter=filter
           this.bytes+=filter.byteLength
         }
       }
-      if(terms.length===1 || terms.every(term=>lower.includes(term)))
-        appendHits(hits,row.path,text,lower,terms[0],key!==terms[0])
+      if(terms.length===1 || terms.every(term=>!literalMatches(text,term,options,normalized).next().done))
+        appendHits(hits,row.path,text,normalized,terms[0],key!==terms[0],options)
       if(hits.length>=limit) break
     }
     if(stop()) return []
     // Don't mix results from two generations during an external write.
-    if(version!==this.revision) return search(roots,known,query,body,stop,allWords)
+    if(version!==this.revision) return search(roots,known,query,body,stop,allWords,options)
     return hits
   }
 }
 
 // Stateless asynchronous fallback when a worker cannot start.
-export async function search(roots:string[],known:string[],query:string,body:boolean,cancelled:Stop,allWords=false):Promise<Hit[]> {
+export async function search(roots:string[],known:string[],query:string,body:boolean,cancelled:Stop,allWords=false,options:MatchOptions={}):Promise<Hit[]> {
   const index=new SearchIndex(async path=>(await readDocument(path)).text,0)
-  return index.run(roots,known,query,body,cancelled,allWords)
+  return index.run(roots,known,query,body,cancelled,allWords,options)
 }

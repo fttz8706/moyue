@@ -1,12 +1,15 @@
+import {t} from '../shared/i18n'
 import DOMPurify from 'dompurify'
 import Slugger from 'github-slugger'
-import { parseMarkdown, wordCount } from './markdown'
+import {parseMarkdown} from './markdown'
+import {statistics,type Statistics} from '../shared/statistics'
+import {longStatistics} from './prose-parser'
 import { icon, type Icon } from './icons'
 import type { DocumentData } from '../native/shared'
 
 export type Heading = {element: HTMLElement, title: string, level:number}
 export type DocumentView = {
-  headings: Heading[], anchors: Map<string,HTMLElement>, words:number,
+  headings: Heading[], anchors: Map<string,HTMLElement>, stats:Statistics,
   hasMedia:boolean, loaded: Promise<unknown>, dispose: () => void
 }
 
@@ -19,8 +22,8 @@ const allowedAttrs = ('href name id src alt title align colspan rowspan start re
   'disabled class style aria-hidden encoding mathvariant display viewBox preserveAspectRatio d x1 y1 x2 y2 '+
   'stroke stroke-width fill xmlns stretchy accent columnalign scriptlevel displaystyle').split(' ')
 
-export function sanitized(markdown:string,editLines?:number[]) {
-  const html=parseMarkdown(markdown,editLines)
+export function sanitized(markdown:string,editLines?:number[],onCount?:(stats:Statistics)=>void) {
+  const html=parseMarkdown(markdown,editLines,onCount)
   let input:string|DocumentFragment=html
   // For raw HTML and media, parse in an inert template before handing nodes
   // to the sanitizer. Prose can go directly through the same DOMPurify policy,
@@ -65,8 +68,8 @@ async function setImage(img:HTMLImageElement, src:string, path:string, urls:stri
   const error = () => {
     const text = document.createElement('span')
     text.className = 'img-error'
-    text.append(icon('ImageOff',15),img.alt || '图片无法加载')
-    text.title = src.startsWith('data:') ? '图片无法加载' : src
+    text.append(icon('ImageOff',15),img.alt || t('图片无法加载'))
+    text.title = src.startsWith('data:') ? t('图片无法加载') : src
     img.replaceWith(text)
   }
   img.onerror = error
@@ -82,7 +85,7 @@ async function setImage(img:HTMLImageElement, src:string, path:string, urls:stri
   } else if (/^https:\/\//i.test(src)) {
     const button = document.createElement('button')
     button.className = 'load-image'
-    button.append(icon('CloudDownload',16), '加载网络图片' + (img.alt ? ' · '+img.alt : ''))
+    button.append(icon('CloudDownload',16), t('加载网络图片') + (img.alt ? ' · '+img.alt : ''))
     button.title = src
     button.onclick = () => { button.replaceWith(img); img.src = src }
     img.replaceWith(button)
@@ -110,7 +113,7 @@ async function diagram(pre:HTMLElement, code:string, urls:string[], live:()=>boo
     // Display the chart as an image so scripts, embedded links and remote resources stay inert.
     const img = new Image()
     img.className = 'chart'
-    img.alt = 'Mermaid 图表'
+    img.alt = t('Mermaid 图表')
     const url = URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
     urls.push(url)
     img.src = url
@@ -130,10 +133,10 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
   const raw = source || /\.txt$/i.test(file.name)
   const guide=!file.path && !source && !editLines
   const fragment = document.createDocumentFragment()
-  let words = 0
+  let stats=statistics('')
   if (!file.text.trim()) {
     const p = document.createElement('p')
-    p.textContent = editLines?'预览会显示在这里':'这份文档是空的'
+    p.textContent = editLines?t('预览会显示在这里'):t('这份文档是空的')
     p.className = 'empty-doc'
     fragment.append(p)
   } else if (raw) {
@@ -141,20 +144,22 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
     pre.className = 'raw'
     pre.textContent = file.text
     fragment.append(pre)
-    words = wordCount(file.text)
+    try {stats=source && !/\.txt$/i.test(file.name)?longStatistics(file.text):statistics(file.text)}
+    catch {stats=statistics(file.text)}
   } else {
-    fragment.append(sanitized(file.text,editLines))
+    fragment.append(sanitized(file.text,editLines,value=>{stats=value}))
+    if(file.text.startsWith('---') && fragment.firstElementChild?.matches('details'))
+      fragment.firstElementChild.classList.add('doc-property')
     for (const el of fragment.querySelectorAll<HTMLElement>('[id],[name]')) {
       anchors.set(el.id || el.getAttribute('name') || '',el)
       el.removeAttribute('id')
       el.removeAttribute('name')
     }
     for (const el of fragment.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6')) {
-      const title = el.textContent?.trim() || el.querySelector('img')?.alt || '无标题'
+      const title = el.textContent?.trim() || el.querySelector('img')?.alt || t('无标题')
       headings.push({element:el,title,level:Number(el.tagName[1])})
       anchors.set(slugger.slug(title),el)
     }
-    words = wordCount(fragment.textContent ?? '')
     for (const img of fragment.querySelectorAll('img')) {
       const src = img.getAttribute('src') || ''
       img.removeAttribute('src')
@@ -167,8 +172,8 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
       wrap.append(table)
     }
     const labels:Record<string,[string,Icon]> = {
-      TIP:['提示','Lightbulb'],NOTE:['注意','Info'],IMPORTANT:['重要','CircleAlert'],
-      WARNING:['警告','TriangleAlert'],CAUTION:['小心','CircleAlert']
+      TIP:[t('提示'),'Lightbulb'],NOTE:[t('注意'),'Info'],IMPORTANT:[t('重要'),'CircleAlert'],
+      WARNING:[t('警告'),'TriangleAlert'],CAUTION:[t('小心'),'CircleAlert']
     }
     for (const title of fragment.querySelectorAll('.markdown-alert-title')) {
       const text = title.textContent?.trim().toUpperCase() || ''
@@ -180,14 +185,14 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
       const head = document.createElement('div')
       head.className = 'code-head'
       const button = document.createElement('button')
-      button.title = '复制代码'
-      button.setAttribute('aria-label','复制代码')
+      button.title = t('复制代码')
+      button.setAttribute('aria-label',t('复制代码'))
       button.append(icon('Copy',15))
       button.onclick = () => {
         window.reader.write(code.textContent || '')
         button.classList.add('done')
         button.replaceChildren(icon('Check',15))
-        toast('代码已复制')
+        toast(t('代码已复制'))
         setTimeout(() => {button.classList.remove('done'); button.replaceChildren(icon('Copy',15))},1400)
       }
       head.append(lang,button)
@@ -195,9 +200,13 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
       if (lang.toLowerCase() === 'mermaid') tasks.push(diagram(pre,code.textContent || '',urls,live))
     }
   }
+  if(raw) article.dataset.source=/\.txt$/i.test(file.name)?'text':'markdown'
+  else delete article.dataset.source
+  article.lang=stats.language
+  article.dataset.language=stats.language
   article.replaceChildren(fragment)
   article.classList.toggle('guide',guide)
-  return {headings,anchors,words,hasMedia:!!tasks.length,loaded:Promise.allSettled(tasks),dispose:() => {
+  return {headings,anchors,stats,hasMedia:!!tasks.length,loaded:Promise.allSettled(tasks),dispose:() => {
     alive = false
     urls.forEach(url => URL.revokeObjectURL(url))
   }}

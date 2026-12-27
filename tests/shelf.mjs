@@ -1,3 +1,4 @@
+import {localizeProfile} from './locale-fixture.mjs'
 import assert from 'node:assert/strict'
 import { _electron } from 'playwright-core'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, utimes, writeFile, copyFile } from 'node:fs/promises'
@@ -38,6 +39,7 @@ async function launch(path) {
   const args=[process.env.TEST_ASAR||'.','--user-data-dir='+profile]
   if(process.platform==='linux')args.push('--no-sandbox','--disable-gpu')
   if(path)args.push(path)
+  await localizeProfile(args)
   app=await _electron.launch({args,timeout:Math.max(60000,timeout)})
   p=await app.firstWindow()
   p.setDefaultTimeout(timeout)

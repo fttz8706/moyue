@@ -1,13 +1,16 @@
+import {t,locale} from '../../shared/i18n'
+import {savePreference} from '../preferences'
+import {editorSpelling} from './spelling'
 import './style.css'
 import {EditorState, type TransactionSpec} from '@codemirror/state'
 import {EditorView, keymap, placeholder} from '@codemirror/view'
-import {defaultKeymap,history,historyKeymap,indentLess,indentMore,indentWithTab,redo,undo} from '@codemirror/commands'
+import {defaultKeymap,history,historyKeymap,isolateHistory,indentLess,indentMore,indentWithTab,redo,undo} from '@codemirror/commands'
 import {HighlightStyle,indentUnit,syntaxHighlighting} from '@codemirror/language'
 import {markdown,deleteMarkupBackward,insertNewlineContinueMarkupCommand} from '@codemirror/lang-markdown'
 import {GFM} from '@lezer/markdown'
 import {tags} from '@lezer/highlight'
 import {appearance,changeSize} from '../appearance'
-import {wordCount} from '../markdown'
+import {editorCounts} from './counts'
 import {icon,mountIcons} from '../icons'
 import {control,el} from '../ui'
 import {dismissPopup,linkDialog,popup,tableDialog} from './dialog'
@@ -34,7 +37,7 @@ const colors=HighlightStyle.define([
   {tag:tags.comment,class:'md-comment'}
 ])
 const commands:Record<string,Command>={
-  KeyN:'new',KeyE:'edit',KeyO:'open',KeyW:'closeTab',KeyS:'save','shift-KeyS':'saveAs',
+  Comma:'settings',KeyN:'new',KeyE:'edit',KeyO:'open',KeyW:'closeTab',KeyS:'save','shift-KeyS':'saveAs',
   KeyF:'find','alt-KeyF':'replace',KeyG:'next','shift-KeyG':'prev',KeyZ:'undo','shift-KeyZ':'redo',
   KeyY:'redo','alt-KeyS':'split',Equal:'larger','shift-Equal':'larger',Minus:'smaller',Digit0:'resetSize',
   'shift-KeyW':'closeWindow'
@@ -50,11 +53,11 @@ export function createComposer(start:EditStart,hooks:Hooks) {
   const {signal}=lifetime
   const root=el('section')
   root.id='writing'
-  root.ariaLabel='Markdown 编辑器'
+  root.ariaLabel=t('Markdown 编辑器')
   const top=el('div','','edit-top drag')
-  const back=control('ChevronLeft','结束编辑  ⌘E',()=>void session.finish(),17)
+  const back=control('ChevronLeft',t('结束编辑  ⌘E'),()=>void session.finish(),17)
   back.id='edit-done'
-  back.append('返回')
+  back.append(t('返回'))
   const name=el('div','','edit-title')
   const title=el('bdi',start.name,'edit-name')
   const status=el('span','','edit-state')
@@ -62,9 +65,9 @@ export function createComposer(start:EditStart,hooks:Hooks) {
   name.append(icon('FileText',16),title,status)
   const group=el('div','','edit-modes')
   group.role='group'
-  group.ariaLabel='显示方式'
+  group.ariaLabel=t('显示方式')
   const modes=new Map<Layout,HTMLButtonElement>()
-  for(const [id,glyph,text] of [['source','Pencil','编辑'],['both','Columns2','分栏'],['preview','Eye','预览']] as const) {
+  for(const [id,glyph,text] of [['source','Pencil',t('编辑')],['both','Columns2',t('分栏')],['preview','Eye',t('预览')]] as const) {
     const button=control(glyph,text,()=>setMode(id),15)
     button.append(el('span',text))
     button.dataset.layout=id
@@ -72,7 +75,7 @@ export function createComposer(start:EditStart,hooks:Hooks) {
     modes.set(id,button)
   }
   const aa=el('button','Aa','aa')
-  aa.ariaLabel='字体与显示'
+  aa.ariaLabel=t('字体与显示')
   aa.title=aa.ariaLabel
   popup(root,aa,'edit-appearance',()=>{
     const panel=el('div','','appearance')
@@ -81,15 +84,15 @@ export function createComposer(start:EditStart,hooks:Hooks) {
     panel.addEventListener('click',()=>{view.requestMeasure();preview.relayout()})
     return panel
   })
-  const save=el('button','保存','write-primary')
+  const save=el('button',t('保存'),'write-primary')
   save.id='edit-save'
-  save.title='保存  ⌘S'
+  save.title=t('保存  ⌘S')
   save.onclick=()=>void session.save()
-  const more=control('ChevronDown','更多保存选项',()=>{},14)
+  const more=control('ChevronDown',t('更多保存选项'),()=>{},14)
   more.id='edit-save-more'
   popup(root,more,'edit-save-menu',()=>{
     const panel=el('div')
-    const copy=el('button','另存为…')
+    const copy=el('button',t('另存为…'))
     copy.id='edit-copy'
     copy.append(el('kbd','⇧⌘S'))
     copy.onclick=()=>{dismissPopup(root);void session.save(true)}
@@ -105,12 +108,13 @@ export function createComposer(start:EditStart,hooks:Hooks) {
   notice.hidden=true
   const panes=el('div','','edit-panes')
   const source=el('div','','edit-source')
+  source.lang='und'
   const pane=el('div','','edit-preview')
-  pane.ariaLabel='Markdown 预览'
+  pane.ariaLabel=t('Markdown 预览')
   pane.tabIndex=0
   panes.append(source,pane)
   const footer=el('div','','edit-footer')
-  const location=el('span'),stats=el('span')
+  const location=el('span'),stats=el('button','','word-count')
   footer.append(location,stats,el('span','','edit-hint'),el('span','','edit-encoding'))
   root.append(top,toolbar.bar,notice,panes,footer)
   document.body.append(root)
@@ -122,33 +126,31 @@ export function createComposer(start:EditStart,hooks:Hooks) {
   let layout:Layout=preferred
   let session:ReturnType<typeof editSession>
   let preview:ReturnType<typeof livePreview>
-  let counting=0,picking=false
-  function recount() {
-    const text=view.state.doc.toString()
-    stats.textContent=wordCount(text).toLocaleString('zh-CN')+' 字'
-  }
+  let picking=false
+  let counts:ReturnType<typeof editorCounts>
   function position(state:EditorState) {
     const range=state.selection.main
     const line=state.doc.lineAt(range.head)
     const col=range.head-line.from
     const length=col<20000?Array.from(state.doc.sliceString(line.from,range.head)).length:col
-    const selected=range.empty?'':'  ·  已选 '+(range.to-range.from).toLocaleString('zh-CN')
-    location.textContent='行 '+line.number+'，列 '+(length+1)+selected
+    location.textContent=t('行 ')+line.number+t('，列 ')+(length+1)
     toolbar.refresh(state)
   }
 
   let initial=start.recovered?start.cursor:Math.floor(start.text.length*(hooks.position||0))
   // A reading progress ratio can land inside an emoji or surrogate pair.
   if(initial>0 && /[\uDC00-\uDFFF]/.test(start.text.charAt(initial))) initial--
+  const spelling=editorSpelling(locale.textServices && start.text.length<=1000000)
   const view=new EditorView({
     parent:source,
     state:EditorState.create({
       doc:start.text,selection:{anchor:Math.min(start.text.length,initial)},
       extensions:[
         EditorView.lineWrapping,EditorState.tabSize.of(2),indentUnit.of('  '),
-        EditorView.contentAttributes.of({'aria-label':'Markdown 原文',lang:'zh-CN',spellcheck:'false',
+        spelling.extension(locale.spellcheck),
+        EditorView.contentAttributes.of({'aria-label':t('Markdown 原文'),
           autocapitalize:'off',autocorrect:'off','aria-multiline':'true'}),
-        placeholder('开始写作，输入 # 和空格设置标题'),
+        placeholder(t('开始写作，输入 # 和空格设置标题')),
         history(),findExtension,
         start.text.length>1000000?[]:[
           markdown({extensions:GFM,addKeymap:false,completeHTMLTags:false,pasteURLAsLink:false}),
@@ -168,7 +170,7 @@ export function createComposer(start:EditStart,hooks:Hooks) {
           if(!tr.docChanged) return true
           if(session?.readOnly()) return false
           if(tr.newDoc.length>24*1024*1024) {
-            queueMicrotask(()=>hooks.toast('内容过长，本次输入未插入'))
+            queueMicrotask(()=>hooks.toast(t('内容过长，本次输入未插入')))
             return false
           }
           return true
@@ -177,17 +179,31 @@ export function createComposer(start:EditStart,hooks:Hooks) {
           if(update.docChanged) {
             session.change()
             preview.schedule()
-            clearTimeout(counting)
-            counting=window.setTimeout(recount,350)
           }
-          if(update.docChanged || update.selectionSet) position(update.state)
+          if(update.docChanged || update.selectionSet) {
+            position(update.state)
+            counts?.schedule(update.docChanged)
+          }
         })
       ]
     })
   })
+  // Text expansion tools and accessibility input can deliver a whole page
+  // as one insertText. Avoid letting Chromium build thousands of DOM lines
+  // before the virtual editor sees it. Ordinary typing, dictation corrections,
+  // composition and clipboard paste stay on their native paths.
+  view.contentDOM.addEventListener('beforeinput',event=>{
+    if(event.inputType!=='insertText' || !event.data || event.data.length<4096 ||
+       event.defaultPrevented || !event.cancelable || event.isComposing || view.composing) return
+    if(event.getTargetRanges().length) return
+    event.preventDefault()
+    view.dispatch(view.state.replaceSelection(event.data),{
+      scrollIntoView:true,userEvent:'input.type',annotations:isolateHistory.of('full')
+    })
+  },{signal,capture:true})
+  document.addEventListener('moyue-spelling',()=>spelling.set(view,locale.spellcheck),{signal})
   function destroy() {
     lifetime.abort()
-    clearTimeout(counting)
     view.destroy()
     root.remove()
   }
@@ -217,6 +233,7 @@ export function createComposer(start:EditStart,hooks:Hooks) {
     pane.hidden=layout==='source'
     if(layout==='preview') dismissFind(view)
     preview.show()
+    counts?.schedule()
     view.requestMeasure()
     if(layout==='preview') pane.scrollTop=at*(pane.scrollHeight-pane.clientHeight)
     else if(old==='preview') view.scrollDOM.scrollTop=at*(view.scrollDOM.scrollHeight-view.scrollDOM.clientHeight)
@@ -260,13 +277,13 @@ export function createComposer(start:EditStart,hooks:Hooks) {
           else if(result && view.state.doc===state.doc)
             apply(makeLink(state,state.sliceDoc(from,to)||result.alt,result.src,true))
         } else if(tool==='link') {
-          if(to-from>8192) {hooks.toast('请选择较短的链接文字');return}
+          if(to-from>8192) {hooks.toast(t('请选择较短的链接文字'));return}
           const values=await linkDialog(root,state.sliceDoc(from,to))
           if(values) apply(makeLink(state,values[0],values[1]))
         } else {
           const selected=state.sliceDoc(from,to)
           if(selected.length>200000 || selected.split('\n').length>201 || selected.split('\n').some(row=>row.split('\t').length>20)) {
-            hooks.toast('表格最多支持 20 列、200 行正文，请缩小选区')
+            hooks.toast(t('表格最多支持 20 列、200 行正文，请缩小选区'))
             return
           }
           const values=await tableDialog(root,selected)
@@ -275,7 +292,7 @@ export function createComposer(start:EditStart,hooks:Hooks) {
             if(spec) apply(spec)
           }
         }
-      } catch {hooks.toast('未能插入，请重试')}
+      } catch {hooks.toast(t('未能插入，请重试'))}
       finally {picking=false}
     } else apply(format(state,tool))
     if(!signal.aborted && !session.locked()) view.focus()
@@ -292,7 +309,7 @@ export function createComposer(start:EditStart,hooks:Hooks) {
     const modal=root.querySelector<HTMLDialogElement>('dialog[open]')
     if(modal) {if(cmd==='closeTab') modal.close();return}
     if(view.composing || picking) {
-      if(view.composing) hooks.toast('请先完成当前文字输入')
+      if(view.composing) hooks.toast(t('请先完成当前文字输入'))
       return
     }
     switch(cmd) {
@@ -309,13 +326,17 @@ export function createComposer(start:EditStart,hooks:Hooks) {
         preview.relayout()
         break
       case 'split': setMode(layout==='source'?wide.matches?'both':'preview':'source');break
-      case 'settings':case 'appearance':aa.click();break
+      case 'spelling':
+        if(locale.textServices && !await savePreference({spellcheck:!locale.spellcheck}))
+          hooks.toast(t('无法保存设置，请检查本机存储权限'))
+        break
+      case 'appearance':aa.click();break
     }
   }
   window.addEventListener('keydown',event=>{
     if(event.isComposing || event.keyCode===229 || root.querySelector('dialog[open]')) return
     if(event.key==='Escape') {
-      if(root.querySelector(':popover-open')) return
+      if(document.querySelector('#menu:not([hidden])') || root.querySelector(':popover-open')) return
       if(dismissFind(view)) {event.preventDefault();view.focus()}
       else if(layout==='preview') setMode(preferred,false)
       return
@@ -324,7 +345,7 @@ export function createComposer(start:EditStart,hooks:Hooks) {
     if(!event.metaKey && (!event.ctrlKey || navigator.platform.startsWith('Mac'))) return
     const key=(event.altKey?'alt-':'')+(event.shiftKey?'shift-':'')+event.code
     const cmd=commands[key]
-    if(cmd==='new' || cmd==='open') {
+    if(cmd==='new' || cmd==='open' || cmd==='settings') {
       event.preventDefault()
       event.stopPropagation()
       void hooks.command(cmd)
@@ -349,6 +370,6 @@ export function createComposer(start:EditStart,hooks:Hooks) {
   setMode(preferred,false)
   if(initial) view.dispatch({effects:EditorView.scrollIntoView(initial,{y:'center'})})
   position(view.state)
-  recount()
+  counts=editorCounts(stats,view,pane,preview.stats,signal)
   return {command,finish:session.finish,changed:session.check}
 }

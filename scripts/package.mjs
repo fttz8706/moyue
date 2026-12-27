@@ -1,3 +1,4 @@
+import {bundleLanguages,localizeBundle} from './languages.mjs'
 import {quicklook} from './quicklook.mjs'
 import { packager } from '@electron/packager'
 import sharp from 'sharp'
@@ -39,7 +40,7 @@ for (const arch of architectures) {
     appBundleId:'app.moyue.reader', appCategoryType:'public.app-category.productivity',
     out:resolve('.build/packages'), overwrite:true,asar:true,prune:false,osxSign:false,
     extendInfo:{
-      CFBundleDevelopmentRegion:'zh_CN',
+      ...bundleLanguages,
       CFBundleDocumentTypes:[
         {CFBundleTypeName:'Markdown',CFBundleTypeRole:'Editor',LSHandlerRank:'Alternate',CFBundleTypeExtensions:md,LSItemContentTypes:['net.daringfireball.markdown']},
         {CFBundleTypeName:'Folder',CFBundleTypeRole:'Viewer',LSHandlerRank:'Alternate',LSItemContentTypes:['public.folder']},
@@ -56,6 +57,7 @@ for (const arch of architectures) {
   for (const license of ['LICENSE','LICENSES.chromium.html']) {
     await copyFile(join(dir,license),join(path,'Contents','Resources',license))
   }
+  await localizeBundle(join(path,'Contents','Resources'))
   await quicklook(path,arch,version)
   if (process.platform==='darwin') {
     execFileSync('codesign',['--force','--deep','--sign','-',path],{stdio:'inherit'})

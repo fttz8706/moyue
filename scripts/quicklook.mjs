@@ -1,3 +1,4 @@
+import {bundleLanguages,localizeBundle} from './languages.mjs'
 import { build } from 'esbuild'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
@@ -21,13 +22,14 @@ export async function quicklook(root,arch,version) {
   const plistData=plist.build({
     CFBundleExecutable:'MoyuePreview',CFBundlePackageType:'XPC!',CFBundleInfoDictionaryVersion:'6.0',
     CFBundleIdentifier:'app.moyue.reader.preview',CFBundleName:'墨阅预览',CFBundleShortVersionString:version,
-    CFBundleVersion:version,LSMinimumSystemVersion:'12.0',CFBundleDevelopmentRegion:'zh_CN',
+    CFBundleVersion:version,LSMinimumSystemVersion:'12.0',CFBundleDisplayName:'墨阅预览',...bundleLanguages,
     NSExtension:{NSExtensionPointIdentifier:'com.apple.quicklook.preview',NSExtensionPrincipalClass:'MoyuePreview',
       NSExtensionAttributes:{QLSupportedContentTypes:['net.daringfireball.markdown'],QLIsDataBasedPreview:true}}
   })
   await writeFile(join(ext,'Info.plist'),plistData)
   await build({entryPoints:['quicklook/preview.js'],outfile:join(ext,'Resources','preview.js'),bundle:true,
     minify:true,format:'iife',target:'safari15',footer:{js:'globalThis.result;'}})
+  await localizeBundle(join(ext,'Resources'),true)
   const flags=['-fblocks','-fobjc-arc','-fapplication-extension','-Oz','quicklook/Preview.m','-o',bin]
   if(process.platform==='darwin') {
     execFileSync('xcrun',['clang','-arch',arch==='arm64'?'arm64':'x86_64','-mmacosx-version-min=12.0',

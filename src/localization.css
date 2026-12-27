@@ -1,0 +1,95 @@
+/* Language, reading speed and paper are independent of document content. */
+#menu.floating.settings{width:332px;max-height:min(610px,calc(100dvh - 70px));z-index:8}
+#menu.settings .section-name{display:block;color:var(--dim);font-size:12px;padding:2px 6px 5px}
+#menu.settings .choice-row{padding-block:5px}
+.pending-language{display:flex;align-items:center;justify-content:space-between;padding:0 4px 4px 6px;color:var(--dim);font-size:12px}
+.pending-language button{font-size:12px;padding:4px;color:var(--accent)}
+.choice-row select{font:inherit;font-size:13px;color:var(--ink);padding:4px 8px;max-width:165px;border-radius:7px;background:var(--soft);border:1px solid var(--hair)}
+.choice-row select:focus-visible,.settings input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+dialog#language-confirm.sheet{width:min(440px,88vw);text-align:center;padding:24px;border-radius:18px;background:var(--panel)}
+#language-confirm h2{font-size:18px;margin:14px 0 6px;font-weight:620}
+#language-confirm strong{color:var(--accent);font-size:14px;font-weight:550}
+#language-confirm p{font-size:13.5px;line-height:1.6;color:var(--secondary);margin:12px 4px 22px;text-wrap:balance}
+#language-confirm .root-actions button{padding-inline:10px;flex:auto}
+#language-confirm [data-switch=apply]{background:var(--accent);color:var(--paper)}
+html[lang=en] #menu:not(.settings,.recent,.appearance){width:286px}
+html[lang=en] #sidebar .nav .library button{gap:4px;padding-inline:1px}
+html[lang=en] #sidebar .nav :is(.library,.launch) button{flex:1 1 auto;width:auto}
+html[lang=en] #sidebar .nav .launch button{gap:4px}
+@media(max-width:1050px){
+  html[lang=en] #sidebar .nav .library svg{display:none}
+  html[lang=en] #sidebar .nav .library{margin-top:3px}
+}
+@media(max-width:870px){
+  html[lang=en] #sidebar .nav .launch button{flex-direction:column;gap:3px;height:42px;padding:2px}
+}
+@media(max-height:680px){
+  html[lang=en] #sidebar:has(#folder-panel:not([hidden])) .nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  html[lang=en] #sidebar:has(#folder-panel:not([hidden])) .nav .quick{grid-column:span 2}
+  html[lang=en] #sidebar:has(#folder-panel:not([hidden])) .nav :is(.launch,.library){width:auto;margin:0;display:flex}
+  html[lang=en] #sidebar:has(#folder-panel:not([hidden])) .nav :is(.launch,.library) button{flex:1;gap:0;height:30px;padding:0}
+}
+@media (max-width:1100px) and (min-height:681px){
+  html[lang=en] #sidebar .nav .library button{font-size:12px;gap:3px}
+  html[lang=en] #sidebar .nav .library button svg{width:14px}
+}
+html[lang=en] .home-top time{white-space:nowrap;letter-spacing:0}
+html[lang=en] .home-cover h1{line-height:1.17;letter-spacing:-.02em;font-weight:600;max-width:57%}
+html[lang=en] .home-kicker{letter-spacing:.025em}
+html[lang=en] .font-row .segments button{flex-basis:50px}
+html[lang=en] .font-row #more-fonts{flex:1}
+html[lang=en] .font-picker .menu-title button{font-size:11px}
+html[lang=en] #note[data-kind=translation] .sheet-actions{flex-wrap:wrap;justify-content:flex-end}
+html[lang=en] #note[data-kind=translation] .sheet-actions button:first-child{margin-right:auto}
+html[lang=en] #note[data-kind=translation] .primary{margin-left:0}
+html[lang=en] .split #tabs:empty:after{content:"Getting Started.md"}
+html[lang=en] .guide > h1:first-child::after{content:"M"}
+@container (max-width:670px) {
+  html[lang=en] #home-return:not([hidden])+time{width:0;font-size:0;padding:0;border:0}
+  html[lang=en] .home-top button:not(.aa){padding-inline:5px;gap:4px}
+}
+@container (max-width:520px) {
+  html[lang=en] .home-top time{width:0;font-size:0}
+  html[lang=en] .home-cover h1{max-width:74%}
+  html[lang=en] .cover-sub{max-width:70%}
+  html[lang=en] .home-tabs button span{display:none}
+}
+html[lang=en]{
+  --sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,"Liberation Sans","PingFang SC","Noto Sans CJK SC",sans-serif;
+  --serif:"Iowan Old Style",Georgia,"Liberation Serif","Songti SC","Noto Serif CJK SC",serif
+}
+@media screen {
+  :root[data-layout=en] :is(article,.edit-source),
+  :root[data-layout=auto] :is(article,.edit-source)[data-language=en] {
+    --measure:var(--english-width);
+    --leading:var(--english-leading);
+    letter-spacing:normal;
+    line-break:auto;
+    text-align:left
+  }
+  :root[data-layout=en] article p,
+  :root[data-layout=auto] article[data-language=en] p{margin-block:.94em}
+  :root[data-layout=en] #writing .cm-editor .cm-content,
+  :root[data-layout=auto] #writing .edit-source[data-language=en] .cm-content{letter-spacing:normal}
+}
+footer #count,.word-count{width:auto;margin:0;font-size:inherit;color:inherit;min-width:0;padding:3px 1px;font-variant-numeric:tabular-nums}
+footer>span:first-child{min-width:0}
+.word-count{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.word-count:hover{color:var(--accent)}
+.word-count[aria-pressed=true]{color:var(--accent)}
+.stat-card{width:238px;inset:auto;margin:0;padding:15px 16px 14px;box-shadow:var(--shadow);background:var(--panel);color:var(--ink)}
+.stat-card strong{display:block;font-size:14px;font-weight:600;margin-bottom:9px}
+.stat-card div{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--secondary);margin-block:6px}
+.stat-card b{color:var(--ink);font-weight:550;font-variant-numeric:tabular-nums}
+.stat-card small{display:block;margin-top:12px;padding-top:9px;border-top:1px solid var(--hair);line-height:1.5;color:var(--dim)}
+@media(max-width:950px) {
+  footer{gap:12px;padding-inline:12px}
+  footer span{gap:3px}
+  footer .progress{min-width:22px}
+}
+@media(max-width:800px){
+  footer .progress{display:none}
+  footer>span>svg{display:none}
+  footer #percent{margin-left:auto}
+  .edit-footer .edit-encoding{display:none}
+}

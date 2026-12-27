@@ -1,6 +1,7 @@
+import {literalMatches,type MatchOptions} from '../shared/matches'
+import {t,isEnglish,dateText,itemCount} from '../shared/i18n'
 import { $,el,control,nameOf,read } from './ui'
 import { reveal } from './motion'
-import { prefs } from './appearance'
 import { icon } from './icons'
 import type {Hit} from '../native/shared'
 import type {Mark} from './marks'
@@ -11,8 +12,9 @@ type Mode='quick'|'global'|'stars'|'notes'
 type Row=Hit & {directory?:boolean,mark?:Mark}
 type Tab={path:string,pin:boolean}
 export function library(actions:{
+  restore:boolean,
   open:(path:string)=>Promise<void>, compare:(path:string)=>Promise<void>,
-  locate:(term:string,nth:number)=>void, marks:()=>Mark[], jump:(mark:Mark)=>void,
+  locate:(term:string,nth:number,options:MatchOptions)=>void, marks:()=>Mark[], jump:(mark:Mark)=>void,
   edit:(mark:Mark)=>void, forget:(path:string)=>void, toast:(s:string)=>void,
   scopes:()=>string[],onChange:()=>void
 }) {
@@ -23,7 +25,7 @@ export function library(actions:{
   const hints=$('#hints')
   let mode:Mode='quick',right=false
   let rows:Row[]=[],selected=0,serial=0,busy=0
-  let tabs:Tab[]=prefs.restore ? read('tabs',[]) : []
+  let tabs:Tab[]=actions.restore ? read('tabs',[]) : []
   let stars:Row[]=read('stars',[])
   let later:string[]=read('moyue.later',[])
   const closed:{tab:Tab,index:number}[]=[]
@@ -45,18 +47,18 @@ export function library(actions:{
     const remove=later.includes(path)
     const next=remove?later.filter(p=>p!==path):[path,...later]
     try {localStorage.setItem('moyue.later',JSON.stringify(next))}
-    catch {return actions.toast('本机存储空间不足，未能保存')}
+    catch {return actions.toast(t('本机存储空间不足，未能保存'))}
     later=next
     save()
     actions.onChange()
-    actions.toast(remove?'已移出稍后阅读':'已加入稍后阅读')
+    actions.toast(remove?t('已移出稍后阅读'):t('已加入稍后阅读'))
   }
   const isStar=(p:string)=>stars.some(row=>row.path===p)
   function star(path:string,directory=false) {
     if (!path) return
     const active=isStar(path)
     stars=active ? stars.filter(row=>row.path!==path):[{path,directory},...stars]
-    actions.toast(active?'已取消收藏':'已加入收藏')
+    actions.toast(active?t('已取消收藏'):t('已加入收藏'))
     save()
     updateStars()
     actions.onChange()
@@ -65,7 +67,7 @@ export function library(actions:{
   function updateStars() {
     $('[data-action=star]').hidden=!current
     $('[data-action=star]').ariaPressed=String(isStar(current))
-    $('[data-action=star]').title=isStar(current)?'取消收藏':'收藏文件'
+    $('[data-action=star]').title=isStar(current)?t('取消收藏'):t('收藏文件')
     for(const b of document.querySelectorAll<HTMLElement>('.folder-star')) b.ariaPressed=String(isStar(b.dataset.favorite!))
   }
   async function close(path:string) {
@@ -85,7 +87,7 @@ export function library(actions:{
   }
   async function reopen() {
     const last=closed.shift()
-    if(!last) return actions.toast('没有刚刚关闭的标签页')
+    if(!last) return actions.toast(t('没有刚刚关闭的标签页'))
     await actions.open(last.tab.path)
     const i=tabs.findIndex(t=>t.path===last.tab.path)
     if(current!==last.tab.path || i<0) return
@@ -117,13 +119,13 @@ export function library(actions:{
       if (current===path) cell.setAttribute('aria-current','page')
       const link=el('button',nameOf(path))
       link.onclick=e=>void (e.altKey ? actions.compare(path):actions.open(path))
-      const pinBtn=control('Pin',pin?'取消固定':'固定标签页',()=>{tab.pin=!pin;paint()},13)
+      const pinBtn=control('Pin',pin?t('取消固定'):t('固定标签页'),()=>{tab.pin=!pin;paint()},13)
       if(pin) {
         cell.classList.add('pinned')
         pinBtn.onpointerenter=()=>pinBtn.replaceChildren(icon('PinOff',13))
         pinBtn.onpointerleave=()=>pinBtn.replaceChildren(icon('Pin',13))
       }
-      cell.append(pinBtn,link,control('X','关闭标签页',()=>void close(path),14))
+      cell.append(pinBtn,link,control('X',t('关闭标签页'),()=>void close(path),14))
       cell.onauxclick=e=>{if(e.button===1) void close(path)}
       cell.ondragstart=e=>{drag=path;e.dataTransfer!.setData('application/x-moyue-tab',path)}
       cell.ondragover=e=>{if(drag && drag!==path){e.preventDefault();cell.classList.add('target')}}
@@ -179,7 +181,7 @@ export function library(actions:{
   async function go(other=false) {
     const row=rows[selected]
     if(!row) return
-    const query=input.value.trim()
+    const query=input.value.trim(),options=filters.options()
     filters.save(query)
     dialog.close()
     if((other||right) && document.body.classList.contains('focused')) document.body.classList.remove('focused')
@@ -187,11 +189,11 @@ export function library(actions:{
     await actions.open(row.path)
     if(current!==row.path) return
     if(row.mark) actions.jump(row.mark)
-    else if(row.nth!==undefined) actions.locate(row.term||query,row.nth)
+    else if(row.nth!==undefined) actions.locate(row.term||query,row.nth,options)
   }
   function render() {
     const contentRows=document.createDocumentFragment()
-    const query=input.value.trim().toLowerCase()
+    const query=input.value.trim()
     for (const [index,row] of rows.entries()) {
       const {path,directory,snippet,mark}=row
       const line=el('div','','hit')
@@ -201,50 +203,52 @@ export function library(actions:{
       const parent=path.split('/').slice(-3,-1).join(' / ')
       const first=el('strong',mark?.note||mark?.quote||name)
       const desc=el('small')
-      const content=mark ? name+'　·　'+(mark.note?mark.quote:mark.bookmark?'书签':'高亮') : snippet||parent||'/'
+      const content=mark ? name+'　·　'+(mark.note?mark.quote:mark.bookmark?t('书签'):t('高亮')) : snippet||parent||'/'
       const term=row.term||query
-      const offset=term ? content.toLowerCase().indexOf(term) : -1
-      if(offset>=0) desc.append(content.slice(0,offset),el('mark',content.slice(offset,offset+term.length)),content.slice(offset+term.length))
+      const match=term?literalMatches(content,term,filters.options()).next().value:undefined
+      if(match) desc.append(content.slice(0,match.from),el('mark',content.slice(match.from,match.to)),content.slice(match.to))
       else desc.textContent=content
       text.append(first,desc)
       const glyph=el('i')
       glyph.append(icon(directory?'Folder':mark?.bookmark?'Bookmark':mark?'Highlighter':'FileText',18))
       if(mark && !mark.bookmark) glyph.dataset.color=mark.color
       button.append(glyph,text)
-      if(mark) button.append(el('time',localDate(mark.updated)||'无日期'))
+      if(mark) button.append(el('time',isEnglish() && mark.updated?dateText(mark.updated):localDate(mark.updated)||t('无日期')))
       button.title=path
       button.onclick=e=>{selected=index;void go(e.altKey)}
       line.onmousemove=()=>{if(index!==selected)choose(index,false)}
       line.append(button)
-      if(mark) line.append(control('Pencil','编辑批注',()=>{dialog.close();actions.edit(mark)}))
-      else if(mode==='stars') line.append(control('Star','取消收藏',()=>star(path),16))
-      else if(!right) line.append(control('Columns2','在右侧阅读',()=>{selected=index;void go(true)}))
+      if(mark) line.append(control('Pencil',t('编辑批注'),()=>{dialog.close();actions.edit(mark)}))
+      else if(mode==='stars') line.append(control('Star',t('取消收藏'),()=>star(path),16))
+      else if(!right) line.append(control('Columns2',t('在右侧阅读'),()=>{selected=index;void go(true)}))
       contentRows.append(line)
     }
     if(!rows.length) {
       const empty=el('div','','no-results')
       empty.append(icon(mode==='notes'?'BookMarked':mode==='stars'?'Star':'FileSearch',28),
-        el('strong',query || mode==='notes' && actions.marks().length?'没有找到匹配内容':mode==='global'?'输入关键词搜索正文':mode==='notes'?'选中文字即可高亮或写批注':mode==='stars'?'点文件名旁的星标即可收藏':'打开一个文件夹开始阅读'))
-      if(!query && mode==='quick') {const add=el('button','打开文件夹');add.dataset.action='folder';add.onclick=()=>dialog.close();empty.append(add)}
+        el('strong',query || mode==='notes' && actions.marks().length?t('没有找到匹配内容'):mode==='global'?t('输入关键词搜索正文'):mode==='notes'?t('选中文字即可高亮或写批注'):mode==='stars'?t('点文件名旁的星标即可收藏'):t('打开一个文件夹开始阅读')))
+      if(!query && mode==='quick') {const add=el('button',t('打开文件夹'));add.dataset.action='folder';add.onclick=()=>dialog.close();empty.append(add)}
       contentRows.append(empty)
     }
     list.replaceChildren(contentRows)
     list.scrollTop=0
     choose(0,false)
-    $('#palette .filters span').textContent=rows.length ? rows.length+(rows.length===100 && (mode==='quick'||mode==='global')?'+':'')+' 项':''
+    $('#palette .filters span').textContent=rows.length ?
+      rows.length===100 && (mode==='quick'||mode==='global')?'100+'+t(' 项'):
+      isEnglish()?itemCount(rows.length,'result'):rows.length+t(' 项'):''
     if(mode==='notes') filters.noteTools(rows.map(r=>r.mark!))
-    else hints.textContent=right?'选择右侧文档　　↑ ↓  选择　　 ↵  对照':mode==='global' && filters.options().allWords?'同一文档需包含所有词，按空格分词，回车定位第一个词':'↑ ↓  选择　　 ↵  打开　　 ⌥ ↵  分栏对照'
+    else hints.textContent=right?t('选择右侧文档　　↑ ↓  选择　　 ↵  对照'):mode==='global' && filters.options().allWords?t('同一文档需包含所有词，按空格分词，回车定位第一个词'):t('↑ ↓  选择　　 ↵  打开　　 ⌥ ↵  分栏对照')
   }
   function refresh() {
     const id=++serial
     rows=[]
     clearTimeout(busy)
-    const key=input.value.trim().toLowerCase()
+    const key=input.value.trim()
     filters.showRecent()
     const local=mode==='stars'||mode==='notes'
     if(local || !key && mode==='global') window.reader.cancelSearch()
     if(local) {
-      rows=mode==='stars'?stars.filter(r=>r.path.toLowerCase().includes(key))
+      rows=mode==='stars'?stars.filter(r=>r.path.toLowerCase().includes(key.toLowerCase()))
         :filters.matching(key).map(mark=>({path:mark.path,mark}))
       render()
       return
@@ -254,7 +258,7 @@ export function library(actions:{
     // rows stays empty until this query completes, so stale hits can't be opened.
     busy=window.setTimeout(()=>{
       list.replaceChildren()
-      $('#palette .filters span').textContent='搜索中…'
+      $('#palette .filters span').textContent=t('搜索中…')
     },80)
     const paths=[...tabs,...stars.filter(s=>!s.directory)].map(t=>t.path)
     void window.reader.search(key,mode==='global',paths,filters.options()).then(result=>{
@@ -271,7 +275,7 @@ export function library(actions:{
     dialog.dataset.view=m
     filters.show(m,initial)
     hints.replaceChildren()
-    input.placeholder=({quick:'输入文件名，支持模糊匹配',global:'在文件夹和最近文档中搜索正文',stars:'搜索收藏的文件或文件夹',notes:'搜索书签、摘录和批注'})[mode]
+    input.placeholder=({quick:t('输入文件名，支持模糊匹配'),global:t('在文件夹和最近文档中搜索 Markdown 原文'),stars:t('搜索收藏的文件或文件夹'),notes:t('搜索书签、摘录和批注')})[mode]
     for(const b of dialog.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
       b.ariaPressed=String(b.dataset.mode===mode)
       b.hidden=right && ['stars','notes'].includes(b.dataset.mode!)

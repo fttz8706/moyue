@@ -1,7 +1,8 @@
+import {t,isEnglish,itemCount,dateText} from '../shared/i18n'
 import type {Mark} from './marks'
 
 export const colors=['jade','honey','rose','sky']
-export const labels=['青绿','杏黄','桃粉','天蓝']
+export const labels=[t('青绿'),t('杏黄'),t('桃粉'),t('天蓝')]
 export const noFilters={file:'',color:'',kind:'',date:'',day:''}
 export type Filters=typeof noFilters
 export function localDate(ms?:number) {
@@ -28,7 +29,7 @@ export function filterMarks(marks:Mark[],query:string,filters:Filters,today=new 
   })
 }
 
-const shortName=(path:string)=>path.split('/').at(-1)||'快速入门.md'
+const shortName=(path:string)=>path.split('/').at(-1)||t('快速入门.md')
 // Show just enough parent folders to disambiguate files with the same name.
 export function fileLabels(paths:string[]) {
   const byName=Map.groupBy(new Set(paths),shortName)
@@ -51,13 +52,14 @@ const escapeText=(s:string)=>s.replace(/\r\n?/g,'\n').replace(/([\\\x60*_[\]{}<>
 export function notesMarkdown(marks:Mark[]) {
   const paths=Map.groupBy(marks,m=>m.path)
   const names=fileLabels([...paths.keys()])
-  const lines=['# 墨阅摘录','',paths.size+' 篇文档 · '+marks.length+' 条记录','']
+  const lines=[t('# 墨阅摘录'),'',isEnglish()?itemCount(paths.size,'document')+' · '+itemCount(marks.length,'entry','entries'):
+    paths.size+t(' 篇文档 · ')+marks.length+t(' 条记录'),'']
   for(const [path,items] of paths) {
     lines.push('## '+escapeText(names.get(path)!.replace(/[\r\n]+/g,' ')),'')
     for(const m of items) {
       const color=m.bookmark?'':labels[colors.indexOf(m.color)]
-      const when=localDate(m.updated)
-      lines.push('**'+[m.bookmark?'书签':m.note?'批注':'高亮',color,when].filter(Boolean).join(' · ')+'**','')
+      const when=isEnglish() && m.updated?dateText(m.updated):localDate(m.updated)
+      lines.push('**'+[m.bookmark?t('书签'):m.note?t('批注'):t('高亮'),color,when].filter(Boolean).join(' · ')+'**','')
       lines.push(...escapeText(m.quote).split('\n').map(s=>'> '+s),'')
       if(m.note) lines.push(escapeText(m.note),'')
     }

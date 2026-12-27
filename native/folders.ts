@@ -1,9 +1,13 @@
+import {t,locale} from '../shared/i18n'
 import { watch, type FSWatcher } from 'node:fs'
 import { readdir, realpath, stat, lstat } from 'node:fs/promises'
 import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { markdownExtensions, type DirectoryResult, type FolderEntry, type FolderCounts } from './shared'
 
-const collator = new Intl.Collator('zh-Hans-CN', {numeric:true,sensitivity:'base'})
+const natural={
+  en:new Intl.Collator('en',{numeric:true,sensitivity:'base'}),
+  'zh-CN':new Intl.Collator('zh-Hans-CN',{numeric:true,sensitivity:'base'})
+}
 export const isMarkdown = (path:string) => markdownExtensions.includes(extname(path).slice(1).toLowerCase())
 const bundle = /\.(app|framework|bundle|photoslibrary|rtfd|pages|numbers|key|xcodeproj|xcworkspace)$/i
 
@@ -35,7 +39,7 @@ export async function folderEntries(path:string,details=false,live=()=>true):Pro
     }
     await Promise.all(Array.from({length:Math.min(8,entries.length)},inspect))
   }
-  return entries.sort((a,b) => Number(b.directory)-Number(a.directory) || collator.compare(a.name,b.name) ||
+  return entries.sort((a,b) => Number(b.directory)-Number(a.directory) || natural[locale.active].compare(a.name,b.name) ||
     a.name.localeCompare(b.name))
 }
 
@@ -62,9 +66,9 @@ export class Folders {
 
   async add(selected:string[]) {
     const paths = await Promise.all(selected.map(async path => {
-      if (!isAbsolute(path)) throw new Error('请选择文件夹')
+      if (!isAbsolute(path)) throw new Error(t('请选择文件夹'))
       const canonical = await realpath(path)
-      if (!(await stat(canonical)).isDirectory()) throw new Error('请选择文件夹')
+      if (!(await stat(canonical)).isDirectory()) throw new Error(t('请选择文件夹'))
       return canonical
     }))
     for (const path of paths) this.roots.add(path)
@@ -98,14 +102,14 @@ export class Folders {
     this.listings.set(path,token)
     try {
       if (!this.allowsScope(path) || await realpath(path) !== path || !this.contains(path))
-        return {error:'请重新打开此文件夹'}
+        return {error:t('请重新打开此文件夹')}
       if (!this.watches.has(path)) this.subscribe(path)
       return {entries:await folderEntries(path,details,()=>this.listings.get(path)===token)}
     } catch (e) {
       if(this.listings.get(path)===token) this.stop(path)
       const code = (e as NodeJS.ErrnoException).code
-      if (code === 'ENOENT' || code === 'ENOTDIR') return {error:'文件夹已移动或删除'}
-      return {error:'无法访问，请检查文件夹权限'}
+      if (code === 'ENOENT' || code === 'ENOTDIR') return {error:t('文件夹已移动或删除')}
+      return {error:t('无法访问，请检查文件夹权限')}
     } finally {
       if(this.listings.get(path)===token) this.listings.delete(path)
     }

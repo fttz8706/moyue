@@ -1,3 +1,4 @@
+import {t} from '../../shared/i18n'
 import type {EditorView} from '@codemirror/view'
 import type {Text} from '@codemirror/state'
 import type {EditFile,EditStart,ExitMode} from '../../native/shared'
@@ -7,7 +8,7 @@ import {confirmEdit,closeButton,dismissPopup} from './dialog'
 
 export interface Hooks {
   toast:(message:string)=>void
-  command:(action:'open'|'new')=>Promise<void>
+  command:(action:'open'|'new'|'settings')=>Promise<void>
   close:(path:string,exit?:ExitMode)=>Promise<void>
   position?:number
 }
@@ -33,25 +34,25 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
 
   function update() {
     filename.textContent=file.name
-    filename.title=file.path || file.folder || '首次保存时选择文件夹'
+    filename.title=file.path || file.folder || t('首次保存时选择文件夹')
     root.dataset.dirty=String(dirty)
     root.dataset.busy=String(locked)
     button.disabled=locked || !dirty && !!file.path && !conflict
-    status.textContent=writing?'保存中…':dirty?'未保存':file.path?'已保存':'新建'
-    status.title=dirty?'按 ⌘S 保存文档':''
-    format.textContent=file.encoding+(file.bom && file.encoding==='UTF-8'?' BOM':'')+'  ·  '+(file.mixed?'混合换行':file.ending)
+    status.textContent=writing?t('保存中…'):dirty?t('未保存'):file.path?t('已保存'):t('新建')
+    status.title=dirty?t('按 ⌘S 保存文档'):''
+    format.textContent=file.encoding+(file.bom && file.encoding==='UTF-8'?' BOM':'')+'  ·  '+(file.mixed?t('混合换行'):file.ending)
     const hint=root.querySelector<HTMLElement>('.edit-hint')!
-    hint.textContent=dirty && drafted?'本机草稿已更新':!file.path && file.folder?'保存到 '+(file.folder.split('/').at(-1)||'/'):''
+    hint.textContent=dirty && drafted?t('本机草稿已更新'):!file.path && file.folder?t('保存到 ')+(file.folder.split('/').at(-1)||'/'):''
     hint.title=file.folder
-    const info=message || draftMessage || (conflict?'磁盘文件已更改或无法访问。当前编辑内容已保留。':
-      recovered?'已恢复上次未保存的草稿。确认内容后按 ⌘S 保存。':
-      file.mixed?'这份文件的换行符不一致。保存前会请你确认统一格式。':'')
+    const info=message || draftMessage || (conflict?t('磁盘文件已更改或无法访问。当前编辑内容已保留。'):
+      recovered?t('已恢复上次未保存的草稿。确认内容后按 ⌘S 保存。'):
+      file.mixed?t('这份文件的换行符不一致。保存前会请你确认统一格式。'):'')
     banner.hidden=!info
     if(!info) return
     const label=el('span',info)
     banner.replaceChildren(icon(conflict || message || draftMessage?'TriangleAlert':'Info',16),label)
     if(conflict || message) {
-      const copy=el('button','另存为…')
+      const copy=el('button',t('另存为…'))
       copy.onclick=()=>void save(true)
       banner.append(copy)
     }
@@ -84,7 +85,7 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
     cancelDraft()
     const token=generation
     const error=await bridge.editDraft(id,dirty?view.state.doc.toString():null,view.state.selection.main.head)
-      .catch(()=>'未能更新本机草稿，请尽快保存文档')
+      .catch(()=>t('未能更新本机草稿，请尽快保存文档'))
     if(token!==generation || signal.aborted) return
     drafted=dirty && !error
     draftMessage=error
@@ -128,13 +129,13 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
   }
 
   async function mixedOK() {
-    return !file.mixed || await confirmEdit(root,'统一换行符？','文件包含多种换行符，保存时将统一为 '+file.ending+'。',[
-      ['cancel','取消'],['confirm','统一并保存']
+    return !file.mixed || await confirmEdit(root,t('统一换行符？'),t('文件包含多种换行符，保存时将统一为 {0}。',file.ending),[
+      ['cancel',t('取消')],['confirm',t('统一并保存')]
     ])==='confirm'
   }
   async function chooseCopy(detail:string) {
-    return await confirmEdit(root,'保留两个版本？',detail,[
-      ['cancel','返回编辑'],['copy','另存为…']
+    return await confirmEdit(root,t('保留两个版本？'),detail,[
+      ['cancel',t('返回编辑')],['copy',t('另存为…')]
     ])==='copy'
   }
 
@@ -145,7 +146,7 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
     const requested=view.state.doc
     if(timer || dirty && !drafted) await snapshot()
     if(!copy && conflict) {
-      if(!await chooseCopy('原文件已在其他位置更改或无法访问。另存为可保留你在墨阅中的编辑。')) return false
+      if(!await chooseCopy(t('原文件已在其他位置更改或无法访问。另存为可保留你在墨阅中的编辑。'))) return false
       copy=true
     }
     if(!await mixedOK()) return false
@@ -180,7 +181,7 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
       }
       return true
     } catch {
-      message='未能完成保存，请检查磁盘和文件权限后重试'
+      message=t('未能完成保存，请检查磁盘和文件权限后重试')
       return false
     } finally {writing=false;update()}
   }
@@ -220,7 +221,7 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
       if(!exit) return false
     }
     if(view.composing) {
-      hooks.toast('请先完成当前文字输入')
+      hooks.toast(t('请先完成当前文字输入'))
       return false
     }
     closing=true
@@ -228,9 +229,9 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
     try {
       if(dirty) {
         if(timer || !drafted) await snapshot()
-        const choice=await confirmEdit(root,'保存对“'+file.name+'”的更改？',
-          '如果不保存，这次的修改和本机恢复草稿都将丢失。',[
-            ['discard','不保存'],['cancel','取消'],[conflict?'copy':'save',conflict?'另存为…':'保存']
+        const choice=await confirmEdit(root,t('保存对“{0}”的更改？',file.name),
+          t('如果不保存，这次的修改和本机恢复草稿都将丢失。'),[
+            ['discard',t('不保存')],['cancel',t('取消')],[conflict?'copy':'save',conflict?t('另存为…'):t('保存')]
           ])
         if(choice==='cancel') return false
         if(choice!=='discard' && !await commit(choice==='copy')) return false
@@ -242,7 +243,7 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
       if(warning) hooks.toast(warning)
       return true
     } catch {
-      if(!signal.aborted) report('无法结束编辑，请先保存再重试')
+      if(!signal.aborted) report(t('无法结束编辑，请先保存再重试'))
       return false
     } finally {
       closing=false

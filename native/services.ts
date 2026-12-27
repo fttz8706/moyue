@@ -1,3 +1,4 @@
+import {t} from '../shared/i18n'
 import {BrowserWindow,dialog,screen} from 'electron'
 import {extname,parse,join} from 'node:path'
 import {readFileSync} from 'node:fs'
@@ -17,35 +18,35 @@ export function windowBounds(file:string) {
 }
 
 export async function exportNotes(win:BrowserWindow,markdown:string) {
-  if(typeof markdown!=='string'||!markdown.trim()||markdown.length>20_000_000) return '请选择需要导出的批注'
+  if(typeof markdown!=='string'||!markdown.trim()||markdown.length>20_000_000) return t('请选择需要导出的批注')
   try {
     const {canceled,filePath}=await dialog.showSaveDialog(win,{
-      title:'导出书签与批注', defaultPath:'墨阅摘录.md',
+      title:t('导出书签与批注'), defaultPath:t('墨阅摘录.md'),
       filters:[{name:'Markdown',extensions:['md']}]
     })
     if(canceled || !filePath) return ''
-    if(extname(filePath).toLowerCase()!=='.md') return '请使用 .md 扩展名'
+    if(extname(filePath).toLowerCase()!=='.md') return t('请使用 .md 扩展名')
     // Exports share the extension of the source material. Never replace an
     // existing note or follow a symlink, even if the system dialog allows it.
     await writeFile(filePath,markdown,{flag:'wx',mode:0o600})
-    return '已导出 Markdown 摘录'
+    return t('已导出 Markdown 摘录')
   } catch(error) {
-    return (error as NodeJS.ErrnoException).code==='EEXIST' ? '文件已存在，请选一个新名称':'无法导出，请检查保存位置'
+    return (error as NodeJS.ErrnoException).code==='EEXIST' ? t('文件已存在，请选一个新名称'):t('无法导出，请检查保存位置')
   }
 }
 
 export async function exportPage(win:BrowserWindow,path:string,format:string,html:string) {
-  if (!['html','png'].includes(format) || typeof html!=='string' || html.length>120_000_000) return '文档过大，建议导出 PDF'
+  if (!['html','png'].includes(format) || typeof html!=='string' || html.length>120_000_000) return t('文档过大，建议导出 PDF')
   try {
     const {canceled,filePath} = await dialog.showSaveDialog(win,{
-      title:format==='html'?'导出网页':'保存长图',defaultPath:(path ? parse(path).name : '快速入门')+'.'+format,
+      title:format==='html'?t('导出网页'):t('保存长图'),defaultPath:(path ? parse(path).name : t('快速入门'))+'.'+format,
       filters:[{name:format.toUpperCase(),extensions:[format]}]
     })
     if (canceled || !filePath) return ''
-    if (extname(filePath).toLowerCase()!=='.'+format) return '请使用 .'+format+' 扩展名'
+    if (extname(filePath).toLowerCase()!=='.'+format) return t('请使用 .{0} 扩展名',format)
     if (format==='html') {
       await writeFile(filePath,html)
-      return '网页已导出'
+      return t('网页已导出')
     }
     const dir = await mkdtemp(join(tmpdir(),'moyue-'))
     let page:BrowserWindow | undefined
@@ -59,21 +60,21 @@ export async function exportPage(win:BrowserWindow,path:string,format:string,htm
       await page.loadFile(file)
       const height:number = await page.webContents.executeJavaScript(
         'document.fonts.ready.then(()=>Promise.allSettled(Array.from(document.images,i=>i.decode()))).then(()=>Math.ceil(document.body.getBoundingClientRect().height))')
-      if (!height || height>30000) return '长图高度超过 30,000 像素，请改用 PDF'
+      if (!height || height>30000) return t('长图高度超过 30,000 像素，请改用 PDF')
       const capture = page.webContents.debugger
       capture.attach('1.3')
       await capture.sendCommand('Emulation.setDeviceMetricsOverride',{width:1120,height:750,deviceScaleFactor:1,mobile:false})
       const {data} = await capture.sendCommand('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,
         clip:{x:0,y:0,width:1120,height,scale:height<=12000 ? 2 : 1}})
       const bytes = Buffer.from(data,'base64')
-      if (bytes.readUInt32BE(20)<height) return '长图未完整生成，请改用 PDF'
+      if (bytes.readUInt32BE(20)<height) return t('长图未完整生成，请改用 PDF')
       await writeFile(filePath,bytes)
-      return '长图已保存'
+      return t('长图已保存')
     } finally {
       page?.destroy()
       await rm(dir,{recursive:true,force:true})
     }
-  } catch { return '导出失败，请检查文件大小与写入权限' }
+  } catch { return t('导出失败，请检查文件大小与写入权限') }
 }
 
 export async function translate(text:string, lang:string, local:boolean) {

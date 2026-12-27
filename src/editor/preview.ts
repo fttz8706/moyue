@@ -1,3 +1,4 @@
+import {t} from '../../shared/i18n'
 import type {EditorView} from '@codemirror/view'
 import type {Text} from '@codemirror/state'
 import type {EditFile} from '../../native/shared'
@@ -23,7 +24,7 @@ export function project(value:number,pairs:[number,number][],reverse=false) {
 export function livePreview(view:EditorView,pane:HTMLElement,file:()=>EditFile,layout:()=>Layout,
     toast:(message:string)=>void,signal:AbortSignal) {
   const article=el('article')
-  const stale=el('button','更新预览','edit-refresh')
+  const stale=el('button',t('更新预览'),'edit-refresh')
   const source=view.scrollDOM
   const listeners={signal,passive:true}
   pane.append(article,stale)
@@ -97,7 +98,7 @@ export function livePreview(view:EditorView,pane:HTMLElement,file:()=>EditFile,l
         if(target) {target.scrollIntoView();return}
       } catch { /* malformed fragment */ }
     }
-    toast('回到阅读后可打开此链接')
+    toast(t('回到阅读后可打开此链接'))
   }
   pane.onauxclick=e=>e.preventDefault()
   function paint(force=false) {
@@ -118,7 +119,7 @@ export function livePreview(view:EditorView,pane:HTMLElement,file:()=>EditFile,l
       const snapshot=previous
       if(snapshot.hasMedia) void snapshot.loaded.then(()=>{if(previous===snapshot) relayout()})
     } catch {
-      article.replaceChildren(el('p','暂时无法排版，内容仍保留在编辑区。','empty-doc'))
+      article.replaceChildren(el('p',t('暂时无法排版，内容仍保留在编辑区。'),'empty-doc'))
     }
     relayout()
   }
@@ -154,5 +155,5 @@ export function livePreview(view:EditorView,pane:HTMLElement,file:()=>EditFile,l
     observer.disconnect()
   })
   stale.onclick=()=>paint(true)
-  return {schedule,show,relayout}
+  return {schedule,show,relayout,stats:()=>doc===view.state.doc?previous?.stats:undefined}
 }

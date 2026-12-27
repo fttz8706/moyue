@@ -1,3 +1,4 @@
+import {localizeProfile} from './locale-fixture.mjs'
 import {_electron} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {join,resolve} from 'node:path'
@@ -50,6 +51,7 @@ const openFonts=async()=>{await click('header .aa');await click('#more-fonts');a
 async function start() {
   const args=[process.env.TEST_ASAR || '.','--user-data-dir='+join(dir,'profile'),article]
   if(process.platform==='linux') args.push('--no-sandbox','--disable-gpu')
+  await localizeProfile(args)
   app=await _electron.launch({args,timeout:Number(process.env.MOYUE_TEST_TIMEOUT)||30000})
   p=await app.firstWindow()
   p.setDefaultTimeout(Number(process.env.MOYUE_TEST_TIMEOUT)||12000)

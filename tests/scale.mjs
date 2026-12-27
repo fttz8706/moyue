@@ -1,3 +1,4 @@
+import {localizeProfile} from './locale-fixture.mjs'
 // Correctness checks at sizes where windowing, reuse and search filters are enabled.
 // Durations depend on the host, so the separate benchmark measures speed.
 import assert from 'node:assert/strict'
@@ -63,6 +64,7 @@ try {
     '> 引用中的**深层**文字\n\n| 树梢 | 清风 |\n| --- | --- |\n| 林间 | 小路 |\n')
   const args=[process.env.TEST_ASAR||'.','--user-data-dir='+join(dir,'settings'),c]
   if(process.platform==='linux')args.push('--no-sandbox','--disable-gpu')
+  await localizeProfile(args)
   app=await _electron.launch({args,timeout:Number(process.env.MOYUE_TEST_TIMEOUT)||45000})
   p=await app.firstWindow()
   p.setDefaultTimeout(Number(process.env.MOYUE_TEST_TIMEOUT)||15000)

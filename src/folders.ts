@@ -1,3 +1,4 @@
+import {t,isEnglish,number,itemCount,dateText} from '../shared/i18n'
 import type {DirectoryResult, FolderEntry} from '../native/shared'
 import {icon} from './icons'
 import {rowWindow} from './row-window'
@@ -221,7 +222,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       if (path===current) button.setAttribute('aria-current','page')
       button.append(icon('FileText',15))
       if(options.sort!=='name' && entry.size!==undefined && entry.modified!==undefined)
-        button.title+='\n'+entry.size.toLocaleString()+' 字节 · '+new Date(entry.modified).toLocaleString('zh-CN')
+        button.title+='\n'+(isEnglish()?itemCount(entry.size,'byte')+' · ':number(entry.size)+t(' 字节 · '))+dateText(entry.modified,'time')
       button.onclick = async event => {
         await openDocument(path,event.altKey)
         if (event.detail===0 && button.isConnected) button.focus({preventScroll:true})
@@ -230,33 +231,33 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     button.append(label)
     if(directory && options.counts) {
       const count=counts.get(path)
-      const total=el('small',count===undefined?'…':String(count),'tree-count')
-      total.title=count===undefined?'正在统计或目录不可用':'含子目录共 '+count+' 篇 Markdown 文档'
+      const total=el('small',count===undefined?'…':number(count),'tree-count')
+      total.title=count===undefined?t('正在统计或目录不可用'):isEnglish()?itemCount(count,'Markdown file')+' including subfolders':t('含子目录共 ')+number(count)+t(' 篇 Markdown 文档')
       button.append(total)
     }
     row.append(button)
     if(!directory) {
-      const eye=control('Eye','快速预览  空格',()=>previewFile(group,path),14)
+      const eye=control('Eye',t('快速预览  空格'),()=>previewFile(group,path),14)
       eye.className='peek-file'
       eye.tabIndex=-1
       row.append(eye)
     } else {
-      const add=control('FilePlus2','在“'+name+'”中新建 Markdown',()=>create(path),14)
+      const add=control('FilePlus2',t('在“{0}”中新建 Markdown',name),()=>create(path),14)
       add.className='new-in-folder'
       row.append(add)
     }
     if (root) {
       const close = document.createElement('button')
       close.className = 'close-folder'
-      close.title = '关闭文件夹…'
-      close.ariaLabel = '移除文件夹 '+name
+      close.title = t('关闭文件夹…')
+      close.ariaLabel = t('移除文件夹 ')+name
       close.append(icon('X',14))
       close.onclick = () => askToClose(group)
       const favorite=document.createElement('button')
       favorite.className='folder-star'
       favorite.dataset.favorite=path
-      favorite.title='收藏文件夹'
-      favorite.ariaLabel='收藏文件夹 '+name
+      favorite.title=t('收藏文件夹')
+      favorite.ariaLabel=t('收藏文件夹 ')+name
       favorite.ariaPressed=String(isStar(path))
       favorite.append(icon('Star',13))
       favorite.onclick=()=>star(path)
@@ -293,7 +294,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       }
     }
     if(start===rows.length) {
-      const hint=!result?'正在读取…':'error' in result?result.error:'没有 Markdown 文件'
+      const hint=!result?t('正在读取…'):'error' in result?result.error:t('没有 Markdown 文件')
       rows.push({group,entry,depth:depth+1,hint})
     }
   }
@@ -323,7 +324,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       same?.focus({preventScroll:true})
     }
     const anyOpen = visible.size > 0
-    fold.title = anyOpen ? '折叠所有文件夹':'展开所有根文件夹'
+    fold.title = anyOpen ? t('折叠所有文件夹'):t('展开所有根文件夹')
     fold.ariaLabel = fold.title
     fold.replaceChildren(icon(anyOpen?'ChevronsDownUp':'ChevronsUpDown',16))
     window.reader.watchVisible([...visible])

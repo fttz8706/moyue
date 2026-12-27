@@ -1,3 +1,5 @@
+import {t} from '../shared/i18n'
+import {literalMatches,type MatchOptions} from '../shared/matches'
 import {unfold} from './reading'
 import type {TextIndex} from './text-index'
 import type { Command } from '../native/shared'
@@ -6,7 +8,8 @@ export function initFind(main: HTMLElement, article:()=>HTMLElement,indexed:()=>
   const box = document.querySelector<HTMLElement>('#find')!
   const input = box.querySelector('input')!
   const count = box.querySelector('output')!
-  const matchCase = box.querySelector('button')!
+  const matchCase = box.querySelector<HTMLButtonElement>('#case')!
+  const wholeWord=box.querySelector<HTMLButtonElement>('#whole-word')!
   let ranges:Range[] = []
   let index = -1
   const reset = () => {
@@ -45,9 +48,8 @@ export function initFind(main: HTMLElement, article:()=>HTMLElement,indexed:()=>
     reset()
     const term = input.value
     if (box.hidden || !term) return
-    const expr = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),matchCase.ariaPressed==='true'?'gu':'giu')
-    ranges=indexed().matches(expr,10000)
-    if (!ranges.length) {count.textContent='无匹配'; return}
+    ranges=indexed().matches(term,{matchCase:matchCase.ariaPressed==='true',wholeWord:wholeWord.ariaPressed==='true'},10000)
+    if (!ranges.length) {count.textContent=t('无匹配'); return}
     CSS.highlights.set('found',new Highlight(...ranges))
     step(1)
   }
@@ -62,8 +64,8 @@ export function initFind(main: HTMLElement, article:()=>HTMLElement,indexed:()=>
       search()
     } else step(cmd === 'prev' ? -1 : 1)
   }
-  matchCase.onclick = () => {
-    matchCase.ariaPressed = String(matchCase.ariaPressed !== 'true')
+  for(const option of [matchCase,wholeWord]) option.onclick = () => {
+    option.ariaPressed = String(option.ariaPressed !== 'true')
     search()
     input.focus()
   }
@@ -73,13 +75,22 @@ export function initFind(main: HTMLElement, article:()=>HTMLElement,indexed:()=>
     if (e.key==='Enter' && !e.isComposing) {e.preventDefault(); step(e.shiftKey ? -1 : 1)}
   }
   box.querySelector<HTMLButtonElement>('#close-find')!.onclick = close
-  function locate(term:string,nth:number) {
+  function locate(term:string,nth:number,options:MatchOptions,markdown?:string) {
     box.hidden=false
-    matchCase.ariaPressed='false'
+    matchCase.ariaPressed=String(options.matchCase===true)
+    wholeWord.ariaPressed=String(options.wholeWord===true)
     input.value=term
     search()
-    if (nth && nth<ranges.length) step(nth)
-    return Boolean(ranges.length)
+    if(nth>=ranges.length) return false
+    // Search in Files includes link targets, metadata and formatting. When
+    // their matches shift the ordinal, show the exact occurrence in source.
+    if(markdown!==undefined) {
+      let count=0
+      for(const _ of literalMatches(markdown,term,options)) if(++count>ranges.length) return false
+      if(count!==ranges.length) return false
+    }
+    if(nth) step(nth)
+    return true
   }
   return {locate,close,search,command,visible:() => !box.hidden}
 }

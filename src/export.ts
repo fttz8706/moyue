@@ -1,3 +1,4 @@
+import {t} from '../shared/i18n'
 import type {DocumentView} from './render'
 import {el} from './ui'
 export async function standalone(article:HTMLElement,view:DocumentView,name:string) {
@@ -24,11 +25,11 @@ export async function standalone(article:HTMLElement,view:DocumentView,name:stri
       img.src=await new Promise<string>((resolve,reject)=>{
         reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(data)
       })
-    } else if(!img.src.startsWith('data:')) img.replaceWith(el('span',img.alt||'网络图片'))
+    } else if(!img.src.startsWith('data:')) img.replaceWith(el('span',img.alt||t('网络图片')))
   }
   const html=el('html')
-  html.lang='zh-CN'
-  for(const attr of ['data-theme','data-font','style']) html.setAttribute(attr,document.documentElement.getAttribute(attr) || '')
+  html.lang=view.stats.language
+  for(const attr of ['data-theme','data-font','data-layout','style']) html.setAttribute(attr,document.documentElement.getAttribute(attr) || '')
   const head=el('head')
   head.innerHTML='<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src data:; style-src \'unsafe-inline\'; base-uri \'none\'">'
   const css=[...document.styleSheets].flatMap(sheet=>[...sheet.cssRules]).map(rule=>rule.cssText).join('\n')

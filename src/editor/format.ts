@@ -1,3 +1,4 @@
+import {t} from '../../shared/i18n'
 import type {EditorState,TransactionSpec} from '@codemirror/state'
 import {isolateHistory} from '@codemirror/commands'
 import {syntaxTree} from '@codemirror/language'
@@ -220,10 +221,10 @@ export function makeTable(state:EditorState,columns:number,rows:number) {
   if(width<1 || width>20 || height<2 || height>201) return null
   const line=(i:number)=>'| '+Array.from({length:width},(_,j)=>{
     if(i===-1) return '---'
-    const value=records[i]?.[j]??(i===0?'列 '+(j+1):'')
+    const value=records[i]?.[j]??(i===0?t('列 ')+(j+1):'')
     return value.replaceAll('|','\\|')
   }).join(' | ')+' |'
   const header=line(0)
   const body=[header,line(-1),...Array.from({length:height-1},(_,i)=>line(i+1))].join('\n')
-  return asBlock(state,body,2,(records[0]?.[0]?.replaceAll('|','\\|')??'列 1').length)
+  return asBlock(state,body,2,(records[0]?.[0]?.replaceAll('|','\\|')??t('列 1')).length)
 }

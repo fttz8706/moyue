@@ -1,3 +1,4 @@
+import {t} from '../../shared/i18n'
 import {control,el} from '../ui'
 import {icon} from '../icons'
 
@@ -67,10 +68,10 @@ function fields(root:HTMLElement,title:string,items:Field[],details='',initial=0
       form.append(wrap)
       return input
     })
-    const cancel=el('button','取消')
+    const cancel=el('button',t('取消'))
     cancel.type='button'
     cancel.onclick=()=>dialog.close()
-    const insert=el('button','插入','write-primary')
+    const insert=el('button',t('插入'),'write-primary')
     insert.type='submit'
     actions.append(cancel,insert)
     form.append(actions)
@@ -93,19 +94,19 @@ function fields(root:HTMLElement,title:string,items:Field[],details='',initial=0
 
 export async function linkDialog(root:HTMLElement,text:string) {
   const url=/^https?:\/\/\S+$/i.test(text)?text:''
-  return fields(root,'插入链接',[
-    {label:'显示文字',value:url?'':text.replace(/\r?\n/g,' '),hint:'链接名称'},
-    {label:'地址',value:url,hint:'https:// 或相对路径'}
+  return fields(root,t('插入链接'),[
+    {label:t('显示文字'),value:url?'':text.replace(/\r?\n/g,' '),hint:t('链接名称')},
+    {label:t('地址'),value:url,hint:t('https:// 或相对路径')}
   ],'',text && !url?1:0)
 }
 
 export function tableDialog(root:HTMLElement,text:string) {
   const rows=text.split('\n')
   const width=rows.reduce((n,r)=>Math.max(n,r.split('\t').length),1)
-  return fields(root,'插入表格',[
-    {label:'列数',value:String(text?Math.max(2,width):3),max:20},
-    {label:'正文行数',value:String(text?Math.max(1,rows.length-1):2),max:200}
-  ],'首行为表头。选中的文字按换行和制表符分列。')
+  return fields(root,t('插入表格'),[
+    {label:t('列数'),value:String(text?Math.max(2,width):3),max:20},
+    {label:t('正文行数'),value:String(text?Math.max(1,rows.length-1):2),max:200}
+  ],t('首行为表头。选中的文字按换行和制表符分列。'))
 }
 
 export function popup(root:HTMLElement,button:HTMLButtonElement,cls:string,content:()=>HTMLElement,focus=false) {
@@ -144,4 +145,4 @@ export function dismissPopup(root:HTMLElement) {
   root.querySelector<HTMLElement>(':popover-open')?.hidePopover()
 }
 
-export function closeButton(run:()=>void) {return control('X','关闭提示',run,14)}
+export function closeButton(run:()=>void) {return control('X',t('关闭提示'),run,14)}

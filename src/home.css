@@ -66,8 +66,8 @@
 .home-row>button:not(.home-link){width:27px;height:27px;color:var(--dim)}
 .home-star[aria-pressed=true] svg{color:var(--gold);fill:currentColor}
 .home-later[aria-pressed=true] svg{color:var(--accent)}
-.home-row button:last-child[title^=从最近]{opacity:0}
-.home-row:is(:hover,:focus-within) button:last-child[title^=从最近]{opacity:1}
+.home-row button.home-remove{opacity:0}
+.home-row:is(:hover,:focus-within) button.home-remove{opacity:1}
 .home-blank{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;color:var(--dim);padding:clamp(26px,8vh,85px) 0;line-height:1.7;font-size:13px}
 .home-blank>svg{color:var(--accent);opacity:.9;margin-bottom:5px}
 .home-blank strong{font-size:15px;color:var(--secondary);font-weight:510}

@@ -1,3 +1,5 @@
+import {t,locale} from '../shared/i18n'
+import {loadPreferences,updatePreferences,pdfPaper} from './preferences'
 import { execFile } from 'node:child_process'
 import { installedFonts } from './fonts'
 import { SearchClient } from './search-client'
@@ -12,7 +14,12 @@ import { Folders } from './folders'
 import { writingBridge } from './writing'
 import { extensions, type Action, type Command, type OpenRequest, type OpenResult, type SearchOptions } from './shared'
 
+// This is the original on-disk identity, independent of the visible product name.
+// Pin both paths before acquiring the profile lock, preserving --user-data-dir.
 app.setName('墨阅')
+const profile=app.getPath('userData')
+app.setPath('userData',profile)
+app.setPath('sessionData',profile)
 let win: BrowserWindow | null = null
 let pending = process.argv.slice(app.isPackaged ? 1 : 2).find(p => !p.startsWith('-') && (isAbsolute(p) || isDocument(p))) ?? ''
 if(pending) pending=resolve(pending)
@@ -23,6 +30,7 @@ let ready = false
 let deferred: Command | undefined
 let current = ''
 let homeVisible=false
+let switchingLanguage=false
 let recent: string[] = []
 let revision = 0
 const allowed = new Set<string>()
@@ -45,7 +53,7 @@ function savePaths(name:string, paths:string[]) {
 
 function updateTitle() {
   const active=writing?.active()
-  win?.setTitle((active?active.file.name+' · 编辑':homeVisible?'阅读主页':current?parse(current).base:'快速入门.md')+' — 墨阅')
+  win?.setTitle((active?active.file.name+t(' · 编辑'):homeVisible?t('阅读主页'):current?parse(current).base:t('快速入门.md'))+t(' — 墨阅'))
   if(process.platform==='darwin') {
     win?.setRepresentedFilename(active?active.file.path:homeVisible?'':current)
     win?.setDocumentEdited(!!active?.dirty)
@@ -76,7 +84,7 @@ async function openDocument(request: Request): Promise<OpenResult> {
   try {
     if (request.kind === 'folder') {
       const result = await dialog.showOpenDialog(win, {
-        title:'打开文件夹',buttonLabel:'打开',properties:['openDirectory','multiSelections']
+        title:t('打开文件夹'),buttonLabel:t('打开'),properties:['openDirectory','multiSelections']
       })
       if (result.canceled || serial !== revision) return null
       const added = await folders.add(result.filePaths)
@@ -85,13 +93,13 @@ async function openDocument(request: Request): Promise<OpenResult> {
     }
     if (request.kind === 'guide') {
       watch('')
-      return {file:{name:'快速入门.md',path:'',text:'',encoding:'UTF-8',modified:0},recent}
+      return {file:{name:t('快速入门.md'),path:'',text:'',encoding:'UTF-8',modified:0},recent}
     }
     let path: string
     switch (request.kind) {
       case 'picker': {
         const result = await dialog.showOpenDialog(win, {
-          title:'打开文档', properties:['openFile'], filters:[{name:'Markdown 与文本文件', extensions}]
+          title:t('打开文档'), properties:['openFile'], filters:[{name:t('Markdown 与文本文件'), extensions}]
         })
         if (result.canceled) return null
         path = result.filePaths[0]
@@ -100,7 +108,7 @@ async function openDocument(request: Request): Promise<OpenResult> {
       case 'drop': path = request.path; break
       case 'link': path = linkedPath(current,request.path); break
       case 'path':
-        if (!allowed.has(request.path) && !await folders.allowsFile(request.path)) throw new Error('请重新选择此文件')
+        if (!allowed.has(request.path) && !await folders.allowsFile(request.path)) throw new Error(t('请重新选择此文件'))
         path = request.path
         break
       default: return null
@@ -117,9 +125,9 @@ async function openDocument(request: Request): Promise<OpenResult> {
   } catch (error) {
     if (serial !== revision) return null
     const code = (error as NodeJS.ErrnoException).code
-    if (code === 'ENOENT') return {error:'找不到文件，可能已被移动或删除'}
-    if (code === 'EACCES' || code === 'EPERM') return {error:'没有读取权限，请检查文件权限后重试'}
-    return {error:code ? '无法读取文件，请重新选择' : (error as Error).message}
+    if (code === 'ENOENT') return {error:t('找不到文件，可能已被移动或删除')}
+    if (code === 'EACCES' || code === 'EPERM') return {error:t('没有读取权限，请检查文件权限后重试')}
+    return {error:code ? t('无法读取文件，请重新选择') : (error as Error).message}
   }
 }
 
@@ -131,25 +139,67 @@ async function output(pdf: boolean) {
     if (!pdf) {
       return await new Promise<string>(resolve => {
         target.webContents.print({printBackground:true}, (ok, reason) =>
-          resolve(ok || /cancel/i.test(reason) ? '' : '打印失败，请检查打印设置'))
+          resolve(ok || /cancel/i.test(reason) ? '' : t('打印失败，请检查打印设置')))
       })
     }
     const result = await dialog.showSaveDialog(target, {
-      title:'导出 PDF', defaultPath:(current ? parse(current).name : '快速入门')+'.pdf',
+      title:t('导出 PDF'), defaultPath:(current ? parse(current).name : t('快速入门'))+'.pdf',
       filters:[{name:'PDF',extensions:['pdf']}]
     })
     if (result.canceled || !result.filePath) return ''
-    if (extname(result.filePath).toLowerCase() !== '.pdf') return '请使用 .pdf 扩展名'
-    if (serial !== revision) return '文档已更新，请重新导出'
+    if (extname(result.filePath).toLowerCase() !== '.pdf') return t('请使用 .pdf 扩展名')
+    const pageSize=await pdfPaper()
+    if (serial!==revision || win!==target || target.isDestroyed()) return t('文档已更新，请重新导出')
     const data = await target.webContents.printToPDF({
-      printBackground:true, pageSize:'A4', generateDocumentOutline:true, generateTaggedPDF:true
+      printBackground:true, pageSize, generateDocumentOutline:true, generateTaggedPDF:true
     })
+    if (serial!==revision || win!==target || target.isDestroyed()) return t('文档已更新，请重新导出')
     await writeFile(result.filePath,data)
-    return 'PDF 已导出'
-  } catch { return '输出失败，请检查文件权限或打印设置' }
+    return t('PDF 已导出')
+  } catch { return t('输出失败，请检查文件权限或打印设置') }
+}
+
+// Chromium normally batches DOM storage. Request a flush after deliberate
+// library changes and before a UI reload or the first editor checkpoint.
+// No synchronous disk access on scroll, text input or cursor movement.
+function flushProfile() {
+  session.defaultSession.flushStorageData()
 }
 
 function registerBridge() {
+  ipcMain.on('flush-profile',e=>{
+    if(win?.webContents===e.sender && e.senderFrame===e.sender.mainFrame) flushProfile()
+  })
+  // The preload only reads the in-memory snapshot, never the filesystem.
+  ipcMain.on('locale',e=>{e.returnValue=locale})
+  ipcMain.handle('preferences',(e,input,apply)=>{
+    if(!win || e.sender!==win.webContents || e.senderFrame!==e.sender.mainFrame ||
+      typeof apply!=='boolean' || apply && writing.active()) return null
+    const previous=locale.active
+    const next=updatePreferences(input,apply)
+    if(!next) return null
+    if(next.textServices) session.defaultSession.setSpellCheckerEnabled(next.spellcheck)
+    if(previous!==next.active) {
+      // Relaunch only the UI, preserving the profile, locks and native window.
+      ready=false
+      revision++
+      searches.dispose()
+      flushProfile()
+      switchingLanguage=true
+      app.setName(t('墨阅'))
+      updateTitle()
+    }
+    menu()
+    return next
+  })
+  ipcMain.on('reload-ui',e=>{
+    if(win && !ready && !writing.active() && e.sender===win.webContents && e.senderFrame===e.sender.mainFrame)
+      win.webContents.reload()
+  })
+  ipcMain.on('look-up',e=>{
+    if(locale.textServices && win?.webContents===e.sender && e.senderFrame===e.sender.mainFrame)
+      e.sender.showDefinitionForSelection()
+  })
   let editMenu=false
   writing=writingBridge({
     window:()=>win,current:()=>current,allowed:path=>allowed.has(path),
@@ -158,6 +208,7 @@ function registerBridge() {
       updateTitle()
       const active=!!writing.active()
       if(editMenu!==active) {
+        if(active) flushProfile()
         revision++
         editMenu=active
         menu()
@@ -180,7 +231,8 @@ function registerBridge() {
     if(scope && !folders.allowsScope(scope)) return []
     // A scoped query must not leak matching files from other tabs or history.
     const known=scope ? [] : [...new Set([...recent,...paths.filter(p=>allowed.has(p))])]
-    return searches.run(scope?[scope]:folders.paths(),known,query,body,options?.allWords===true)
+    return searches.run(scope?[scope]:folders.paths(),known,query,body,options?.allWords===true,
+      {matchCase:options?.matchCase===true,wholeWord:options?.wholeWord===true})
   })
   ipcMain.handle('peek',async (_,path:string,link:boolean,base?:string,preview:boolean|'quick'=false)=>{
     try {
@@ -221,9 +273,12 @@ function registerBridge() {
     const recovery=await writing.restart()
     ready = true
     const path = pending
+    const resume=switchingLanguage
+    switchingLanguage=false
     pending = ''
     if (path) allowed.add(path)
     if (path) return {path,explicit:true,recent,recovery}
+    if (resume) return {path:homeVisible && !current?null:current,explicit:false,recent,recovery}
     if (!restore) return {path:null,explicit:false,recent,recovery}
     try {
       const [active]=JSON.parse(readFileSync(stateFile('active'),'utf8'))
@@ -272,47 +327,49 @@ function menu() {
   const sep: Item = {type:'separator'}
   const editing=!!writing?.active()
   const items: Item[] = [
-    {label:'墨阅',submenu:[{role:'about',label:'关于墨阅'},item('设置…','settings','CmdOrCtrl+,'),sep,
-      {role:'services',label:'服务'},sep,{role:'hide',label:'隐藏墨阅'},{role:'hideOthers',label:'隐藏其他'},
-      {role:'unhide',label:'显示全部'},sep,{role:'quit',label:'退出墨阅'}]},
-    {label:'文件',submenu:[item('新建 Markdown','new','CmdOrCtrl+N'),item('打开文件…','open','CmdOrCtrl+O'),
-      item('打开文件夹…','folder','CmdOrCtrl+Alt+O'),item('最近打开','recent','CmdOrCtrl+Shift+O'),
-      item('快速打开…','quick','CmdOrCtrl+K'),item('搜索全部文档…','global','CmdOrCtrl+Shift+K'),
-      item('关闭标签页','closeTab','CmdOrCtrl+W'),item('重新打开关闭的标签页','reopen','CmdOrCtrl+Shift+T'),
-      item('在 Finder 中显示','reveal','CmdOrCtrl+Shift+R'),item('重新载入','reload','CmdOrCtrl+R'),
-      sep,item('导出 PDF…','pdf','CmdOrCtrl+Shift+E'),item('打印…','print','CmdOrCtrl+P'),sep,{role:'close',label:'关闭窗口',accelerator:'CmdOrCtrl+Shift+W'}]},
-    {label:'编辑',submenu:[item('编辑当前文档','edit','CmdOrCtrl+E'),sep,{role:'undo',label:'撤销'},{role:'redo',label:'重做'},sep,{role:'cut',label:'剪切'},
-      {role:'copy',label:'拷贝'}, {role:'paste',label:'粘贴'}, {role:'selectAll',label:'全选'},sep,
-      item('查找…','find','CmdOrCtrl+F'), item('查找下一个','next','CmdOrCtrl+G'),item('查找上一个','prev','CmdOrCtrl+Shift+G')]},
-    {label:'显示',submenu:[item('切换侧边栏','sidebar','CmdOrCtrl+\\'),item('专注阅读','focus','CmdOrCtrl+Shift+F'),
-      item('分栏对照','split','CmdOrCtrl+Alt+S'),item('添加书签','bookmark','CmdOrCtrl+D'),
-      item('书签与批注','notes','CmdOrCtrl+Shift+M'),item('切换源码','source','CmdOrCtrl+/'),item('阅读样式','appearance','CmdOrCtrl+T'),sep,
-      item('放大文字','larger','CmdOrCtrl+='),item('缩小文字','smaller','CmdOrCtrl+-'),
-      item('实际大小','resetSize','CmdOrCtrl+0'),sep,{role:'togglefullscreen',label:'切换全屏'}]},
-    {label:'前往',submenu:[item('阅读主页','home','CmdOrCtrl+Shift+H'),item('加入或移出稍后阅读','later','CmdOrCtrl+Shift+L'),sep,
-      item('后退','back','CmdOrCtrl+['),item('前进','forward','CmdOrCtrl+]'),item('回到顶部','top','CmdOrCtrl+Up')]},
-    {label:'窗口',role:'windowMenu'},
-    {label:'帮助',role:'help',submenu:[item('快速入门','guide')]}
+    {label:t('墨阅'),submenu:[{role:'about',label:t('关于墨阅')},item(t('设置…'),'settings','CmdOrCtrl+,'),sep,
+      {role:'services',label:t('服务')},sep,{role:'hide',label:t('隐藏墨阅')},{role:'hideOthers',label:t('隐藏其他')},
+      {role:'unhide',label:t('显示全部')},sep,{role:'quit',label:t('退出墨阅')}]},
+    {label:t('文件'),submenu:[item(t('新建 Markdown'),'new','CmdOrCtrl+N'),item(t('打开文件…'),'open','CmdOrCtrl+O'),
+      item(t('打开文件夹…'),'folder','CmdOrCtrl+Alt+O'),item(t('最近打开'),'recent','CmdOrCtrl+Shift+O'),
+      item(t('快速打开…'),'quick','CmdOrCtrl+K'),item(t('搜索全部文档…'),'global','CmdOrCtrl+Shift+K'),
+      item(t('关闭标签页'),'closeTab','CmdOrCtrl+W'),item(t('重新打开关闭的标签页'),'reopen','CmdOrCtrl+Shift+T'),
+      item(t('在 Finder 中显示'),'reveal','CmdOrCtrl+Shift+R'),item(t('重新载入'),'reload','CmdOrCtrl+R'),
+      sep,item(t('导出 PDF…'),'pdf','CmdOrCtrl+Shift+E'),item(t('打印…'),'print','CmdOrCtrl+P'),sep,{role:'close',label:t('关闭窗口'),accelerator:'CmdOrCtrl+Shift+W'}]},
+    {label:t('编辑'),submenu:[item(t('编辑当前文档'),'edit','CmdOrCtrl+E'),sep,{role:'undo',label:t('撤销')},{role:'redo',label:t('重做')},sep,{role:'cut',label:t('剪切')},
+      {role:'copy',label:t('拷贝')}, {role:'paste',label:t('粘贴')}, {role:'selectAll',label:t('全选')},sep,
+      item(t('查找…'),'find','CmdOrCtrl+F'), item(t('查找下一个'),'next','CmdOrCtrl+G'),item(t('查找上一个'),'prev','CmdOrCtrl+Shift+G')]},
+    {label:t('显示'),submenu:[item(t('切换侧边栏'),'sidebar','CmdOrCtrl+\\'),item(t('专注阅读'),'focus','CmdOrCtrl+Shift+F'),
+      item(t('分栏对照'),'split','CmdOrCtrl+Alt+S'),item(t('添加书签'),'bookmark','CmdOrCtrl+D'),
+      item(t('书签与批注'),'notes','CmdOrCtrl+Shift+M'),item(t('切换源码'),'source','CmdOrCtrl+/'),item(t('阅读样式'),'appearance','CmdOrCtrl+T'),sep,
+      item(t('放大文字'),'larger','CmdOrCtrl+='),item(t('缩小文字'),'smaller','CmdOrCtrl+-'),
+      item(t('实际大小'),'resetSize','CmdOrCtrl+0'),sep,{role:'togglefullscreen',label:t('切换全屏')}]},
+    {label:t('前往'),submenu:[item(t('阅读主页'),'home','CmdOrCtrl+Shift+H'),item(t('加入或移出稍后阅读'),'later','CmdOrCtrl+Shift+L'),sep,
+      item(t('后退'),'back','CmdOrCtrl+['),item(t('前进'),'forward','CmdOrCtrl+]'),item(t('回到顶部'),'top','CmdOrCtrl+Up')]},
+    {label:t('窗口'),role:'windowMenu'},
+    {label:t('帮助'),role:'help',submenu:[item(t('快速入门'),'guide')]}
   ]
   if(editing) {
     items[1].submenu=[
-      item('新建 Markdown','new','CmdOrCtrl+N'),item('打开文件…','open','CmdOrCtrl+O'),sep,
-      item('保存','save','CmdOrCtrl+S'),item('另存为…','saveAs','CmdOrCtrl+Shift+S'),sep,
-      item('结束编辑','closeTab','CmdOrCtrl+W'),
-      {role:'close',label:'关闭窗口',accelerator:'CmdOrCtrl+Shift+W'}
+      item(t('新建 Markdown'),'new','CmdOrCtrl+N'),item(t('打开文件…'),'open','CmdOrCtrl+O'),sep,
+      item(t('保存'),'save','CmdOrCtrl+S'),item(t('另存为…'),'saveAs','CmdOrCtrl+Shift+S'),sep,
+      item(t('结束编辑'),'closeTab','CmdOrCtrl+W'),
+      {role:'close',label:t('关闭窗口'),accelerator:'CmdOrCtrl+Shift+W'}
     ]
     items[2].submenu=[
-      item('撤销','undo','CmdOrCtrl+Z'),item('重做','redo','CmdOrCtrl+Shift+Z'),sep,
-      {role:'cut',label:'剪切'},{role:'copy',label:'拷贝'},{role:'paste',label:'粘贴'},
-      {role:'selectAll',label:'全选'},sep,item('查找…','find','CmdOrCtrl+F'),
-      item('查找与替换…','replace','CmdOrCtrl+Alt+F'),item('查找下一个','next','CmdOrCtrl+G'),
-      item('查找上一个','prev','CmdOrCtrl+Shift+G')
+      item(t('撤销'),'undo','CmdOrCtrl+Z'),item(t('重做'),'redo','CmdOrCtrl+Shift+Z'),sep,
+      {role:'cut',label:t('剪切')},{role:'copy',label:t('拷贝')},{role:'paste',label:t('粘贴')},
+      {role:'selectAll',label:t('全选')},sep,item(t('查找…'),'find','CmdOrCtrl+F'),
+      item(t('查找与替换…'),'replace','CmdOrCtrl+Alt+F'),item(t('查找下一个'),'next','CmdOrCtrl+G'),
+      item(t('查找上一个'),'prev','CmdOrCtrl+Shift+G')
     ]
     items[3].submenu=[
-      item('回到阅读','edit','CmdOrCtrl+E'),item('切换预览','split','CmdOrCtrl+Alt+S'),sep,
-      item('放大文字','larger','CmdOrCtrl+='),item('缩小文字','smaller','CmdOrCtrl+-'),
-      item('实际大小','resetSize','CmdOrCtrl+0'),sep,{role:'togglefullscreen',label:'切换全屏'}
+      item(t('回到阅读'),'edit','CmdOrCtrl+E'),item(t('切换预览'),'split','CmdOrCtrl+Alt+S'),sep,
+      item(t('放大文字'),'larger','CmdOrCtrl+='),item(t('缩小文字'),'smaller','CmdOrCtrl+-'),
+      item(t('实际大小'),'resetSize','CmdOrCtrl+0'),sep,{role:'togglefullscreen',label:t('切换全屏')}
     ]
+    if(locale.textServices) items[2].submenu.push(sep,{type:'checkbox',label:t('输入时检查拼写'),
+      checked:locale.spellcheck,click:()=>send({command:'spelling'})})
     items.splice(4,1)
   }
   Menu.setApplicationMenu(Menu.buildFromTemplate(items))
@@ -326,10 +383,10 @@ function showWindow() {
   }
   win = new BrowserWindow({
     ...windowBounds(stateFile('window')),minWidth:660,minHeight:460,show:false,
-    title:'墨阅',titleBarStyle:'hidden',trafficLightPosition:{x:18,y:20},
+    title:t('墨阅'),titleBarStyle:'hidden',trafficLightPosition:{x:18,y:20},
     backgroundColor:nativeTheme.shouldUseDarkColors ? '#1d201f' : '#ffffff',
     webPreferences:{preload:join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,
-      nodeIntegration:false,webviewTag:false,spellcheck:false}
+      nodeIntegration:false,webviewTag:false,spellcheck:locale.textServices}
   })
   win.setMenuBarVisibility(false)
   win.webContents.setWindowOpenHandler(() => ({action:'deny'}))
@@ -349,11 +406,20 @@ function showWindow() {
   })
   win.webContents.on('context-menu',(_,params) => {
     const items: MenuItemConstructorOptions[] = []
-    if (params.isEditable && params.selectionText) items.push({role:'cut',label:'剪切'})
-    if (params.selectionText) items.push({role:'copy',label:'拷贝'})
-    if (params.isEditable) items.push({role:'paste',label:'粘贴'})
-    if (params.linkURL && safeExternal(params.linkURL)) items.push({label:'拷贝链接',click:() => clipboard.writeText(params.linkURL)})
-    if (params.hasImageContents) items.push({label:'拷贝图片',click:() => win?.webContents.copyImageAt(params.x,params.y)})
+    if(locale.textServices && params.selectionText) {
+      items.push({label:t('查询所选文字'),click:()=>win?.webContents.showDefinitionForSelection()},{type:'separator'})
+    }
+    if(locale.textServices && locale.spellcheck && writing.active() && params.isEditable && params.misspelledWord) {
+      for(const suggestion of params.dictionarySuggestions.slice(0,6)) {
+        items.push({label:suggestion,click:()=>win?.webContents.replaceMisspelling(suggestion)})
+      }
+      if(params.dictionarySuggestions.length) items.push({type:'separator'})
+    }
+    if (params.isEditable && params.selectionText) items.push({role:'cut',label:t('剪切')})
+    if (params.selectionText) items.push({role:'copy',label:t('拷贝')})
+    if (params.isEditable) items.push({role:'paste',label:t('粘贴')})
+    if (params.linkURL && safeExternal(params.linkURL)) items.push({label:t('拷贝链接'),click:() => clipboard.writeText(params.linkURL)})
+    if (params.hasImageContents) items.push({label:t('拷贝图片'),click:() => win?.webContents.copyImageAt(params.x,params.y)})
     if (items.length) Menu.buildFromTemplate(items).popup()
   })
   win.on('page-title-updated',e => e.preventDefault())
@@ -405,6 +471,9 @@ app.on('second-instance',(_event,_args,_cwd,data)=>{
 })
 if(!primary) app.quit()
 else app.whenReady().then(() => {
+  loadPreferences()
+  app.setName(t('墨阅'))
+  if(locale.textServices) session.defaultSession.setSpellCheckerEnabled(locale.spellcheck)
   try { recent = recentFiles(JSON.parse(readFileSync(stateFile(),'utf8'))) } catch { recent = [] }
   let stored:unknown = []
   try { stored = JSON.parse(readFileSync(stateFile('folders'),'utf8')) } catch { /* First launch. */ }

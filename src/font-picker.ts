@@ -1,3 +1,4 @@
+import {t} from '../shared/i18n'
 import {icon} from './icons'
 import {el} from './ui'
 import {commonFonts,fontList,resolveFont} from './fonts'
@@ -22,22 +23,22 @@ function installed() {
 
 export function chooseFont(menu:HTMLElement,selected:string,done:(id?:string)=>void) {
   const title=el('div','','menu-title')
-  const back=el('button','阅读样式')
+  const back=el('button',t('阅读样式'))
   back.prepend(icon('ChevronLeft',15))
   back.onclick=()=>done()
-  title.append(back,el('strong','正文字体'))
+  title.append(back,el('strong',t('正文字体')))
   const field=el('div','','font-search')
   const input=el('input')
   input.type='search'
-  input.placeholder='搜索本机字体'
+  input.placeholder=t('搜索本机字体')
   input.ariaLabel=input.placeholder
   input.autocomplete='off'
   field.append(icon('Search',15),input)
-  const preview=el('div','山色入窗，月光如水。 Aa 123','font-sample')
+  const preview=el('div',t('山色入窗，月光如水。 Aa 123'),'font-sample')
   const list=el('div','','font-list')
   list.id='font-options'
   list.role='listbox'
-  list.ariaLabel='字体'
+  list.ariaLabel=t('字体')
   input.role='combobox'
   input.ariaExpanded='true'
   input.setAttribute('aria-controls',list.id)
@@ -66,9 +67,13 @@ export function chooseFont(menu:HTMLElement,selected:string,done:(id?:string)=>v
     const fragment=document.createDocumentFragment()
     buttons=[]
     for (const [i,group] of groups.entries()) {
-      const matches=group.filter(f=>(f.name+' '+f.id.replace(/^local:/,'')).normalize('NFC').toLowerCase().includes(key))
+      const matches=group.filter(f=>{
+        const name=f.id.replace(/^local:/,'')
+        const aliases=commonFonts.find(pair=>pair.includes(name))
+        return [f.name,name,...aliases||[]].join(' ').normalize('NFC').toLowerCase().includes(key)
+      })
       if(!matches.length) continue
-      fragment.append(el('small',i?'其他本机字体':'常用字体'))
+      fragment.append(el('small',i?t('其他本机字体'):t('常用字体')))
       for (const {name,id,family} of matches) {
         const button=el('button')
         const index=buttons.length
@@ -89,7 +94,7 @@ export function chooseFont(menu:HTMLElement,selected:string,done:(id?:string)=>v
         buttons.push(button)
       }
     }
-    if(!ready || !buttons.length) fragment.append(el('div',ready?'未找到匹配的字体':'正在读取本机字体…','empty'))
+    if(!ready || !buttons.length) fragment.append(el('div',ready?t('未找到匹配的字体'):t('正在读取本机字体…'),'empty'))
     list.replaceChildren(fragment)
     list.scrollTop=0
     point(Math.max(0,buttons.findIndex(b=>b.ariaSelected==='true')),true)

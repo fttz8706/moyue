@@ -1,11 +1,13 @@
+import type {MatchOptions} from '../shared/matches'
+import type {LocaleInfo,Preferences} from '../shared/locale'
 export const markdownExtensions = ['md', 'markdown', 'mdown', 'mkd', 'mkdn', 'mdwn', 'mdtxt']
 export const extensions = [...markdownExtensions,'txt']
 export type Hit = {path:string,snippet?:string,nth?:number,term?:string}
-export type SearchOptions = {scope?:string,allWords?:boolean}
+export type SearchOptions = MatchOptions & {scope?:string,allWords?:boolean}
 export type FolderSort = 'name'|'size'|'modified'
 export type FolderCounts = {counts:[string,number][],partial:boolean}
 export type Command = 'quick' | 'global' | 'star' | 'stars' | 'notes' | 'bookmark' | 'split' | 'closeTab' |
-  'new' | 'edit' | 'save' | 'saveAs' | 'replace' | 'closeWindow' | 'quit' | 'undo' | 'redo' |
+  'spelling' | 'new' | 'edit' | 'save' | 'saveAs' | 'replace' | 'closeWindow' | 'quit' | 'undo' | 'redo' |
   'home' | 'later' | 'reopen' |
   'html' | 'png' | 'share' | 'editor' | 'VSCode' | 'Cursor' | 'Typora' | 'TextEdit' |
   'open' | 'folder' | 'recent' | 'guide' | 'reload' | 'find' | 'next' | 'prev' | 'source' |
@@ -35,6 +37,10 @@ export type EditStart = EditFile & {
 export type EditError = {error:string, conflict?:boolean}
 export type ExitMode = 'closeWindow'|'quit'
 export interface ReaderBridge {
+  locale:LocaleInfo
+  preferences(input:Preferences,apply:boolean):Promise<LocaleInfo|null>
+  reloadUI():void
+  lookUp():void
   beginEdit(request:EditRequest):Promise<EditStart|EditError|null>
   editChanged(id:string):Promise<boolean>
   editDirty(id:string,dirty:boolean):void
@@ -50,6 +56,7 @@ export interface ReaderBridge {
   peek(path:string,link?:boolean,base?:string):Promise<DocumentData|null>
   quickLook(path:string):Promise<DocumentData|null>
   saveSession(paths:string[]):void
+  flushProfile():void
   editor(app:string):Promise<boolean>
   share():void
   exportPage(format:'png'|'html',html:string):Promise<string>

@@ -1,3 +1,5 @@
+import {literalMatches,wholeAt,type MatchOptions} from '../shared/matches'
+
 // Offsets are UTF-16 code units, as in DOM Range and the saved 2.0 annotations.
 // Find and annotations must both skip the reader's controls and the hidden MathML.
 type Part = {node:Text,at:number,block:number}
@@ -77,15 +79,14 @@ function indexText(article:HTMLElement) {
     }
     if(at>=0) return range(at,at+quote.length)
   }
-  function matches(expr:RegExp,limit:number) {
+  function matches(term:string,options:MatchOptions,limit:number) {
     const ranges:Range[]=[]
-    let hit:RegExpExecArray|null
-    while(ranges.length<limit && (hit=expr.exec(text))) {
-      const start=hit.index,end=expr.lastIndex
-      const a=partAt(start),b=partAt(end-1)
-      // Allow inline markup in a match, but never join two paragraphs or cells.
-      if(a.block!==b.block) expr.lastIndex=boundaries[a.block]
-      else ranges.push(range(start,end,a,b))
+    for(const {from,to} of literalMatches(text,term,{matchCase:options.matchCase})) {
+      const a=partAt(from),b=partAt(to-1)
+      if(a.block!==b.block) continue
+      if(options.wholeWord && !wholeAt(text,from,to,boundaries[a.block-1],boundaries[a.block]??text.length)) continue
+      ranges.push(range(from,to,a,b))
+      if(ranges.length>=limit) break
     }
     return ranges
   }

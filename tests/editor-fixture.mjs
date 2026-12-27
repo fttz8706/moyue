@@ -1,3 +1,4 @@
+import {localizeProfile} from './locale-fixture.mjs'
 import {_electron} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {join,resolve} from 'node:path'
@@ -9,7 +10,7 @@ export const mod=process.platform==='darwin'?'Meta':'Control'
 export const editor='.edit-source .cm-content'
 export const timeout=Number(process.env.MOYUE_TEST_TIMEOUT)||30000
 
-export async function fixture(name) {
+export async function fixture(name,language='zh-CN') {
   const dir=await realpath(await mkdtemp(join(tmpdir(),'moyue-'+name+'-')))
   const profile=join(dir,'profile'),draft=join(profile,'editing-draft.json')
   const root=join(dir,'写作 资料')
@@ -18,10 +19,11 @@ export async function fixture(name) {
   const errors=[],requests=[]
   let app,p,steps=0
 
-  async function launch(path) {
-    const args=[process.env.TEST_ASAR||'.','--user-data-dir='+profile]
+  async function launch(path,build=process.env.TEST_ASAR||'.') {
+    const args=[build,'--user-data-dir='+profile]
     if(process.platform==='linux') args.push('--no-sandbox','--disable-gpu')
     if(path) args.push(path)
+    await localizeProfile(args,language)
     app=await _electron.launch({args,timeout:Math.max(timeout,60000)})
     app.on('window',page=>page.on('pageerror',e=>errors.push(e.message)))
     p=await app.firstWindow()

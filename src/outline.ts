@@ -1,3 +1,4 @@
+import {t} from '../shared/i18n'
 import {icon} from './icons'
 import {rowWindow} from './row-window'
 import type {Heading} from './render'
@@ -78,7 +79,7 @@ export function outline(main:HTMLElement) {
     if(branch) {
       const button=document.createElement('button')
       button.className='twist'
-      button.ariaLabel='折叠或展开 '+heading.title
+      button.ariaLabel=t('折叠或展开 ')+heading.title
       button.append(icon('ChevronDown',14))
       button.ariaExpanded=String(!closed)
       button.onclick=()=>{
@@ -111,7 +112,7 @@ export function outline(main:HTMLElement) {
     viewport.reset(visible.length)
     const closed=rows.every(item=>!item.branch || item.closed)
     collapse.replaceChildren(icon(closed?'ChevronsUpDown':'ChevronsDownUp',16))
-    collapse.title=closed?'展开全部':'折叠全部'
+    collapse.title=closed?t('展开全部'):t('折叠全部')
     collapse.ariaLabel=collapse.title
   }
   collapse.onclick=()=>{
@@ -140,7 +141,7 @@ export function outline(main:HTMLElement) {
     if(!rows.length) {
       const message=document.createElement('div')
       message.className='empty'
-      message.textContent=raw?'文本模式下不显示大纲':'此文档没有标题'
+      message.textContent=raw?t('文本模式下不显示大纲'):t('此文档没有标题')
       nav.append(message)
     }
     sync()

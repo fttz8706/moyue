@@ -1,3 +1,4 @@
+import {t} from '../shared/i18n'
 import type {FolderEntry,FolderSort} from '../native/shared'
 import {$,read} from './ui'
 import {icon} from './icons'
@@ -5,7 +6,7 @@ import {icon} from './icons'
 type Options={sort:FolderSort,descending:boolean,hideEmpty:boolean,counts:boolean}
 const key='moyue.folderOptions'
 const defaults:Options={sort:'name',descending:false,hideEmpty:false,counts:false}
-const labels={name:['名称升序','名称降序'],size:['小文件优先','大文件优先'],modified:['最早修改优先','最近修改优先']}
+const labels={name:[t('名称升序'),t('名称降序')],size:[t('小文件优先'),t('大文件优先')],modified:[t('最早修改优先'),t('最近修改优先')]}
 
 export function folderOptions(onChange:(previous:Options)=>void) {
   const saved=read<Options>(key,defaults)
@@ -21,9 +22,9 @@ export function folderOptions(onChange:(previous:Options)=>void) {
     for(const item of pane.querySelectorAll<HTMLButtonElement>('[data-sort]'))
       item.ariaPressed=String(options.sort===item.dataset.sort)
     const text=labels[options.sort][Number(options.descending)]
-    button.title='排序与显示 · '+text
+    button.title=t('排序与显示 · ')+text
     direction.replaceChildren(icon(options.descending?'ArrowDown':'ArrowUp',15),text)
-    direction.title='切换为'+labels[options.sort][Number(!options.descending)]
+    direction.title=t('切换为')+labels[options.sort][Number(!options.descending)]
   }
   function set(change:Partial<Options>) {
     const previous={...options}
@@ -53,7 +54,7 @@ export function folderOptions(onChange:(previous:Options)=>void) {
   window.addEventListener('resize',()=>{if(pane.matches(':popover-open')) pane.hidePopover()})
   update()
   return {options,status:(partial:boolean)=>{
-    pane.querySelector('small')!.textContent=partial?'部分目录无法实时统计，可手动刷新。':'子目录中的文档也计入总数。'
+    pane.querySelector('small')!.textContent=partial?t('部分目录无法实时统计，可手动刷新。'):t('子目录中的文档也计入总数。')
   }}
 }
 

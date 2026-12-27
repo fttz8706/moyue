@@ -27,6 +27,7 @@ __attribute__((objc_root_class)) @interface NSObject
 @end
 @interface NSBundle : NSObject
 + (NSBundle *)mainBundle;
+- (NSString *)localizedStringForKey:(NSString *)key value:(NSString *)fallback table:(NSString *)table;
 - (NSURL *)URLForResource:(NSString *)name withExtension:(NSString *)ext;
 @end
 @interface NSError : NSObject

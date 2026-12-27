@@ -31,6 +31,12 @@
 .edit-toolbar [aria-pressed=true],.edit-toolbar [aria-expanded=true],.edit-find [aria-pressed=true]{background:var(--selected);color:var(--accent)}
 .edit-toolbar button:hover:not(:disabled){color:var(--accent);background:var(--hover)}
 .edit-toolbar .edit-heading{width:79px;gap:12px;justify-content:space-between;padding:0 9px}
+html[lang=en] .edit-toolbar .edit-heading{width:111px;gap:6px}
+@media(max-width:930px){
+  html[lang=en] .edit-toolbar .edit-heading{width:55px}
+  html[lang=en] .edit-heading span{font-size:0}
+  html[lang=en] .edit-heading span:after{content:attr(data-short);font-size:13px}
+}
 .edit-toolbar [data-tool=bold] svg{stroke-width:2.7}
 #writing[data-busy=true] :is(.edit-top,.edit-toolbar,.edit-notice){pointer-events:none}
 .edit-popup{inset:auto;margin:0;max-height:calc(100dvh - 112px);padding:6px;overflow:auto;box-shadow:var(--shadow);

@@ -41,12 +41,32 @@ def check_executable(data, cpu):
     return sha256(sig[addr:addr+total]).digest()[:20]
 
 
+def check_languages(z, base, plist, preview=False):
+    assert plist['CFBundleDevelopmentRegion'] == 'en'
+    assert plist['CFBundleLocalizations'] == ['en', 'zh-Hans']
+    prefix = base + 'Resources/'
+    for lang, name in (('en', 'Moyue'), ('zh-Hans', '墨阅')):
+        folder = prefix + lang + '.lproj/'
+        text = z.read(folder+'InfoPlist.strings').decode('utf-16')
+        if preview:
+            name += ' Preview' if lang == 'en' else '预览'
+            label = 'Image' if lang == 'en' else '图片'
+            assert '"image" = "' + label + '";' in z.read(folder+'Localizable.strings').decode('utf-16')
+        for key in ('CFBundleName', 'CFBundleDisplayName'):
+            assert '"' + key + '" = "' + name + '";' in text
+    # The Electron framework has its own independent Chromium resource set.
+    languages = {p[len(prefix):].split('/')[0] for p in z.namelist()
+                 if p.startswith(prefix) and p[len(prefix):].split('/')[0].endswith('.lproj')}
+    assert languages == {'en.lproj', 'zh-Hans.lproj'}, languages
+
+
 def check(path, cpu, version, compare_dist=False):
     with ZipFile(path) as z:
         assert z.testzip() is None
         base = '墨阅.app/Contents/'
         plist = loads(z.read(base+'Info.plist'))
         assert plist['CFBundleIdentifier'] == 'app.moyue.reader'
+        check_languages(z, base, plist)
         assert plist['CFBundleShortVersionString'] == plist['CFBundleVersion'] == version
         assert plist['CFBundleDocumentTypes'][0]['CFBundleTypeRole'] == 'Editor'
         assert plist['CFBundleDocumentTypes'][2]['CFBundleTypeRole'] == 'Viewer'
@@ -69,6 +89,10 @@ def check(path, cpu, version, compare_dist=False):
         for suffix in ('.js', '.css'):
             assert any(name.startswith('editor-') and name.endswith(suffix) and entry['size'] > 0
                        for name, entry in assets.items())
+        workers = [name for name in assets if name.startswith('count-worker-') and name.endswith('.js')]
+        assert len(workers) == 1 and assets[workers[0]]['size'] > 0
+        assert any(workers[0].encode() in contents(assets[name]) for name in assets if name.startswith('editor-'))
+        assert package['productName'] == '墨阅'
         native = header['dist']['files']['native']['files']
         for name in ('main.cjs', 'preload.cjs', 'search-worker.cjs', 'pinyin.cjs', 'encoding.cjs'):
             assert native[name]['size'] > 0 and not native[name].get('unpacked')
@@ -90,6 +114,8 @@ def check(path, cpu, version, compare_dist=False):
         assert 'node_modules' not in header
         ext = base + 'PlugIns/MoyuePreview.appex/Contents/'
         extension = loads(z.read(ext+'Info.plist'))
+        assert extension['CFBundleIdentifier'] == 'app.moyue.reader.preview'
+        check_languages(z, ext, extension, True)
         assert extension['CFBundleShortVersionString'] == extension['CFBundleVersion'] == version
         info = extension['NSExtension']
         assert info['NSExtensionPointIdentifier'] == 'com.apple.quicklook.preview'

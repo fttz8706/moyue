@@ -38,6 +38,8 @@
         dataCreationBlock:^NSData *(QLPreviewReply *r, NSError **outError) {
             JSContext *context = [[JSContext alloc] init];
             [context setObject:source forKeyedSubscript:@"markdownText"];
+            NSString *imageName = [[NSBundle mainBundle] localizedStringForKey:@"image" value:@"Image" table:nil];
+            [context setObject:imageName forKeyedSubscript:@"imageLabel"];
             NSString *html = [[context evaluateScript:script] toString];
             if (context.exception || !html || [html length] < 32) {
                 if (outError) *outError = [NSError errorWithDomain:@"app.moyue.preview" code:3 userInfo:nil];

@@ -79,7 +79,7 @@ article .katex{font-size:1.12em}
 .empty-doc{text-align:center;color:var(--dim);padding-top:6em}
 @media(max-width:870px){article{width:calc(100% - 56px);padding-top:30px}}
 @media print{
-  @page{size:A4;margin:17mm 16mm 19mm}
+  @page{margin:17mm 16mm 19mm}
   :root:root{color-scheme:light;--ink:#191c1a;--text:#202723;--secondary:#46514b;--paper:#fff;--dim:#606663;--accent:#21684e;--quote:#f3f6f5;--hair:#ddd;--subtle:#f4f7f5;--line:#ddd;--code:#f6f7f7;--inline:#f2f4f3;--kbd:white}
   body,#app,#reader,main,article{display:block;overflow:visible;width:auto;height:auto;max-height:none;margin:0;padding:0}
   #sidebar,header,footer,.floating,#focus-tools,#drop,#toast,#preview,.code-head button,button.load-image{display:none!important}

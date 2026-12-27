@@ -1,3 +1,6 @@
+import {isEnglish,t} from '../shared/i18n'
+import {readerCounts} from './counts'
+import {localizeShell} from './shell'
 import 'katex/dist/katex.min.css'
 import './style.css'
 import './article.css'
@@ -6,6 +9,7 @@ import './workspace.css'
 import './annotations.css'
 import './shelf.css'
 import './home.css'
+import './localization.css'
 import {homeScreen} from './home'
 import {clearPlaces,readingPosition,savedPlaces,type Place} from './places'
 import { library } from './library'
@@ -22,7 +26,8 @@ import {readingPages} from './pages'
 import { folderPanel } from './folders'
 import { outline } from './outline'
 import { previewer } from './preview'
-import guide from './guide.md?raw'
+import guideZh from './guide.md?raw'
+import guideEn from './guide.en.md?raw'
 import type { Command, DocumentData, EditRequest, OpenRequest } from '../native/shared'
 import type { Composer } from './editor'
 
@@ -30,6 +35,7 @@ const $ = <T extends HTMLElement = HTMLElement>(selector:string) => document.que
 const main = $('main')
 let article = $('article')
 const bridge = window.reader
+localizeShell()
 mountIcons()
 initMotion()
 style()
@@ -41,6 +47,7 @@ const deck=readingPages(main,toast,()=>{
 })
 let page:ReturnType<typeof deck.show>
 const find=initFind(main,()=>article,()=>page.indexed())
+const counts=readerCounts(main,()=>article)
 const toc = outline(main)
 
 const preview = previewer()
@@ -57,16 +64,34 @@ let readerChanged=false
 const position=readingPosition(main,()=>page,()=>source?undefined:file?.path,()=>recent)
 
 const map = minimap(main)
-const marks = annotations(main,()=>article,()=>page.indexed(),toast,()=>{workspace.save();home.refresh()})
+function libraryChanged() {
+  bridge.flushProfile()
+  home.refresh()
+}
+const marks = annotations(main,()=>article,()=>page.indexed(),toast,()=>{workspace.save();libraryChanged()})
+// A language change keeps this window's state even if reopening the last
+// session on a future launch is disabled. Never store document contents.
+const resumeKey='moyue.ui-switch'
+type Resume={source:boolean,focus:boolean,place?:Place,compareRatio:number,reading:boolean}
+function resumeWindow():Resume|undefined {
+  try {
+    const state=sessionStorage.getItem(resumeKey)
+    sessionStorage.removeItem(resumeKey)
+    return state?JSON.parse(state):undefined
+  } catch {return undefined}
+}
+const resume=resumeWindow()
+const restoreSession=prefs.restore || !!resume?.reading
 const workspace = library({
+  restore:restoreSession,
   open:path=>navigate(path),compare,toast,forget:deck.forget,marks:marks.all,jump:marks.jump,edit:marks.edit,
-  scopes:()=>folders.scopes(),onChange:()=>home.refresh(),
-  locate(term,nth) {
-    if(!find.locate(term,nth) && !source) {
+  scopes:()=>folders.scopes(),onChange:libraryChanged,
+  locate(term,nth,options) {
+    if(!find.locate(term,nth,options,source?undefined:file.text) && !source) {
       source=true
       draw(0)
-      find.locate(term,nth)
-      toast('在 Markdown 原文中定位')
+      find.locate(term,nth,options)
+      toast(t('在 Markdown 原文中定位'))
     }
   }
 })
@@ -126,7 +151,7 @@ async function compare(path:string,link?:string) {
   const request=++pairId
   const data=link ? await bridge.peek(link,true,path) : await bridge.peek(path)
   if(request!==pairId) return
-  if(!data) return toast('无法读取对照文档')
+  if(!data) return toast(t('无法读取对照文档'))
   closeHome()
   paired?.dispose()
   other=path=data.path
@@ -145,7 +170,7 @@ async function compare(path:string,link?:string) {
     const snapshot=paired
     void snapshot.loaded.then(()=>{
       if(snapshot===paired) {
-        try {snapshot.anchors.get(decodeURIComponent(hash))?.scrollIntoView()} catch {toast('无效链接')}
+        try {snapshot.anchors.get(decodeURIComponent(hash))?.scrollIntoView()} catch {toast(t('无效链接'))}
       }
     })
   }
@@ -153,7 +178,7 @@ async function compare(path:string,link?:string) {
 }
 $('#compare-name').onclick=()=>workspace.show('quick',true)
 $('#swap').onclick=async()=>{
-  if(!file.path) return toast('打开本地文件后可交换')
+  if(!file.path) return toast(t('打开本地文件后可交换'))
   const path=file.path,prev=main.scrollTop,next=secondary.scrollTop
   await navigate(other)
   if(file.path!==other) return
@@ -168,7 +193,7 @@ secondary.onclick=e=>{
     e.preventDefault()
     const href=a.getAttribute('href')||''
     if(href.startsWith('#')) {
-      try{const to=paired?.anchors.get(decodeURIComponent(href.slice(1)));if(to){unfold(to);to.scrollIntoView()}}catch{toast('无效链接')}
+      try{const to=paired?.anchors.get(decodeURIComponent(href.slice(1)));if(to){unfold(to);to.scrollIntoView()}}catch{toast(t('无效链接'))}
     } else if(/^https?:|^mailto:/i.test(href)) void bridge.external(href)
     else if(href) void compare(other,href)
   } else if(target instanceof HTMLImageElement && target.naturalWidth) preview(target)
@@ -181,8 +206,23 @@ function toast(text:string) {
   toastTimer = window.setTimeout(() => el.hidden=true,2600)
 }
 
+document.addEventListener('moyue-switch',()=>{
+  const state:Resume={
+    source,focus:document.body.classList.contains('focused'),reading:!!view,
+    place:view && !home.visible()?position.save():undefined,
+    compareRatio:secondary.scrollTop/Math.max(1,secondary.scrollHeight-secondary.clientHeight)
+  }
+  try {sessionStorage.setItem(resumeKey,JSON.stringify(state))} catch { /* Profiles with full storage can still switch. */ }
+})
+
 const menu = panels({
-  command, file:() => file, source:()=>source, recent:()=>recent,
+  command,toast,
+  async beforeSwitch() {
+    if(startingEditor || composer && !await composer.finish()) return false
+    if(view) position.save()
+    return true
+  },
+  file:() => file, source:()=>source, recent:()=>recent,
   open:path => void navigate(path),remove:removeRecent,later:path=>workspace.later().includes(path),changed:home.refresh
 })
 
@@ -201,7 +241,7 @@ function anchor(href:string, smooth = true) {
       view?.anchors.get(key.toLowerCase().replaceAll(' ','-'))
     if (target) { jump(target,smooth);return }
   } catch { /* malformed URL */ }
-  toast('未找到链接指向的章节')
+  toast(t('未找到链接指向的章节'))
 }
 function draw(place:Place|number,hash='',refresh=false) {
   const point=typeof place==='number'?{ratio:place}:place
@@ -211,16 +251,15 @@ function draw(place:Place|number,hash='',refresh=false) {
   catch {
     source = true
     page=deck.show(file,true)
-    toast('排版失败，已显示原始文本')
+    toast(t('排版失败，已显示原始文本'))
   }
   article=page.article
   const current=view=page.view
   marks.set(file.path,!source)
   $('#filename span').textContent = file.name
-  $('#filename').title = file.path || '快速入门'
+  $('#filename').title = file.path || t('快速入门')
   $('header [data-action=edit]').hidden=!file.path || /\.txt$/i.test(file.path)
-  $('#count').textContent = view.words.toLocaleString('zh-CN')+' 字'
-  $('#time').textContent = '约 '+Math.max(1,Math.ceil(view.words/350))+' 分钟'
+  counts(view.stats)
   $<HTMLButtonElement>('[data-action=back]').disabled = cursor<=0
   $<HTMLButtonElement>('[data-action=forward]').disabled = cursor>=pages.length-1
   $('[data-menu=more]').classList.toggle('code-mode',source)
@@ -270,7 +309,7 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
     source = false
   }
   file = result.file
-  if (!file.path) file.text = guide
+  if (!file.path) file.text = isEnglish()?guideEn:guideZh
   recent = result.recent
   if (!refresh) folders.markCurrent(file.path)
   if (index !== undefined) cursor = index
@@ -330,7 +369,7 @@ async function write(request:EditRequest) {
       await bridge.endEdit(session.id,undefined,true)
       throw error
     }
-  } catch {toast('无法启动编辑器，文档未改动，请重新打开墨阅')}
+  } catch {toast(t('无法启动编辑器，文档未改动，请重新打开墨阅'))}
   finally {startingEditor=false}
 }
 
@@ -341,6 +380,7 @@ function focus(on:boolean) {
 async function command(cmd:Command) {
   if(startingEditor) return
   if(composer) {
+    if(cmd==='settings' && !document.querySelector('dialog[open]')) {menu.show('settings');return}
     if(['new','open','folder','guide','home'].includes(cmd)) {
       if(!await composer.finish()) return
     } else {await composer.command(cmd);return}
@@ -349,7 +389,7 @@ async function command(cmd:Command) {
   if(modal) {if(cmd==='closeTab')modal.close();return}
   if(cmd==='new') return write({kind:'new'})
   if(cmd==='edit') {
-    if(home.visible() || !file?.path || /\.txt$/i.test(file.path)) return toast('请先打开要编辑的 Markdown 文件')
+    if(home.visible() || !file?.path || /\.txt$/i.test(file.path)) return toast(t('请先打开要编辑的 Markdown 文件'))
     return write({kind:'edit',path:file.path})
   }
   if(cmd==='home') {if(home.visible()) closeHome();else showHome();return}
@@ -372,7 +412,7 @@ async function command(cmd:Command) {
   switch (cmd) {
     case 'quick': case 'global':case 'notes':case 'stars':workspace.show(cmd);break
     case 'star': workspace.star(file.path);break
-    case 'later': if(file.path)workspace.toggleLater(file.path);else toast('请先打开本地文档');break
+    case 'later': if(file.path)workspace.toggleLater(file.path);else toast(t('请先打开本地文档'));break
     case 'reopen': await workspace.reopen();break
     case 'bookmark':marks.bookmark();break
     case 'split':
@@ -383,7 +423,7 @@ async function command(cmd:Command) {
     case 'closeTab': if(!file.path && !$('#tabs').childElementCount) window.close();else await workspace.close();break
     case 'editor':menu.show('editor');break
     case 'VSCode':case 'TextEdit':case 'Cursor':case 'Typora':
-      if(!await bridge.editor(cmd)) toast('无法打开，请检查是否已安装该编辑器')
+      if(!await bridge.editor(cmd)) toast(t('无法打开，请检查是否已安装该编辑器'))
       break
     case 'share':bridge.share();break
     case 'html':case 'png':{
@@ -396,7 +436,7 @@ async function command(cmd:Command) {
         if(view!==snapshot)return
         const result=await bridge.exportPage(cmd,html)
         if(result) toast(result)
-      }catch{toast('导出失败，请重试')}
+      }catch{toast(t('导出失败，请重试'))}
       break
     }
     case 'folder': await navigate({kind:'folder'}); break
@@ -412,15 +452,15 @@ async function command(cmd:Command) {
       relayout(article,style)
       break
     case 'focus': focus(!document.body.classList.contains('focused'));break
-    case 'find': case 'prev': case 'next': find.command(cmd);break
+    case 'find': case 'prev': case 'next': $('#selection').hidden=true;find.command(cmd);break
     case 'resetSize':case 'larger':case 'smaller':
       changeSize(cmd==='resetSize'?0:cmd==='larger'?1:-1)
-      toast('字号 '+prefs.size+' px')
+      toast(t('字号 ')+prefs.size+' px')
       break
     case 'top': main.scrollTo({top:0,behavior:'smooth'}); break
     case 'reveal': if (file.path) bridge.reveal();break
-    case 'copyPath': bridge.write(file.path); toast('路径已复制');break
-    case 'copyText': bridge.write(file.text); toast('原文已复制');break
+    case 'copyPath': bridge.write(file.path); toast(t('路径已复制'));break
+    case 'copyText': bridge.write(file.text); toast(t('原文已复制'));break
     case 'print':case 'pdf': {
       const snapshot = view
       await snapshot?.loaded
@@ -445,7 +485,7 @@ main.addEventListener('click',async e => {
   if (!href) return
   if (href.startsWith('#')) anchor(href)
   else if (/^(?:https?:\/\/|mailto:)/i.test(href)) {
-    if (!await bridge.external(href)) toast('无法打开此链接')
+    if (!await bridge.external(href)) toast(t('无法打开此链接'))
   } else {
     const offset = href.indexOf('#')
     await navigate({kind:'link',path:href},undefined,false,offset>=0?href.slice(offset):'')
@@ -471,6 +511,10 @@ const shortcuts: Record<string,Command> = {
   'shift++':'larger', '-':'smaller','0':'resetSize', arrowup:'top'
 }
 document.addEventListener('keydown',e => {
+  if(composer && e.key==='Escape' && menu.visible() && !e.isComposing) {
+    menu.close()
+    return
+  }
   if(composer || startingEditor) return
   if (e.isComposing || document.querySelector('dialog[open],:popover-open')) return
   if(e.key==='Escape' && !$('#selection').hidden) {$('#selection').hidden=true;return}
@@ -562,13 +606,26 @@ bridge.onAction(action => {
   } else if (file || home.visible()) void command(action.command)
   else queued = action.command
 })
-folders.restore().then(()=>bridge.start(prefs.restore)).then(async start => {
+folders.restore().then(()=>bridge.start(restoreSession)).then(async start => {
   recent=start.recent
-  if(start.path===null || !start.explicit && localStorage.getItem('moyue.home')==='1') showHome()
-  else await navigate(start.path)
-  const pair=localStorage.getItem('compare')
-  if(prefs.restore && pair && !home.visible()) await compare(pair)
-  else if(!prefs.restore) localStorage.removeItem('compare')
+  const atHome=!start.explicit && localStorage.getItem('moyue.home')==='1'
+  const resuming=!start.explicit && resume?.reading
+  if((atHome || start.path===null) && !resuming) showHome()
+  else {
+    await navigate(start.path??'')
+    if(resuming && view) {
+      if(resume.source) {source=true;draw(resume.place||0)}
+      else if(resume.place) position.restore(resume.place)
+      if(resume.focus) focus(true)
+    }
+    const pair=localStorage.getItem('compare')
+    if(restoreSession && pair && !home.visible()) {
+      await compare(pair)
+      if(resuming) secondary.scrollTop=resume.compareRatio*(secondary.scrollHeight-secondary.clientHeight)
+    }
+    if(atHome) showHome()
+  }
+  if(!restoreSession) localStorage.removeItem('compare')
   if(start.recovery) await write({kind:'recover'})
   if (queued) void command(queued)
   bridge.mounted()

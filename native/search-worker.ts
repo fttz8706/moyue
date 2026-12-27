@@ -1,3 +1,4 @@
+import {configureLocale} from '../shared/i18n'
 import {parentPort} from 'node:worker_threads'
 import {constants,openSync,closeSync,readSync,fstatSync,realpathSync} from 'node:fs'
 import {decodeText,documentLimitMiB} from './files'
@@ -24,11 +25,12 @@ function readText(path:string) {
 }
 const index=new SearchIndex(readText)
 let active=0
-parentPort!.on('message',async({id,roots,known,query,body,allWords})=>{
+parentPort!.on('message',async({id,roots,known,query,body,allWords,options,locale})=>{
   active=id
   if(!id) return
   try {
-    const hits=await index.run(roots,known,query,body,()=>id!==active,allWords)
+    configureLocale(locale)
+    const hits=await index.run(roots,known,query,body,()=>id!==active,allWords,options)
     if(id===active) parentPort!.postMessage({id,hits})
   } catch {
     index.clear()

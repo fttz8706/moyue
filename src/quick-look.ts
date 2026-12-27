@@ -1,3 +1,4 @@
+import {t} from '../shared/i18n'
 import {$,el,nameOf} from './ui'
 import {renderDocument,type DocumentView} from './render'
 import {reveal} from './motion'
@@ -30,19 +31,19 @@ export function quickLook(open:(path:string,right?:boolean)=>Promise<void>) {
     back.disabled=at===0
     next.disabled=at===items.length-1
     read.disabled=true
-    status.textContent='正在读取…'
+    status.textContent=t('正在读取…')
     body.scrollTop=0
     const file=await window.reader.quickLook(path)
     if(token!==serial || !dialog.open) return
     if(!file) {
-      status.textContent='可以继续预览同目录的其他文档'
-      article.append(el('p','无法预览，文件可能已移动或超过大小限制。','empty-doc'))
+      status.textContent=t('可以继续预览同目录的其他文档')
+      article.append(el('p',t('无法预览，文件可能已移动或超过大小限制。'),'empty-doc'))
       return
     }
     read.disabled=false
     try {view=renderDocument(article,file,false,s=>status.textContent=s)}
     catch {view=renderDocument(article,file,true,s=>status.textContent=s)}
-    status.textContent=file.truncated?'仅预览开头 24 KiB，打开文档可阅读全文':'↑ ↓ 切换文档　　 空格关闭预览'
+    status.textContent=file.truncated?t('仅预览开头 24 KiB，打开文档可阅读全文'):t('↑ ↓ 切换文档　　 空格关闭预览')
     reveal(article,[{opacity:.55,translate:'0 3px'},{opacity:1,translate:'none'}],175)
   }
   function commit(right=false) {
@@ -79,7 +80,7 @@ export function quickLook(open:(path:string,right?:boolean)=>Promise<void>) {
         if(dest) {dest.scrollIntoView();return}
       } catch { /* An invalid fragment remains inert. */ }
     }
-    status.textContent='请先打开文档，再跟随链接'
+    status.textContent=t('请先打开文档，再跟随链接')
   }
   dialog.onclose=()=>{
     if(dialog.open) return

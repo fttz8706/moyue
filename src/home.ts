@@ -1,3 +1,4 @@
+import {t,isEnglish,dateText,number} from '../shared/i18n'
 import {$,el,control,nameOf} from './ui'
 import {icon,type Icon} from './icons'
 import {savedPlaces,type Place} from './places'
@@ -8,13 +9,13 @@ import type {Command} from '../native/shared'
 
 type Shelf='recent'|'later'|'stars'|'notes'
 type Entry={path:string,directory?:boolean,mark?:Mark}
-const labels:Record<Shelf,string>={recent:'最近打开',later:'稍后阅读',stars:'我的收藏',notes:'最近批注'}
+const labels:Record<Shelf,string>={recent:isEnglish()?t('最近文档'):t('最近打开'),later:t('稍后阅读'),stars:t('我的收藏'),notes:t('最近批注')}
 const parent=(path:string)=>path.split('/').slice(-3,-1).join(' / ') || '/'
 const dateLabel=(ms:number)=>{
   const now=new Date(),yesterday=new Date()
   yesterday.setDate(now.getDate()-1)
   const date=localDate(ms)
-  return date===localDate(+now)?'今天':date===localDate(+yesterday)?'昨天':date
+  return date===localDate(+now)?t('今天'):date===localDate(+yesterday)?t('昨天'):dateText(ms)
 }
 const percent=(place?:Place)=>place && place.ratio>=1?100:Math.min(99,Math.max(0,Math.round((place?.ratio||0)*100)))
 const title=(path:string)=>nameOf(path).replace(/\.(?:md|markdown|mdown|mkd|mkdn|mdwn|mdtxt|txt)$/i,'')||nameOf(path)
@@ -37,25 +38,25 @@ export function homeScreen(actions:{
     b.append(text)
     return b
   }
-  const side=control('PanelLeft','显示侧边栏',()=>actions.command('sidebar'),18)
+  const side=control('PanelLeft',t('显示侧边栏'),()=>actions.command('sidebar'),18)
   side.className='home-sidebar'
-  const back=button('ChevronLeft','返回文档',actions.close)
+  const back=button('ChevronLeft',t('返回文档'),actions.close)
   back.id='home-return'
-  const guide=button('BookOpen','快速入门',()=>actions.command('guide'))
+  const guide=button('BookOpen',t('快速入门'),()=>actions.command('guide'))
   const appearance=el('button','Aa','aa')
-  appearance.title='阅读样式  ⌘T'
-  appearance.ariaLabel='阅读样式'
+  appearance.title=t('阅读样式  ⌘T')
+  appearance.ariaLabel=t('阅读样式')
   appearance.onclick=()=>actions.command('appearance')
   const today=el('time')
-  const create=button('FilePlus2','新建文档',()=>actions.command('new'))
+  const create=button('FilePlus2',t('新建文档'),()=>actions.command('new'))
   create.id='home-new'
-  create.title='新建 Markdown  ⌘N'
+  create.title=t('新建 Markdown  ⌘N')
   top.append(side,back,today,create,guide,appearance)
   sheet.append(cover,tabs,list)
   scroll.append(sheet)
   home.append(top,scroll)
   tabs.role='group'
-  tabs.ariaLabel='阅读列表'
+  tabs.ariaLabel=t('阅读列表')
   for(const tab of Object.keys(labels) as Shelf[]) {
     const b=el('button',labels[tab])
     b.dataset.shelf=tab
@@ -73,8 +74,8 @@ export function homeScreen(actions:{
     const place=path?places[path]:undefined
     const rate=percent(place)
     const badge=el('div','','home-kicker')
-    badge.append(icon('BookOpen',16),path?'上次阅读':'墨阅')
-    const heading=el('h1',path?title(path):'打开一篇好文章')
+    badge.append(icon('BookOpen',16),path?t('上次阅读'):t('墨阅'))
+    const heading=el('h1',path?title(path):t('打开一篇好文章'))
     heading.title=path||''
     const sub=el('div','','cover-sub')
     const buttons=el('div','','cover-actions')
@@ -88,21 +89,21 @@ export function homeScreen(actions:{
         track.append(fill)
         sub.append(track,el('small',rate+'%'))
       }
-      const resume=el('button',rate===100?'回到文末':'继续阅读','cover-main')
+      const resume=el('button',rate===100?t('回到文末'):t('继续阅读'),'cover-main')
       resume.id='home-resume'
       resume.append(icon('ArrowRight',16))
       resume.onclick=()=>actions.open(path)
       buttons.append(resume)
       if(rate===100) {
-        const start=el('button','从头再读','cover-more')
+        const start=el('button',t('从头再读'),'cover-more')
         start.onclick=()=>actions.restart(path)
         buttons.append(start)
       }
     } else {
-      sub.textContent='打开本地 Markdown，或将文件拖到这里。'
-      const first=button('FileText','打开文件',()=>actions.command('open'))
+      sub.textContent=t('打开本地 Markdown，或将文件拖到这里。')
+      const first=button('FileText',t('打开文件'),()=>actions.command('open'))
       first.className='cover-main'
-      const more=button('FolderOpen','打开文件夹',()=>actions.command('folder'))
+      const more=button('FolderOpen',t('打开文件夹'),()=>actions.command('folder'))
       more.className='cover-more'
       buttons.append(first,more)
     }
@@ -118,7 +119,7 @@ export function homeScreen(actions:{
     if(mark && !mark.bookmark) glyph.dataset.color=mark.color
     const text=el('span')
     const label=mark?.note || mark?.quote || nameOf(path)
-    text.append(el('strong',label),el('small',mark?nameOf(path)+'　·　'+(mark.note?mark.quote:mark.bookmark?'书签':'高亮'):parent(path)))
+    text.append(el('strong',label),el('small',mark?nameOf(path)+'　·　'+(mark.note?mark.quote:mark.bookmark?t('书签'):t('高亮')):parent(path)))
     main.append(glyph,text)
     const rate=percent(place)
     if(!mark && !directory && rate) {
@@ -132,17 +133,21 @@ export function homeScreen(actions:{
     if(!mark) {
       if(!directory) {
         const added=actions.later().includes(path)
-        const later=control(added?'Check':'ClockPlus',added?'移出稍后阅读':'加入稍后阅读',()=>actions.toggleLater(path),16)
+        const later=control(added?'Check':'ClockPlus',added?t('移出稍后阅读'):t('加入稍后阅读'),()=>actions.toggleLater(path),16)
         later.className='home-later'
         later.ariaPressed=String(added)
         line.append(later)
       }
       const active=actions.stars().some(s=>s.path===path)
-      const star=control('Star',active?'取消收藏':'收藏',()=>actions.star(path,directory),16)
+      const star=control('Star',active?t('取消收藏'):t('收藏'),()=>actions.star(path,directory),16)
       star.ariaPressed=String(active)
       star.className='home-star'
       line.append(star)
-      if(shelf==='recent')line.append(control('X','从最近记录移除',async()=>{await actions.remove(path);refresh()},15))
+      if(shelf==='recent') {
+        const remove=control('X',t('从最近记录移除'),async()=>{await actions.remove(path);refresh()},15)
+        remove.className='home-remove'
+        line.append(remove)
+      }
     }
     return line
   }
@@ -162,31 +167,31 @@ export function homeScreen(actions:{
     for(const [key,b] of sections) {
       b.ariaPressed=String(shelf===key)
       b.replaceChildren(labels[key])
-      if(data[key].length) b.append(el('span',String(data[key].length)))
+      if(data[key].length) b.append(el('span',number(data[key].length)))
     }
     const entries=data[shelf]
     const content=document.createDocumentFragment()
     if(!entries.length) {
       const blank=el('div','','home-blank')
       const messages:Record<Shelf,[Icon,string,string]>={
-        recent:['History','阅读记录会出现在这里','在左侧打开一个文件夹，或先读读快速入门。'],
-        later:['ClockPlus','留给下次阅读','在最近列表点时钟图标，或阅读时按 ⇧⌘L 加入。'],
-        stars:['Star','收藏常读的文档和文件夹','点文档标题或文件夹旁的星标，即可收藏。'],
-        notes:['BookMarked','把喜欢的段落留下来','选中文字即可高亮或写批注，按 ⌘D 可添加书签。']
+        recent:['History',t('阅读记录会出现在这里'),t('在左侧打开一个文件夹，或先读读快速入门。')],
+        later:['ClockPlus',t('留给下次阅读'),t('在最近列表点时钟图标，或阅读时按 ⇧⌘L 加入。')],
+        stars:['Star',t('收藏常读的文档和文件夹'),t('点文档标题或文件夹旁的星标，即可收藏。')],
+        notes:['BookMarked',t('把喜欢的段落留下来'),t('选中文字即可高亮或写批注，按 ⌘D 可添加书签。')]
       }
       const [glyph,heading,hint]=messages[shelf]
       blank.append(icon(glyph,26),el('strong',heading),el('span',hint))
-      if(shelf==='recent') blank.append(button('BookOpen','阅读快速入门',()=>actions.command('guide')))
+      if(shelf==='recent') blank.append(button('BookOpen',t('阅读快速入门'),()=>actions.command('guide')))
       content.append(blank)
     } else {
       for(const entry of entries.slice(0,limit)) content.append(row(entry,places[entry.path]))
       if(shelf==='notes') {
-        const all=button('ListFilter','筛选或导出批注',()=>actions.command('notes'))
+        const all=button('ListFilter',t('筛选或导出批注'),()=>actions.command('notes'))
         all.className='home-all'
         content.prepend(all)
       }
       if(entries.length>limit) {
-        const more=el('button','显示更多','home-more')
+        const more=el('button',t('显示更多'),'home-more')
         more.onclick=()=>{limit+=24;refresh()}
         content.append(more)
       }
@@ -215,7 +220,7 @@ export function homeScreen(actions:{
     home.hidden=false
     homeButton.ariaPressed='true'
     const now=new Date()
-    today.textContent=now.toLocaleDateString('zh-CN',{month:'long',day:'numeric'})+'　'+now.toLocaleDateString('zh-CN',{weekday:'long'})
+    today.textContent=dateText(now,'today')
     back.hidden=!actions.canReturn()
     localStorage.setItem('moyue.home','1')
     window.reader.showHome(true)

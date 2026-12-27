@@ -1,3 +1,4 @@
+import {t} from '../shared/i18n'
 import { open, realpath } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { extensions, type DocumentData } from './shared'
@@ -9,13 +10,13 @@ export function decodeText(bytes: Buffer, partial=false) {
   let encoding = 'UTF-8'
   if (bytes[0] === 0xff && bytes[1] === 0xfe) encoding = 'UTF-16LE'
   else if (bytes[0] === 0xfe && bytes[1] === 0xff) encoding = 'UTF-16BE'
-  else if (bytes.includes(0)) throw new Error('文件含有二进制数据，无法作为文本打开')
+  else if (bytes.includes(0)) throw new Error(t('文件含有二进制数据，无法作为文本打开'))
   try {
     return { text: new TextDecoder(encoding, { fatal:true }).decode(bytes,{stream:partial}), encoding }
   } catch {
     try {
       return { text: new TextDecoder('gb18030',{fatal:true}).decode(bytes,{stream:partial}), encoding:'GB18030' }
-    } catch { throw new Error('无法识别文件编码，请另存为 UTF-8 后重试') }
+    } catch { throw new Error(t('无法识别文件编码，请另存为 UTF-8 后重试')) }
   }
 }
 
@@ -23,8 +24,8 @@ async function readRegular(path: string, limit: number, preview=false) {
   const handle = await open(path, 'r')
   try {
     const info = await handle.stat()
-    if (!info.isFile()) throw new Error('请选择一个文件')
-    if (info.size > limit * 1024 * 1024) throw new Error('文件超过 ' + limit + ' MB，暂时无法打开')
+    if (!info.isFile()) throw new Error(t('请选择一个文件'))
+    if (info.size > limit * 1024 * 1024) throw new Error(t('文件超过 {0} MB，暂时无法打开',limit))
     // A hover card only needs the first 6,000 characters. Read a bounded prefix
     // and let the decoder retain any incomplete multibyte sequence at the cut.
     if(preview && info.size>24576) {
@@ -37,7 +38,7 @@ async function readRegular(path: string, limit: number, preview=false) {
 }
 
 export async function readDocument(path: string, preview=false): Promise<DocumentData> {
-  if (!isAbsolute(path) || !isDocument(path)) throw new Error('请选择 Markdown 或 TXT 文件')
+  if (!isAbsolute(path) || !isDocument(path)) throw new Error(t('请选择 Markdown 或 TXT 文件'))
   const {bytes, modified, partial} = await readRegular(path, documentLimitMiB, preview)
   return {path, name: basename(path), modified, ...decodeText(bytes,partial),...(partial?{truncated:true}:{})}
 }
@@ -55,9 +56,9 @@ export async function readImage(document: string, src: string) {
 }
 
 export function linkedPath(document: string, href: string) {
-  if (!document || !href || /^(?:[\/\\]|[\w+-]+:)/.test(href)) throw new Error('不支持此链接')
+  if (!document || !href || /^(?:[\/\\]|[\w+-]+:)/.test(href)) throw new Error(t('不支持此链接'))
   const name = decodeURIComponent(href.split(/[?#]/,1)[0])
-  if (isAbsolute(name) || !isDocument(name)) throw new Error('仅支持打开相对路径的 Markdown 和 TXT 文档')
+  if (isAbsolute(name) || !isDocument(name)) throw new Error(t('仅支持打开相对路径的 Markdown 和 TXT 文档'))
   return resolve(dirname(document), name)
 }
 

@@ -8,7 +8,7 @@
   <title>墨阅</title>
   <script type="module" src="./src/app.ts"></script>
 </head>
-<body>
+<body spellcheck="false">
 <div id="app">
   <aside id="sidebar">
     <div class="drag side-top">
@@ -82,7 +82,7 @@
       <div id="secondary" tabindex="0"><article></article></div>
     </div></div>
     <footer>
-      <span><i data-icon="BookOpen" data-size="14"></i><span id="count"></span></span>
+      <span><i data-icon="BookOpen" data-size="14"></i><button id="count" class="word-count"></button></span>
       <span><i data-icon="Clock3" data-size="13"></i><span id="time"></span></span>
       <button data-action="bookmark" title="在此添加书签  ⌘D" aria-label="添加书签"><i data-icon="Bookmark" data-size="14"></i></button>
       <div class="progress"><div></div></div><span id="percent">0%</span>
@@ -95,6 +95,7 @@
   <i data-icon="Search" data-size="16"></i>
   <input type="text" placeholder="查找文档" aria-label="查找文档" autocomplete="off">
   <button id="case" title="区分大小写" aria-label="区分大小写" aria-pressed="false"><i data-icon="CaseSensitive"></i></button>
+  <button id="whole-word" title="整词匹配" aria-label="整词匹配" aria-pressed="false"><i data-icon="WholeWord"></i></button>
   <output id="results"></output><span class="divider"></span>
   <button data-action="prev" title="上一个  ⇧↵" aria-label="上一个"><i data-icon="ChevronUp"></i></button>
   <button data-action="next" title="下一个  ↵" aria-label="下一个"><i data-icon="ChevronDown"></i></button>
