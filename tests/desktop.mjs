@@ -126,6 +126,9 @@ try {
     await hides('#preview')
   })
   await check('reading preferences, font, width, line height, light and dark',async()=>{
+    // Leave room for both side panels and the full 660 px reading measure.
+    await resize(1320,860)
+    await wait(()=>window.innerWidth===1320)
     await action('appearance')
     await click('[data-theme-name=dark]')
     await click('[data-font-name=serif]')
@@ -250,9 +253,11 @@ try {
   })
   await check('duplicate heading anchors, footnote links and code copy',async()=>{
     await click('article a:has-text("跳至第二节")')
-    await p.waitForTimeout(900)
-    const y = await p.locator('article h2').nth(1).evaluate(el=>el.getBoundingClientRect().top)
-    assert.ok(y>50 && y<120,'second heading top '+y)
+    await wait(()=>{
+      const pane=document.querySelector('main')
+      const heading=pane.querySelectorAll('article h2')[1]
+      return Math.abs(heading.getBoundingClientRect().top-pane.getBoundingClientRect().top-30)<2
+    })
     await click('a[href="#fn1"]')
     await p.waitForTimeout(900)
     await click('a.footnote-backref')

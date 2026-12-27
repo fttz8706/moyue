@@ -119,6 +119,9 @@ export function outline(main:HTMLElement) {
     const close=rows.some(item=>item.branch && !item.closed)
     for(const item of rows) if(item.branch) item.closed=close
     rebuild()
+    // The right panel keeps its height across collapse/expand, so its resize
+    // observer may not run to remount a distant current heading.
+    if(!close && selected) viewport.reveal(selected.visible)
   }
   function set(article:HTMLElement,headings:Heading[],raw:boolean,navigate:(element:HTMLElement)=>void) {
     observer.disconnect()

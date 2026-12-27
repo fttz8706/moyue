@@ -254,6 +254,10 @@ try {
     await key(ctrl+'+]')
     await shows('main h1','湖畔清晨')
     await click('.tab button:has-text("雪中行记")')
+    await shows('main h1','雪中行记')
+    // Make space for the minimap in the reading pane.
+    await click('#toggle-outline')
+    await visible('#toggle-outline[aria-expanded=false]')
     await visible('#map')
     await p.locator('#map').click()
     await wait(()=>document.querySelector('main').scrollTop>450)
@@ -265,7 +269,15 @@ try {
     await click('main [title=放大表格]')
     await visible('#wide th')
     assert.equal(await p.locator('#wide th').first().evaluate(el=>getComputedStyle(el).position),'sticky')
-    await Promise.all([shows('#wide','已复制单元格'),click('#wide td')])
+    // Record the transient label in the click event before its reset timer fires.
+    const feedback=await p.locator('#wide').evaluateHandle(dialog=>{
+      const result={text:''}
+      dialog.addEventListener('click',()=>{result.text=dialog.querySelector('span').textContent},{once:true})
+      return result
+    })
+    await click('#wide td')
+    assert.equal((await feedback.jsonValue()).text,'已复制单元格')
+    await feedback.dispose()
     assert.equal(await app.evaluate(({clipboard})=>clipboard.readText()),'早晨')
     await key('Escape')
     await click('main img')
