@@ -26,3 +26,27 @@ export function pop(card:HTMLElement,rect:DOMRect,side=false) {
   card.style.left=Math.max(10,Math.min(innerWidth-card.offsetWidth-10,x))+'px'
   card.style.top=Math.max(10,Math.min(innerHeight-card.offsetHeight-10,y<10 ? rect.bottom+10:y))+'px'
 }
+
+export function contextMenu(host:HTMLElement,menu:HTMLElement) {
+  // On Linux contextmenu fires before pointerup, which would immediately
+  // light-dismiss an automatic popover opened on the same right click.
+  const dismiss=()=>{if(menu.matches(':popover-open')) menu.hidePopover()}
+  document.addEventListener('pointerdown',e=>{
+    if(!menu.contains(e.target as Node)) dismiss()
+  },true)
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && menu.matches(':popover-open')) {
+      e.stopPropagation()
+      dismiss()
+    }
+  },true)
+  window.addEventListener('blur',dismiss)
+  window.addEventListener('resize',dismiss)
+  host.addEventListener('scroll',dismiss)
+  function show(e:MouseEvent) {
+    menu.showPopover()
+    menu.style.left=Math.max(8,Math.min(e.clientX,innerWidth-menu.offsetWidth-8))+'px'
+    menu.style.top=Math.max(8,Math.min(e.clientY,innerHeight-menu.offsetHeight-8))+'px'
+  }
+  return {show,dismiss}
+}

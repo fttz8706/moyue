@@ -1,4 +1,4 @@
-import {$,nameOf,read} from './ui'
+import {$,nameOf,read,contextMenu} from './ui'
 import {reveal} from './motion'
 
 export type FileChanged=(path:string,next:string,recent:string[])=>Promise<void>
@@ -63,21 +63,7 @@ export function fileActions(tree:HTMLElement,files:(folder:string)=>string[],red
       } finally {cancel.disabled=submit.disabled=false}
     }
   }
-  // On Linux contextmenu fires before pointerup, which would immediately
-  // light-dismiss an automatic popover opened on the same right click.
-  const dismiss=()=>{if(menu.matches(':popover-open')) menu.hidePopover()}
-  document.addEventListener('pointerdown',e=>{
-    if(!menu.contains(e.target as Node)) dismiss()
-  },true)
-  document.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && menu.matches(':popover-open')) {
-      e.stopPropagation()
-      dismiss()
-    }
-  },true)
-  window.addEventListener('blur',dismiss)
-  window.addEventListener('resize',dismiss)
-  tree.addEventListener('scroll',dismiss)
+  const popup=contextMenu(tree,menu)
   tree.oncontextmenu=e=>{
     const button=(e.target as Element).closest<HTMLButtonElement>('.tree-file')
     if(!button) return
@@ -86,9 +72,7 @@ export function fileActions(tree:HTMLElement,files:(folder:string)=>string[],red
     $('#edit-file').onclick=()=>{menu.hidePopover();edit(path)}
     $('#rename-file').onclick=()=>ask(path,false)
     $('#delete-file').onclick=()=>ask(path,true)
-    menu.showPopover()
-    menu.style.left=Math.min(e.clientX,innerWidth-menu.offsetWidth-8)+'px'
-    menu.style.top=Math.min(e.clientY,innerHeight-menu.offsetHeight-8)+'px'
+    popup.show(e)
   }
 
   let source:HTMLElement|undefined,target:HTMLElement|undefined

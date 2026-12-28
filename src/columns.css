@@ -29,8 +29,9 @@
   footer{gap:12px;padding-inline:12px}
 }
 @media print{#outline-panel{display:none!important}}
-#file-actions{inset:auto;margin:0;padding:5px;width:150px}
-#file-actions button{width:100%;justify-content:flex-start;gap:10px;height:33px;padding:0 10px}
+:is(#file-actions,#tab-actions){inset:auto;margin:0;padding:5px}
+#file-actions{width:150px}
+:is(#file-actions,#tab-actions) button{width:100%;justify-content:flex-start;gap:10px;height:33px;padding:0 10px}
 #delete-file,#file-dialog p[role=alert]{color:#cf5044}
 dialog#file-dialog{width:360px;padding:24px}
 #file-title{font-size:16px;margin:0 0 16px;overflow-wrap:anywhere}

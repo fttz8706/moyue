@@ -37,7 +37,11 @@ main,#secondary{overflow-x:hidden}
 #compare-head{background:linear-gradient(var(--paper) 25%,color-mix(in srgb,var(--side) 46%,var(--paper)))}
 .tab{position:relative;display:flex;align-items:center;justify-content:center;min-width:116px;max-width:220px;border-radius:7px 7px 0 0;color:var(--dim);padding:0 5px;gap:4px}
 .tab[aria-current]{color:var(--accent);font-weight:550;background:linear-gradient(transparent,color-mix(in srgb,var(--selected) 58%,var(--paper)))}
-.tab:hover{background:var(--hover)}
+.tab:hover,.tab:has([aria-expanded=true]){background:var(--hover)}
+#tab-actions{width:208px;max-height:calc(100vh - 16px);overflow:auto;box-shadow:var(--shadow)}
+#tab-actions svg{color:var(--dim)}
+#tab-actions hr{border:0;height:1px;background:var(--hair);margin:5px}
+#tab-actions button:focus-visible{background:var(--selected);color:var(--accent)}
 .tab i{position:absolute;background:var(--accent);height:2px;left:4px;right:4px;bottom:0;border-radius:2px;transform-origin:left}
 .tab button{height:21px;width:21px;opacity:0;cursor:default}
 .tab button:nth-child(2){flex:1;height:100%;width:auto;font-size:12.5px;overflow:hidden;display:block;text-overflow:ellipsis;opacity:1;cursor:pointer;background:transparent}

@@ -1,8 +1,8 @@
 import {relocated} from '../native/paths'
-import { $,el,control,nameOf,read } from './ui'
+import { $,el,control,nameOf,read,contextMenu } from './ui'
 import { reveal } from './motion'
 import { prefs } from './appearance'
-import { icon } from './icons'
+import { icon,type Icon } from './icons'
 import type {Hit} from '../native/shared'
 import type {Mark} from './marks'
 import {refine} from './refine'
@@ -18,6 +18,8 @@ export function library(actions:{
   scopes:()=>string[],onChange:()=>void,empty:()=>void
 }) {
   const bar=$('#tabs')
+  const menu=$('#tab-actions')
+  const popup=contextMenu(bar,menu)
   const dialog=$<HTMLDialogElement>('#palette')
   const input=$<HTMLInputElement>('#palette input')
   const list=$('#hits')
@@ -71,22 +73,36 @@ export function library(actions:{
     $('[data-action=star]').title=isStar(current)?'取消收藏':'收藏文件'
     for(const b of document.querySelectorAll<HTMLElement>('.folder-star')) b.ariaPressed=String(isStar(b.dataset.favorite!))
   }
-  async function close(path:string) {
-    const index=tabs.findIndex(tab=>tab.path===path)
-    if (index<0) return
-    const [tab]=tabs.splice(index,1)
+  function rememberClosed(tab:Tab,index:number) {
     if(tab.path) {
       closed.unshift({tab,index})
       if(closed.length>20) closed.pop()
     }
-    actions.forget(path)
-    if (path===current) {
+    actions.forget(tab.path)
+  }
+  async function closeTabs(targets:Tab[]) {
+    if(!targets.length) return
+    const closing=new Set(targets)
+    const active=tabs.find(tab=>tab.path===current)
+    // Record removal positions from left to right, with the active tab last.
+    // Reopening in reverse then restores both the reading tab and the order.
+    const kept:Tab[]=[]
+    for(const tab of tabs) {
+      if(tab===active || !closing.has(tab)) kept.push(tab)
+      else rememberClosed(tab,kept.length)
+    }
+    tabs=kept
+    if(active && closing.has(active)) {
+      const index=tabs.indexOf(active)
+      tabs.splice(index,1)
+      rememberClosed(active,index)
       const next=tabs[index] ?? tabs.at(-1)
-      if(next) await actions.open(next.path)
-      if(!next || current===path) {
-        current=''
-        actions.empty()
+      if(next) {
+        await actions.open(next.path)
+        if(current!==active.path) return // activate() already rebuilt the tab bar.
       }
+      current=''
+      actions.empty()
     }
     paint()
   }
@@ -110,7 +126,48 @@ export function library(actions:{
       if(old?.width) reveal(line,[{translate:old.x-rect.x+'px',scale:old.width/rect.width+' 1'},{translate:'none',scale:'1'}],320)
     }
   }
+  function tabMenu(e:MouseEvent,tab:Tab,link:HTMLButtonElement) {
+    e.preventDefault()
+    const index=tabs.indexOf(tab)
+    if(index<0) return
+    popup.dismiss()
+    menu.replaceChildren()
+    function item(label:string,glyph:Icon,run:()=>void,disabled=false) {
+      const button=el('button')
+      button.role='menuitem'
+      button.disabled=disabled
+      button.append(icon(glyph,15),label)
+      button.onclick=()=>{popup.dismiss();run()}
+      menu.append(button)
+    }
+    item('关闭当前标签页','X',()=>closeTabs([tab]))
+    item('关闭其他标签页','CopyX',()=>closeTabs(tabs.filter(t=>t!==tab)),tabs.length===1)
+    item('关闭左侧标签页','PanelLeftClose',()=>closeTabs(tabs.slice(0,index)),index===0)
+    item('关闭右侧标签页','PanelRightClose',()=>closeTabs(tabs.slice(index+1)),index===tabs.length-1)
+    item('关闭所有标签页','ListX',()=>closeTabs(tabs))
+    menu.append(el('hr'))
+    item(tab.pin?'取消固定':'固定标签页',tab.pin?'PinOff':'Pin',()=>togglePin(tab))
+    item('重新打开关闭的标签页','History',reopen,!closed.length)
+    menu.onbeforetoggle=event=>{link.ariaExpanded=String(event.newState==='open')}
+    link.focus({preventScroll:true})
+    popup.show(e)
+    menu.querySelector('button')!.focus({preventScroll:true})
+  }
+  menu.onkeydown=e=>{
+    if(e.key==='Tab') return popup.dismiss()
+    if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key)) return
+    e.preventDefault()
+    const items=[...menu.querySelectorAll<HTMLButtonElement>('button:enabled')]
+    const i=items.indexOf(document.activeElement as HTMLButtonElement)
+    const next=e.key==='Home'?0:e.key==='End'?items.length-1:i+(e.key==='ArrowUp'?-1:1)
+    items[(next+items.length)%items.length].focus()
+  }
+  function togglePin(tab:Tab) {
+    tab.pin=!tab.pin
+    paint()
+  }
   function paint() {
+    popup.dismiss()
     const old=bar.querySelector('.tab[aria-current]')?.getBoundingClientRect()
     bar.hidden=!tabs.length
     bar.replaceChildren()
@@ -123,15 +180,17 @@ export function library(actions:{
       cell.title=path
       if (current===path) cell.setAttribute('aria-current','page')
       const link=el('button',nameOf(path))
+      link.ariaHasPopup='menu'
+      cell.oncontextmenu=e=>tabMenu(e,tab,link)
       link.onclick=e=>void (e.altKey ? actions.compare(path):actions.open(path))
-      const pinBtn=control('Pin',pin?'取消固定':'固定标签页',()=>{tab.pin=!pin;paint()},13)
+      const pinBtn=control('Pin',pin?'取消固定':'固定标签页',()=>togglePin(tab),13)
       if(pin) {
         cell.classList.add('pinned')
         pinBtn.onpointerenter=()=>pinBtn.replaceChildren(icon('PinOff',13))
         pinBtn.onpointerleave=()=>pinBtn.replaceChildren(icon('Pin',13))
       }
-      cell.append(pinBtn,link,control('X','关闭标签页',()=>void close(path),14))
-      cell.onauxclick=e=>{if(e.button===1) void close(path)}
+      cell.append(pinBtn,link,control('X','关闭标签页',()=>void closeTabs([tab]),14))
+      cell.onauxclick=e=>{if(e.button===1) void closeTabs([tab])}
       cell.ondragstart=e=>{drag=path;e.dataTransfer!.setData('application/x-moyue-tab',path)}
       cell.ondragover=e=>{if(drag && drag!==path){e.preventDefault();cell.classList.add('target')}}
       cell.ondragleave=()=>cell.classList.remove('target')
@@ -152,6 +211,7 @@ export function library(actions:{
     save()
   }
   function activate(path:string) {
+    popup.dismiss()
     const previous=closed.findIndex(c=>c.tab.path===path)
     if(previous>=0) closed.splice(previous,1)
     const active=[...bar.querySelectorAll<HTMLElement>('.tab')].find(tab=>tab.dataset.path===path)
@@ -331,7 +391,7 @@ export function library(actions:{
     if(dialog.open) {filters.show(mode);refresh()}
     return tabs[index]?.path??tabs.at(-1)?.path??''
   }
-  return {changePath,show,activate,star,isStar,save,reopen,toggleLater,later:()=>later,stars:()=>stars,close:()=>close(current),cycle:(by:number)=>{
+  return {changePath,show,activate,star,isStar,save,reopen,toggleLater,later:()=>later,stars:()=>stars,close:()=>closeTabs(tabs.filter(t=>t.path===current)),cycle:(by:number)=>{
     if(tabs.length>1) void actions.open(tabs[(tabs.findIndex(t=>t.path===current)+by+tabs.length)%tabs.length].path)
   }}
 }
