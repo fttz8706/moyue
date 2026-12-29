@@ -9,6 +9,8 @@ import './home.css'
 import './columns.css'
 import './updates.css'
 import {externalUpdates} from './reload'
+import {changeReview} from './changes'
+import type {OwnEdit} from './change-history'
 import {relocated} from '../native/paths'
 import {nameOf} from './ui'
 import {columns} from './columns'
@@ -66,10 +68,15 @@ const position=readingPosition(main,()=>page,()=>source?undefined:file?.path,()=
 
 const map = minimap(main)
 const marks = annotations(main,()=>article,()=>page!.indexed(),toast,()=>{workspace.save();home.refresh()},()=>updates.resume())
+const review=changeReview(main,position,toc,()=>{
+  if(find.visible()) find.close()
+  marks.endLink()
+})
 const updates=externalUpdates({
   current:()=>file, blocked:()=>!!composer || startingEditor || find.visible() || marks.linking(),
-  inspecting:()=>false, unavailable:()=>toast('找不到文件或无法读取',true), changed:()=>feedback.changed(),
+  inspecting:review.active, unavailable:()=>toast('找不到文件或无法读取',true), changed:()=>feedback.changed(),
   replace(next) {
+    review.stop()
     const place=position.save()
     file=next
     draw(place||0,'',true)
@@ -96,10 +103,12 @@ const workspace = library({
 const folders = folderPanel((path,right)=>right?compare(path):navigate(path),path=>workspace.star(path,true),workspace.isStar,
   folder=>void write({kind:'new',folder}),async(path,next,history)=>{
     const active=file?.path===path
+    if(active) review.stop()
     const atHome=home.visible()
     if(active) position.save()
     recent=history
     clearPlaces(path,next)
+    review.remove(path,next)
     if(next) marks.rename(path,next)
     if(other===path) {
       if(next) await compare(next)
@@ -122,9 +131,11 @@ const folders = folderPanel((path,right)=>right?compare(path):navigate(path),pat
 async function removeRecent(path?:string) {
   recent=await bridge.remove(path)
   clearPlaces(path)
+  review.remove(path)
   home.refresh()
 }
 const home=homeScreen({
+  changes:review.count,
   command,close:closeHome,canReturn:()=>Boolean(view),recent:()=>recent,remove:removeRecent,
   stars:workspace.stars,marks:marks.all,later:workspace.later,star:workspace.star,toggleLater:workspace.toggleLater,
   async restart(path) {
@@ -153,6 +164,7 @@ function updateFilename() {
 }
 function closeReader() {
   opening++
+  review.stop()
   position.save()
   if(find.visible()) find.close()
   if(document.body.classList.contains('focused')) focus(false)
@@ -171,12 +183,14 @@ function closeReader() {
   toc.set(article,[],false,jump)
   map.set(article)
   marks.set('',false)
+  review.set('',article)
   folders.markCurrent('')
   updateFilename()
   showHome()
 }
 function showHome() {
   if(home.visible()) return
+  review.stop()
   marks.endLink()
   menu.close()
   if(view) {
@@ -241,6 +255,7 @@ async function compare(path:string,link?:string) {
 $('#compare-name').onclick=()=>workspace.show('quick',true)
 $('#swap').onclick=async()=>{
   if(!file.path) return toast('打开本地文件后可交换')
+  review.stop()
   const path=file.path,prev=main.scrollTop,next=secondary.scrollTop
   await navigate(other)
   if(file.path!==other) return
@@ -292,6 +307,7 @@ function visit(path:string,departure?:Place) {
   updateNavigation()
 }
 async function travel(to:number) {
+  review.stop()
   const entry=pages[to]
   if(!entry) return
   if(entry.path!==file.path || source) return navigate(entry.path,to)
@@ -319,7 +335,7 @@ function anchor(href:string, smooth = true) {
   } catch { /* malformed URL */ }
   toast('未找到链接指向的章节')
 }
-function draw(place:Place|number,hash='',refresh=false) {
+function draw(place:Place|number,hash='',refresh=false,edit?:OwnEdit) {
   const point=typeof place==='number'?{ratio:place}:place
   const folds=refresh && view?rememberFolds(article,view.headings):undefined
   if(!refresh) document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
@@ -341,6 +357,7 @@ function draw(place:Place|number,hash='',refresh=false) {
   $('[data-menu=more]').classList.toggle('code-mode',source)
   position.restore(point,!!file.path && !source && !hash)
   toc.set(article,view.headings,source || /\.txt$/i.test(file.name),jump,refresh)
+  review.set(file.path,article,view,edit)
   map.set(article)
   if (find.visible()) find.search()
   const initial = main.scrollTop
@@ -350,11 +367,13 @@ function draw(place:Place|number,hash='',refresh=false) {
       if (hash) anchor(hash,false)
       else if (current.hasMedia && point.ratio) position.restore(point)
     }
-    if(current.hasMedia) {toc.resize();map.redraw();marks.paint()}
+    if(current.hasMedia) {toc.resize();map.redraw();marks.paint();review.highlight()}
   })
 }
 
-async function navigate(target:string | OpenRequest | File, index?:number, refresh = false, hash='') {
+const normalized=(text:string)=>text.replace(/\r\n?/g,'\n')
+async function navigate(target:string | OpenRequest | File, index?:number, refresh = false, hash='',
+    written?:{text:string,clean:boolean}) {
   if(startingEditor || composer && (refresh || !await composer.finish())) return
   const request:OpenRequest | File = typeof target === 'string'
     ? (target ? {kind:'path',path:target} : {kind:'guide'}) : target
@@ -377,6 +396,7 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
     return
   }
   if (!refresh) home.hide()
+  review.stop()
   const previous = position.save()
   if (!refresh) {
     toast('')
@@ -395,7 +415,9 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
   } else if(pages[cursor]?.path!==file.path || hash) visit(file.path,previous)
   const saved=refresh ? previous : index!==undefined ? pages[index]?.place :
     file.path && prefs.remember && !hash ? savedPlaces()[file.path] : undefined
-  draw(saved||0,hash,refresh)
+  const own=written && normalized(file.text)===written.text ? (written.clean?'clean':'mixed'):undefined
+  draw(saved||0,hash,refresh,own)
+  if(own && review.count(file.path)) toast('本轮更新也包含你保存的修改')
   if(refresh) home.refresh()
   if (!refresh) enterPage(article)
 }
@@ -403,6 +425,7 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
 async function write(request:EditRequest) {
   if(startingEditor || composer || document.querySelector('dialog[open]')) return
   startingEditor=true
+  review.stop()
   marks.endLink()
   menu.close()
   if(find.visible()) find.close()
@@ -415,6 +438,10 @@ async function write(request:EditRequest) {
     const session=await bridge.beginEdit(request)
     if(!session) return
     if('error' in session) {toast(session.error);return}
+    // A late watch notification for an already loaded save is harmless.
+    // Use the bytes decoded by the editor to verify what we started from.
+    const clean=request.kind==='edit' && file?.path===session.path &&
+      normalized(file.text)===normalized(session.text)
     const app=$('#app')
     app.inert=true
     document.body.classList.add('writing')
@@ -422,7 +449,7 @@ async function write(request:EditRequest) {
       composer=createComposer(session,{
         toast,command,
         position:request.kind==='edit'?position.ratio():0,
-        async close(path,exit) {
+        async close(path,exit,written) {
           composer=undefined
           app.inert=false
           document.body.classList.remove('writing')
@@ -432,7 +459,8 @@ async function write(request:EditRequest) {
           if(path) {
             const refresh=path===file?.path && !home.visible()
             if(refresh) source=false
-            await navigate(path,refresh?cursor:undefined,refresh)
+            const saved=written!==undefined && path===session.path?{text:written,clean}:undefined
+            await navigate(path,refresh?cursor:undefined,refresh,'',saved)
             if(path!==session.path && file?.path===path) folders.showCreated(path)
             if(other===path && !right.hidden) await compare(path)
           } else if(refreshReader) await navigate(refreshReader,cursor,true)
@@ -452,6 +480,7 @@ async function write(request:EditRequest) {
 }
 
 function focus(on:boolean) {
+  if(on) review.stop()
   relayout(article,()=>document.body.classList.toggle('focused',on))
   main.focus({preventScroll:true})
 }
@@ -522,7 +551,7 @@ async function command(cmd:Command) {
     case 'reload': if (file.path) await updates.reload(); break
     case 'back': await travel(cursor-1); break
     case 'forward': await travel(cursor+1); break
-    case 'source': source=!source; draw(position.ratio());break
+    case 'source': review.stop();source=!source; draw(position.ratio());break
     case 'sidebar':
       if (document.body.classList.contains('focused')) focus(false)
       prefs.sidebar=!prefs.sidebar
@@ -599,6 +628,7 @@ document.addEventListener('keydown',e => {
     if (menu.visible()) menu.close()
     else if (find.visible()) find.close()
     else if(marks.linking()) marks.endLink()
+    else if(review.active()) review.stop()
     else if(home.visible()) closeHome()
     else if(document.body.classList.contains('focused')) focus(false)
     else if(!right.hidden) relayout(article,endSplit)
@@ -673,6 +703,8 @@ function renamed(path:string,next:string,history:string[]) {
   feedback.changed()
   for(const visit of pages) visit.path=move(visit.path)
   clearPlaces(path,next)
+  review.remove(path,next)
+  review.rename(move)
   marks.rename(path,next)
   if(file?.path && move(file.path)!==file.path) {
     file.path=move(file.path)

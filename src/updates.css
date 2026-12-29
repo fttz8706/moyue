@@ -11,3 +11,59 @@ footer{container-type:inline-size}
   footer:has(#external-update:not([hidden])) > #percent{margin-left:auto}
   footer:has(#external-update:not([hidden])) > [data-action=bookmark]{margin:0}
 }
+
+#changes{display:flex;align-items:center;gap:3px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--secondary)}
+#changes button{width:auto;margin:0;padding:0 6px;gap:4px;height:26px;color:var(--accent)}
+#changes button:hover:enabled{background:var(--selected)}
+#changes .change-entry,#changes .change-back{background:var(--selected);font-weight:550;padding-inline:9px}
+#changes .change-menu{padding-inline:4px}
+#changes .change-status{color:var(--ink);margin-right:4px}
+#changes .change-done{margin-left:5px}
+#changes[data-reviewing=true] .change-menu{display:none}
+#change-details{inset:auto;margin:0;padding:10px;width:max-content;max-width:min(390px,80vw);max-height:50vh;
+  overflow:auto;scrollbar-width:thin;background:var(--panel);box-shadow:var(--shadow)}
+#change-details>div{display:flex;align-items:center;justify-content:space-between;gap:24px;font-weight:600;margin:0 4px}
+#change-details>div button{width:22px;height:22px}
+#change-details small{display:block;font-size:12px;padding:4px 8px;color:var(--secondary)}
+#change-details>button{height:32px;width:100%;padding:0 8px;justify-content:flex-start;color:var(--accent)}
+#change-details p{white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere;user-select:text;margin:8px 5px}
+.toc-row .toc-change{display:grid;place-items:center;width:21px;height:23px}
+.toc-change::before{content:'';border-radius:50%;width:6px;height:6px;background:var(--accent)}
+.toc-row .toc-change:hover{background:var(--selected)}
+.home-kicker small,.home-updates{font-size:12px;letter-spacing:0;font-weight:500;white-space:nowrap}
+.home-kicker small{border-left:1px solid currentColor;padding-left:10px}
+.home-updates{color:var(--accent);flex:none}
+
+@media screen{
+  main article [data-change]{--edge:var(--accent);--wash:color-mix(in srgb,var(--edge) 7%,transparent)}
+  main article [data-change=edit]{--edge:color-mix(in srgb,var(--accent) 65%,var(--ink))}
+  main article :is([data-change=edit],[data-change=insert]){background-color:var(--wash);box-shadow:-3px 0 var(--edge),-8px 0 var(--wash)}
+  main article :is([data-change=delete],[data-change=end]){--edge:color-mix(in srgb,#c47545 85%,var(--ink));box-shadow:0 -2px var(--edge)}
+  main article [data-change=end]{box-shadow:0 2px var(--edge)}
+  main article [data-change] :is(td,th){background-image:linear-gradient(var(--wash),var(--wash))}
+  main article tr[data-change] :is(td,th):first-child{box-shadow:inset 3px 0 var(--edge)}
+}
+@media print{#change-details{display:none!important}}
+footer:has(#changes[data-reviewing=true])>:is(span:has(#time,#count),[data-action=bookmark]){display:none}
+footer:has(#changes[data-reviewing=true]) #external-update{order:1;margin-left:auto}
+footer:has(#changes[data-reviewing=true]) #percent{order:2}
+footer:has(#changes[data-reviewing=true]) .progress{display:none}
+footer:has(#changes[data-reviewing=true]) #percent{margin-left:auto}
+@container (max-width:765px){
+  footer:has(#changes:not([hidden]))>span:has(#time){display:none}
+  footer:has(#changes[data-reviewing=true]) #external-update :is(svg,span){display:none}
+}
+@container (max-width:645px){
+  #changes[data-reviewing=true] .change-done{display:none}
+  #changes[data-reviewing=true] .change-menu{display:inline-flex}
+  footer:has(#changes:not([hidden]))>span:has(#count){display:none}
+  footer:has(#changes:not([hidden])) [data-action=bookmark]{margin:0}
+  footer:has(#changes:not([hidden])) .progress{width:46px}
+}
+@container (max-width:535px){
+  footer:has(#changes:not([hidden])) :is(.progress,[data-action=bookmark]){display:none}
+  footer:has(#changes:not([hidden])) #percent{margin-left:auto}
+  #changes{gap:1px}
+  #changes button{padding:0 4px}
+  #changes .change-back svg{display:none}
+}

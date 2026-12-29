@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify'
+import {documentBlocks,type Blocks} from './document-blocks'
 import Slugger from 'github-slugger'
 import { parseMarkdown, wordCount } from './markdown'
 import { icon, type Icon } from './icons'
@@ -7,7 +8,7 @@ import type { DocumentData } from '../native/shared'
 export type Heading = {element: HTMLElement, title: string, level:number, slug:string}
 export type DocumentView = {
   headings: Heading[], anchors: Map<string,HTMLElement>, words:number,
-  hasMedia:boolean, loaded: Promise<unknown>, dispose: () => void
+  blocks?:Blocks, hasMedia:boolean, loaded: Promise<unknown>, dispose: () => void
 }
 
 const allowedTags = ('p br hr a img strong b i em u s del ins strike small big mark sub sup kbd samp abbr time wbr '+
@@ -119,7 +120,7 @@ async function diagram(pre:HTMLElement, code:string, urls:string[], live:()=>boo
   } catch { /* Leave the original highlighted source when the diagram is invalid. */ }
 }
 
-export function renderDocument(article:HTMLElement, file:DocumentData, source:boolean, toast:(s:string)=>void,editLines?:number[]):DocumentView {
+export function renderDocument(article:HTMLElement, file:DocumentData, source:boolean, toast:(s:string)=>void,editLines?:number[],compare=false):DocumentView {
   const headings:Heading[] = []
   const anchors = new Map<string,HTMLElement>()
   const slugger = new Slugger()
@@ -130,12 +131,13 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
   const raw = source || /\.txt$/i.test(file.name)
   const guide=!file.path && !source && !editLines
   const fragment = document.createDocumentFragment()
-  let words = 0
+  let words = 0,blocks:Blocks|undefined
   if (!file.text.trim()) {
     const p = document.createElement('p')
     p.textContent = editLines?'预览会显示在这里':'这份文档是空的'
     p.className = 'empty-doc'
     fragment.append(p)
+    if(compare && !raw) blocks=documentBlocks(fragment,file.text)
   } else if (raw) {
     const pre = document.createElement('pre')
     pre.className = 'raw'
@@ -144,6 +146,7 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
     words = wordCount(file.text)
   } else {
     fragment.append(sanitized(file.text,editLines))
+    if(compare) blocks=documentBlocks(fragment,file.text)
     for (const el of fragment.querySelectorAll<HTMLElement>('[id],[name]')) {
       anchors.set(el.id || el.getAttribute('name') || '',el)
       el.removeAttribute('id')
@@ -198,7 +201,7 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
   }
   article.replaceChildren(fragment)
   article.classList.toggle('guide',guide)
-  return {headings,anchors,words,hasMedia:!!tasks.length,loaded:Promise.allSettled(tasks),dispose:() => {
+  return {headings,anchors,words,blocks,hasMedia:!!tasks.length,loaded:Promise.allSettled(tasks),dispose:() => {
     alive = false
     urls.forEach(url => URL.revokeObjectURL(url))
   }}

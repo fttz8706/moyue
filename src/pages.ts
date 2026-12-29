@@ -23,7 +23,7 @@ export function readingPages(main:HTMLElement,toast:(s:string)=>void,refresh:()=
   }
   function create(file:DocumentData,source:boolean) {
     const article=document.createElement('article')
-    const view=renderDocument(article,file,source,toast)
+    const view=renderDocument(article,file,source,toast,undefined,!!file.path && !source)
     enhance(article,refresh)
     const retain=!!file.path && !source && !view.hasMedia && file.text.length>=16*1024 &&
       file.text.length<=1024*1024 && article.querySelectorAll('*').length<=40000

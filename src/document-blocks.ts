@@ -1,0 +1,56 @@
+import {blockKey,blockLimit,type Signature} from './block-diff'
+
+export type Snapshot=Signature & {excerpts?:string[]}
+export type Blocks={
+  snapshot:Snapshot
+  targets:HTMLElement[]
+  // A diagram or a broken image may be replaced asynchronously. Its top-level
+  // slot remains stable for this rendered page.
+  slots:number[]
+}
+
+// Collect once on the sanitized fragment, before controls, table wrappers,
+// blob URLs and lazy diagram rendering can affect the comparison.
+export function documentBlocks(fragment:DocumentFragment,source:string):Blocks {
+  const keys:number[]=[],targets:HTMLElement[]=[],slots:number[]=[],excerpts:string[]=[]
+  const broad=()=>({snapshot:{keys:[blockKey(source.replace(/\r\n?/g,'\n').trimEnd())],coarse:true},targets:[],slots:[]})
+  if(fragment.childElementCount>blockLimit) return broad()
+  let budget=64000,slot=-1
+  function add(element:HTMLElement,prefix='') {
+    const heading=/^H[1-6]$/.test(element.tagName)
+    keys.push(blockKey(prefix+element.outerHTML,heading))
+    targets.push(element)
+    slots.push(slot)
+    if(budget>0) {
+      const text=element instanceof HTMLTableRowElement
+        ? Array.from(element.cells,cell=>cell.textContent?.trim()).join(' ｜ ')
+        : (element.textContent || element.querySelector('img')?.alt || '').trim()
+      const sample=text.length>210?text.slice(0,210)+'…':text
+      excerpts.push(sample)
+      budget-=sample.length
+    }
+  }
+  for(const node of fragment.childNodes) {
+    if(!(node instanceof HTMLElement)) {
+      if(node.textContent?.trim()) return broad()
+      continue
+    }
+    slot++
+    if(node.classList.contains('empty-doc')) continue
+    if(node instanceof HTMLTableElement && node.rows.length) {
+      if(node.caption) add(node.caption)
+      for(const row of node.rows) {
+        add(row,row.parentElement!.tagName)
+        if(keys.length>blockLimit) return broad()
+      }
+    } else if((node.tagName==='OL'||node.tagName==='UL') && node.childElementCount) {
+      const prefix=node.tagName+(node.getAttribute('start')||'')+(node.hasAttribute('reversed')?'r':'')
+      for(const child of node.children) {
+        if(child instanceof HTMLElement) add(child,prefix)
+        if(keys.length>blockLimit) return broad()
+      }
+    } else add(node)
+    if(keys.length>blockLimit) return broad()
+  }
+  return {snapshot:{keys,excerpts},targets,slots}
+}

@@ -12,7 +12,7 @@ export function sectionAt<T extends {at:number}>(sections:T[],at:number) {
   return sections[lo-1]
 }
 
-type Row={heading:Heading,depth:number,branch:boolean,closed:boolean,visible:number}
+type Row={heading:Heading,depth:number,branch:boolean,closed:boolean,visible:number,changes?:number[]}
 export function outline(main:HTMLElement) {
   const nav=document.querySelector<HTMLElement>('#outline')!
   const collapse=document.querySelector<HTMLButtonElement>('#collapse')!
@@ -24,6 +24,8 @@ export function outline(main:HTMLElement) {
   let offsets:{at:number,item:Row}[]=[]
   let previous=-1,dirty=true,ticket=0
   let jump:(element:HTMLElement)=>void
+  let markers=new Map<HTMLElement,number[]>()
+  let inspect:(index:number)=>void
 
   function sync() {
     const top=main.scrollTop,max=main.scrollHeight-main.clientHeight
@@ -97,13 +99,27 @@ export function outline(main:HTMLElement) {
     button.textContent=button.title=heading.title
     button.onclick=()=>jump(heading.element)
     row.append(button)
+    if(item.changes?.length) {
+      const marker=document.createElement('button')
+      marker.className='toc-change'
+      marker.title=heading.title+'，本节'+(closed?'及子章节':'')+'有 '+item.changes.length+' 处更新'
+      marker.ariaLabel=marker.title
+      marker.onclick=()=>inspect(item.changes![0])
+      row.append(marker)
+    }
     return row
   }
   function rebuild() {
     visible=[]
     let depth=Infinity
     for(const item of rows) {
-      if(item.depth>depth) {item.visible=-1;continue}
+      const updates=markers.get(item.heading.element)
+      item.changes=updates?.slice()
+      if(item.depth>depth) {
+        item.visible=-1
+        if(updates) (visible.at(-1)!.changes??=[]).push(...updates)
+        continue
+      }
       item.visible=visible.length
       visible.push(item)
       depth=item.closed?item.depth:Infinity
@@ -126,6 +142,7 @@ export function outline(main:HTMLElement) {
     observer.observe(article)
     observer.observe(main)
     jump=navigate
+    markers=new Map()
     selected=undefined
     dirty=true
     offsets=[]
@@ -148,5 +165,11 @@ export function outline(main:HTMLElement) {
     }
     sync()
   }
-  return {set,resize}
+  function mark(next:Map<HTMLElement,number[]>,go:(i:number)=>void) {
+    if(!markers.size && !next.size) return
+    markers=next
+    inspect=go
+    if(rows.length) rebuild()
+  }
+  return {set,resize,mark}
 }

@@ -19,7 +19,7 @@ export function externalUpdates(actions:{
   bar.append(icon('RefreshCw',13),status,button)
   document.querySelector('footer .progress')!.before(bar)
   let serial=0,timer=0,streaming=0,pressed=false
-  let pending=false,waiting=false,empty=false
+  let waiting=false,empty=false
   function show(message:string,label='') {
     empty=false
     bar.hidden=!message
@@ -33,7 +33,7 @@ export function externalUpdates(actions:{
     clearTimeout(timer)
     clearTimeout(streaming)
     streaming=0
-    waiting=pending=false
+    waiting=false
     show('')
   }
   const blocked=()=>pressed || actions.blocked() ||
@@ -67,7 +67,6 @@ export function externalUpdates(actions:{
         timer=window.setTimeout(()=>void read(false,false,false),850)
         return
       }
-      pending=true
       if(!next) {
         show('暂时无法读取，仍显示上一版','重试')
         actions.unavailable()
@@ -84,7 +83,6 @@ export function externalUpdates(actions:{
   }
   function changed() {
     ++serial
-    pending=true
     waiting=false
     actions.changed()
     clearTimeout(timer)
@@ -107,5 +105,5 @@ export function externalUpdates(actions:{
   observer.observe(document.querySelector('#find')!,{attributes:true,attributeFilter:['hidden']})
   observer.observe(document.querySelector('#menu')!,{attributes:true,attributeFilter:['hidden']})
   button.onclick=()=>void read(true,empty)
-  return {changed,cancel,resume,reload:()=>read(true),pending:()=>pending}
+  return {changed,cancel,resume,reload:()=>read(true)}
 }

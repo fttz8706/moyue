@@ -20,6 +20,7 @@ const percent=(place?:Place)=>place && place.ratio>=1?100:Math.min(99,Math.max(0
 const title=(path:string)=>nameOf(path).replace(/\.(?:md|markdown|mdown|mkd|mkdn|mdwn|mdtxt|txt)$/i,'')||nameOf(path)
 
 export function homeScreen(actions:{
+  changes:(path:string)=>number,
   recent:()=>string[],later:()=>string[],stars:()=>Entry[],marks:()=>Mark[],
   command:(cmd:Command)=>void,open:(path:string,mark?:Mark)=>void,canReturn:()=>boolean,
   close:()=>void,restart:(path:string)=>void,star:(path:string,directory?:boolean)=>void,toggleLater:(path:string)=>void,
@@ -71,6 +72,8 @@ export function homeScreen(actions:{
     const rate=percent(place)
     const badge=el('div','','home-kicker')
     badge.append(icon('BookOpen',16),path?'上次阅读':'墨阅')
+    const count=path?actions.changes(path):0
+    if(count) badge.append(el('small',count>0?count+' 处更新':'文档大幅更新'))
     const heading=el('h1',path?title(path):'打开一篇文档')
     heading.title=path||''
     const sub=el('div','','cover-sub')
@@ -117,6 +120,8 @@ export function homeScreen(actions:{
     const label=mark?.note || mark?.quote || nameOf(path)
     text.append(el('strong',label),el('small',mark?nameOf(path)+'　·　'+(mark.note?mark.quote:mark.bookmark?'书签':'高亮'):folder))
     main.append(glyph,text)
+    const count=!directory && !mark && actions.changes(path)
+    if(count) main.append(el('small',count>0?count+' 处更新':'文档大幅更新','home-updates'))
     const rate=percent(place)
     if(!mark && !directory && rate) {
       const progress=el('span',rate+'%','home-progress')

@@ -8,7 +8,7 @@ import {confirmEdit,closeButton,dismissPopup} from './dialog'
 export interface Hooks {
   toast:(message:string)=>void
   command:(action:'open'|'new')=>Promise<void>
-  close:(path:string,exit?:ExitMode)=>Promise<void>
+  close:(path:string,exit?:ExitMode,written?:string)=>Promise<void>
   position?:number
 }
 
@@ -24,6 +24,7 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
   const button=root.querySelector<HTMLButtonElement>('#edit-save')!
   const banner=root.querySelector<HTMLElement>('.edit-notice')!
   const panes=root.querySelector<HTMLElement>('.edit-panes')!
+  let written:string|undefined
   let file:EditFile=start
   let baseline:Text|undefined=start.recovered?undefined:view.state.doc
   let dirty=start.recovered,conflict=start.conflict,recovered=start.recovered
@@ -180,6 +181,7 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
       file=result
       cancelDraft()
       baseline=requested
+      written=text
       conflict=recovered=drafted=false
       dirty=!view.state.doc.eq(requested)
       draftMessage=''
@@ -250,7 +252,7 @@ export function editSession(root:HTMLElement,view:EditorView,start:EditStart,hoo
       cancelDraft()
       const warning=await bridge.endEdit(id,exit)
       destroy()
-      await hooks.close(file.path,exit)
+      await hooks.close(file.path,exit,written)
       if(warning) hooks.toast(warning)
       return true
     } catch {
