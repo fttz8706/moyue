@@ -184,8 +184,11 @@ try {
     await p.fill('#edit-insert input[aria-label=地址]','https://example.invalid/a b')
     await click('#edit-insert button[type=submit]')
     await hide('#edit-insert')
-    assert.equal(await copy(),'[链接文字](https://example.invalid/a%20b)')
+    // Closing the dialog hides it before its close event commits the edit.
+    const link='[链接文字](https://example.invalid/a%20b)'
+    await expectText(editor,link)
     await expectText('.edit-preview a','链接文字')
+    assert.equal(await copy(),link)
     await selectText('城市\t日期\n南京\t周一')
     await tool('table')
     await click('#edit-insert button[type=submit]')
