@@ -12,7 +12,7 @@ export function sectionAt<T extends {at:number}>(sections:T[],at:number) {
   return sections[lo-1]
 }
 
-type Row={heading:Heading,depth:number,branch:boolean,closed:boolean,visible:number,changes?:number[]}
+type Row={heading:Heading,depth:number,branch:boolean,closed:boolean,visible:number,changes?:number[],parent?:Row}
 export function outline(main:HTMLElement) {
   const nav=document.querySelector<HTMLElement>('#outline')!
   const collapse=document.querySelector<HTMLButtonElement>('#collapse')!
@@ -26,6 +26,8 @@ export function outline(main:HTMLElement) {
   let jump:(element:HTMLElement)=>void
   let markers=new Map<HTMLElement,number[]>()
   let inspect:(index:number)=>void
+  const markedRows=new Map<number,Row>()
+  let chosen:{index:number,at:number}|undefined
 
   function sync() {
     const top=main.scrollTop,max=main.scrollHeight-main.clientHeight
@@ -46,7 +48,11 @@ export function outline(main:HTMLElement) {
       dirty=false
     }
     const y=max>0 && max-top<2 ? Infinity : top+66
-    const next=sectionAt(offsets,y)?.item??rows[0]
+    // The last few sections can share the same maximum scroll offset.
+    // Keep the chosen change selected until the reader scrolls away.
+    if(chosen && Math.abs(chosen.at-top)>main.clientHeight*.35) chosen=undefined
+    const candidate=(chosen && markedRows.get(chosen.index))??sectionAt(offsets,y)?.item??rows[0]
+    const next=candidate.parent??candidate
     if(next===selected) return
     const old=nav.querySelector<HTMLElement>('[aria-current]')
     const from=old?.getBoundingClientRect().top
@@ -111,13 +117,16 @@ export function outline(main:HTMLElement) {
   }
   function rebuild() {
     visible=[]
+    markedRows.clear()
     let depth=Infinity
     for(const item of rows) {
       const updates=markers.get(item.heading.element)
       item.changes=updates?.slice()
-      if(item.depth>depth) {
+      item.parent=item.depth>depth?visible.at(-1):undefined
+      if(updates) for(const index of updates) markedRows.set(index,item)
+      if(item.parent) {
         item.visible=-1
-        if(updates) (visible.at(-1)!.changes??=[]).push(...updates)
+        if(updates) (item.parent.changes??=[]).push(...updates)
         continue
       }
       item.visible=visible.length
@@ -129,6 +138,7 @@ export function outline(main:HTMLElement) {
     collapse.replaceChildren(icon(closed?'ChevronsUpDown':'ChevronsDownUp',16))
     collapse.title=closed?'展开全部':'折叠全部'
     collapse.ariaLabel=collapse.title
+    schedule()
   }
   collapse.onclick=()=>{
     const close=rows.some(item=>item.branch && !item.closed)
@@ -143,6 +153,7 @@ export function outline(main:HTMLElement) {
     observer.observe(main)
     jump=navigate
     markers=new Map()
+    chosen=undefined
     selected=undefined
     dirty=true
     offsets=[]
@@ -171,5 +182,9 @@ export function outline(main:HTMLElement) {
     inspect=go
     if(rows.length) rebuild()
   }
-  return {set,resize,mark}
+  function review(index?:number) {
+    chosen=index===undefined?undefined:{index,at:main.scrollTop}
+    resize()
+  }
+  return {set,resize,mark,review}
 }

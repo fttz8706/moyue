@@ -36,8 +36,12 @@ const shortcut=letters=>p.keyboard.press(ctrl+'+'+letters)
 try {
   const metadata=JSON.parse(await readFile('benchmarks/2.2.0/2.2.0-1.json','utf8'))
   const digest=createHash('sha256').update(await readFile(previous)).digest('hex')
-  console.log('Old ASAR',legacy,digest,'matches measured package:',digest===(legacy==='2.2.0'?metadata.sha256:
-    '9f2bbaac191865f64bfb4ba64b7abf537f5f067bc06ada9cfe7b679579ed9dba'))
+  const known={
+    '2.2.0':metadata.sha256,
+    '2.3.0':'9f2bbaac191865f64bfb4ba64b7abf537f5f067bc06ada9cfe7b679579ed9dba',
+    '2.4.3':'4c0e9e58bd4346d0de92ed90cc9afbf26fd480a154c00f0675137a9176e389a4'
+  }
+  console.log('Old ASAR',legacy,digest,'matches measured package:',digest===known[legacy])
   await mkdir(root)
   await writeFile(doc,text)
   await start(resolve(previous),legacy,doc)

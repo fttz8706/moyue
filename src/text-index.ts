@@ -73,8 +73,8 @@ function indexText(article:HTMLElement) {
       following:text.slice(start+quote.length,start+quote.length+32),version:version(),
       repeated:text.indexOf(quote)!==start || text.indexOf(quote,start+1)!==-1}
   }
-  function find(mark:QuoteAnchor) {
-    const at=locateQuote(text,mark,version())
+  function find(mark:QuoteAnchor,sameSection?:(node:Node)=>boolean) {
+    const at=locateQuote(text,mark,version(),sameSection && (i=>sameSection(partAt(i).node)))
     if(at!==undefined) return range(at,at+mark.quote.length)
   }
   function startOf(r:Range) {

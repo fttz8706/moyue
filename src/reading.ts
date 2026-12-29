@@ -136,16 +136,25 @@ export function enhance(article:HTMLElement,refresh:()=>void) {
   const wide=$<HTMLDialogElement>('#wide')
   const target=wide.querySelector('article')!
   wide.querySelector('button')!.onclick=()=>wide.close()
-  wide.onclose=()=>target.replaceChildren()
+  const hint=wide.querySelector('span')!
+  let copiedCell=0,resetHint=0
+  wide.onclose=()=>{
+    copiedCell++
+    clearTimeout(resetHint)
+    hint.textContent='点击单元格复制'
+    target.replaceChildren()
+  }
   target.onclick=async e=>{
     e.preventDefault()
     const cell=(e.target as Element).closest('td,th')
     if(cell) {
+      const id=++copiedCell
+      clearTimeout(resetHint)
       const copied=await window.reader.write(cell.textContent || '')
-      reveal(cell,[{background:'var(--selected)'},{background:'transparent'}],600)
-      const hint=wide.querySelector('span')!
+      if(id!==copiedCell || !wide.open) return
+      if(copied) reveal(cell,[{background:'var(--selected)'},{background:'transparent'}],600)
       hint.textContent=copied?'已复制单元格':'复制失败，请重试'
-      setTimeout(()=>hint.textContent='点击单元格复制',1100)
+      resetHint=window.setTimeout(()=>hint.textContent='点击单元格复制',1100)
     }
   }
   for(const wrap of article.querySelectorAll<HTMLElement>('.table-scroll')) {

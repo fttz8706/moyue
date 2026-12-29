@@ -83,6 +83,7 @@ try {
     await checking('修改',2)
     await click(next)
     await checking('此处删去 1 段',3)
+    await wait(()=>document.querySelector('#outline [aria-current] .toc-link')?.textContent==='五、雨天预案')
     assert.ok(await p.isDisabled(next))
     await click('.change-before')
     await expectText('#change-details',oldRain)

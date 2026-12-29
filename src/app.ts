@@ -619,7 +619,11 @@ const shortcuts: Record<string,Command> = {
 document.addEventListener('keydown',e => {
   if(composer || startingEditor) return
   if (e.isComposing || document.querySelector('dialog[open],:popover-open')) return
-  if(e.key==='Escape' && !$('#selection').hidden) {$('#selection').hidden=true;return}
+  if(e.key==='Escape' && !$('#selection').hidden) {
+    if($('#selection').contains(document.activeElement)) main.focus({preventScroll:true})
+    $('#selection').hidden=true
+    return
+  }
   if(e.ctrlKey && e.key==='Tab'){e.preventDefault();workspace.cycle(e.shiftKey?-1:1);return}
   if(e.ctrlKey && !e.metaKey && navigator.platform.startsWith('Mac')) return
   if((e.metaKey||e.ctrlKey)&&e.altKey&&e.code==='KeyS'){e.preventDefault();void command('split');return}

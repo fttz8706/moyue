@@ -10,7 +10,7 @@ import {typeOfChange,type Change} from './block-diff'
 import {changeHistory,type OwnEdit,type Baseline} from './change-history'
 
 type OpenPage={path:string,article:HTMLElement,view:DocumentView,blocks:Blocks}
-type Departure={place:Place,folds:()=>void}
+type Departure={place:Place,folds:()=>void,openedOutline?:boolean}
 type Comparison={baseline:Baseline,changes:Change[]|null}
 
 export function changeReview(main:HTMLElement,position:ReturnType<typeof readingPosition>,
@@ -44,9 +44,12 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
 
   const bar=el('div')
   bar.id='changes'
+  bar.role='group'
+  bar.ariaLabel='文档更新'
   bar.hidden=true
   document.querySelector('footer .progress')!.before(bar)
   const entry=el('button','','change-entry')
+  entry.ariaLive='polite'
   entry.onclick=()=>go(0)
   const status=el('span','','change-status')
   status.role='status'
@@ -59,10 +62,12 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
   done.onclick=confirm
   const more=control('Ellipsis','更新选项',options)
   more.className='change-menu'
-  more.ariaHasPopup='menu'
+  more.ariaHasPopup='dialog'
   const old=el('button','','change-before')
+  old.ariaHasPopup='dialog'
   old.onclick=previous
   const revert=el('button','撤销')
+  revert.title='撤销上次确认'
   revert.onclick=()=>{
     if(!undo || !page) return
     undo()
@@ -74,6 +79,7 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
 
   const menu=el('div','','floating')
   menu.id='change-details'
+  menu.role='dialog'
   menu.popover='auto'
   document.body.append(menu)
   let trigger:HTMLButtonElement|undefined
@@ -82,6 +88,7 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
   }
   function pop(button:HTMLButtonElement) {
     trigger=button
+    menu.ariaLabel=button.title
     button.ariaExpanded='true'
     menu.showPopover()
     const rect=button.getBoundingClientRect()
@@ -138,12 +145,13 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     const changes=comparison?.changes
     const change=changes?.[current]
     const active=!!departure
-    bar.hidden=!undo && (!comparison || changes?.length===0)
+    const updated=!!comparison && changes?.length!==0
+    bar.hidden=!undo && !updated
     bar.dataset.reviewing=String(active)
-    entry.hidden=active || !!undo
+    entry.hidden=active || !updated
     back.hidden=done.hidden=!active
-    more.hidden=!!undo
-    revert.hidden=!undo
+    more.hidden=!updated
+    revert.hidden=!undo || active
     earlier.hidden=later.hidden=!active || !change
     earlier.disabled=current<=0
     later.disabled=current+1>=(changes?.length??0)
@@ -153,9 +161,9 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     entry.textContent=changes?changes.length+' 处更新':'文档大幅更新'
     entry.title=reason()+' · '+entry.textContent
     entry.ariaLabel=entry.title
-    status.hidden=!active && !undo
+    status.hidden=!active && (!undo || updated)
     status.title=reason()
-    if(undo) status.textContent='本轮已看完'
+    if(undo && !active) status.textContent='本轮已看完'
     else if(active && change) {
       const type=typeOfChange(change)
       const label=type==='删除'?'此处删去 '+(change.oldEnd-change.oldStart)+' 段':type
@@ -222,11 +230,14 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     } else {
       main.scrollTop=0
       const toggle=document.querySelector<HTMLButtonElement>('#toggle-outline')!
-      if(view.headings.length && toggle.ariaExpanded==='false') toggle.click()
+      if(view.headings.length && toggle.ariaExpanded==='false') {
+        departure.openedOutline=true
+        toggle.click()
+      }
     }
     position.save()
     render()
-    outline.resize()
+    outline.review(changes?index:undefined)
     if(!bar.contains(document.activeElement) || document.activeElement?.matches(':disabled')) {
       const button=later.hidden || later.disabled ? back : later
       button.focus({preventScroll:true})
@@ -235,13 +246,14 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
   function stop() {
     closeMenu()
     if(!departure) return
-    const {place,folds}=departure
+    const {place,folds,openedOutline}=departure
     departure=undefined
     clearHighlight()
     folds()
+    if(openedOutline) document.querySelector<HTMLButtonElement>('#toggle-outline[aria-expanded=true]')?.click()
     position.hold()
     position.restore(place)
-    outline.resize()
+    outline.review()
     render()
     main.focus({preventScroll:true})
   }
@@ -283,7 +295,7 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     persist()
   }
   function set(path:string,article:HTMLElement,view?:DocumentView,edit?:OwnEdit) {
-    resetUndo()
+    if(page?.path!==path || !view?.blocks || edit) resetUndo()
     page=path && view?.blocks?{path,article,view,blocks:view.blocks}:undefined
     refresh(edit)
   }
@@ -296,6 +308,12 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     } else persist()
   }
   return {restore,settings:()=>persist(true),set,remove,stop,highlight,count:history.count,active:()=>!!departure,
-    rename(move:(p:string)=>string){if(page) page.path=move(page.path)}
+    rename(move:(p:string)=>string){
+      if(page && move(page.path)!==page.path) {
+        page.path=move(page.path)
+        resetUndo()
+        render()
+      }
+    }
   }
 }

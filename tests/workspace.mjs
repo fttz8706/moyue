@@ -263,13 +263,19 @@ try {
     await click('main [title=放大表格]')
     await visible('#wide th')
     assert.equal(await p.locator('#wide th').first().evaluate(el=>getComputedStyle(el).position),'sticky')
-    // Record the transient label in the click event before its reset timer fires.
-    const feedback=await p.locator('#wide').evaluateHandle(dialog=>{
+    // The label is set only after the main process acknowledges the copy.
+    // Record it on mutation so a slow test driver cannot miss the short hint.
+    const feedback=await p.locator('#wide>div span').evaluateHandle(hint=>{
       const result={text:''}
-      dialog.addEventListener('click',()=>{result.text=dialog.querySelector('span').textContent},{once:true})
+      const observer=new MutationObserver(()=>{
+        result.text=hint.textContent
+        observer.disconnect()
+      })
+      observer.observe(hint,{childList:true})
       return result
     })
     await click('#wide td')
+    await wait(result=>!!result.text,feedback)
     assert.equal((await feedback.jsonValue()).text,'已复制单元格')
     await feedback.dispose()
     assert.equal(await app.evaluate(({clipboard})=>clipboard.readText()),'早晨')

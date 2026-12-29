@@ -42,7 +42,7 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
   const anchored=new Map<string,Range>()
   let painted:TextIndex|undefined
   function attach(m:Mark,index:TextIndex) {
-    const r=index.find(m)
+    const r=index.find(m,node=>m.section!=='开头' && m.section===section(node))
     if(!r) return
     anchored.set(m.id,r)
     if(m.bookmark) return
@@ -323,6 +323,16 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
       {opacity:1,translate:'none',scale:'1'}],175)
   }
   bar.onmousedown=e=>e.preventDefault()
+  document.addEventListener('keydown',e=>{
+    if(bar.hidden || e.key!=='Tab' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey ||
+      e.isComposing || document.querySelector('dialog[open],:popover-open')) return
+    const target=e.target as Node
+    if(target!==document.body && !main.contains(target)) return
+    // Avoid tabbing through the rest of a long document to reach the tools
+    // for a selection that is already on screen.
+    e.preventDefault()
+    bar.querySelector<HTMLButtonElement>('.annotate')?.focus({preventScroll:true})
+  })
   document.addEventListener('pointerup',e=>{
     if(article().contains(e.target as Node)) requestAnimationFrame(show)
   })

@@ -74,3 +74,12 @@ test('a previously repeated quote cannot attach to a different surviving copy or
   assert.equal(locateQuote('高铁费用甲可报销，市内费用乙不报销',mark,21),undefined)
   assert.equal(locateQuote('新版字'+blue.quote,blue,20),3)
 })
+
+test('a single matching quote in a replacement document needs a section or contextual match',()=>{
+  const verse='雨天统一前往会展大厅。'
+  const marker={start:3,quote:verse,context:'旧标题',following:'原本的负责人。',version:3}
+  const other='新项目'+verse+'不同的联系人。'
+  assert.equal(locateQuote(other,marker,4,()=>false),undefined)
+  assert.equal(locateQuote(other,marker,4,()=>true),3)
+  assert.equal(locateQuote('旧标题'+verse+'负责人变更。',marker,4,()=>false),3)
+})

@@ -110,3 +110,19 @@ test('stored baselines exclude old text, limit the history and reject malformed 
   assert.ok(limited.length<1000000)
   assert.equal(JSON.parse(limited).files.length,3)
 })
+
+test('undo is scoped to the last confirmation even after another version arrives',()=>{
+  const h=changeHistory(),path='/目录/多轮.md'
+  const a={keys:[1,2,3]},b={keys:[8,2,3]},c={keys:[8,2,5]}
+  h.compare(path,a)
+  const first=h.confirm(path,b)
+  h.compare(path,c)
+  const second=h.confirm(path,c)
+  first()
+  assert.equal(h.compare(path,c).baseline.count,0)
+  second()
+  assert.equal(h.compare(path,c).baseline.count,1)
+  h.remove(path)
+  first()
+  assert.equal(h.saved([path]),null)
+})

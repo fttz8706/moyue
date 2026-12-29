@@ -3,7 +3,7 @@ import {differences} from './block-diff'
 import type {Snapshot} from './document-blocks'
 import {relocated} from '../native/paths'
 
-export type Baseline={snapshot:Snapshot,confirmed:boolean,own:boolean,count:number}
+export type Baseline={snapshot:Snapshot,confirmed:boolean,own:boolean,count:number,round?:symbol}
 export type OwnEdit='clean'|'mixed'
 
 export function changeHistory() {
@@ -40,10 +40,10 @@ export function changeHistory() {
   }
   function confirm(path:string,current:Snapshot) {
     const previous=records.get(path)
-    const baseline=start(current,true)
-    remember(path,baseline)
+    const round=Symbol()
+    remember(path,{...start(current,true),round})
     return ()=>{
-      if(previous && records.get(path)?.snapshot===current) remember(path,previous)
+      if(previous && records.get(path)?.round===round) remember(path,previous)
     }
   }
   function remove(path?:string,next?:string) {

@@ -4,7 +4,7 @@ export type QuoteAnchor={
   quote:string,start:number,context:string,following?:string,version?:number,repeated?:boolean
 }
 
-export function locateQuote(text:string,mark:QuoteAnchor,version:number) {
+export function locateQuote(text:string,mark:QuoteAnchor,version:number,sameSection?:(at:number)=>boolean) {
   const {quote,start,context,following}=mark
   if(!quote) return
   const left=context||'',right=following||''
@@ -13,7 +13,9 @@ export function locateQuote(text:string,mark:QuoteAnchor,version:number) {
   const first=text.indexOf(quote)
   if(first<0) return
   const multiple=text.indexOf(quote,first+1)>=0
-  if(!multiple && !mark.repeated && quote.trim().length>=6) return first
+  // A replacement document may contain one identical sentence. For an
+  // otherwise unrelated passage, keep the annotation for manual review.
+  if(!multiple && !mark.repeated && quote.trim().length>=6 && sameSection?.(first)) return first
   let best=0,at=-1,tied=false,visits=0
   for(let i=first;i>=0;i=text.indexOf(quote,i+1)) {
     if(++visits>5000) return
@@ -33,5 +35,5 @@ export function locateQuote(text:string,mark:QuoteAnchor,version:number) {
   }
   if(at>=0 && !tied) return at
   // The oldest annotation format only recorded the left context.
-  if(!multiple && !mark.repeated && !left && !right && start===first) return first
+  if(!multiple && !mark.repeated && !left.trim() && !right.trim() && start===first) return first
 }
