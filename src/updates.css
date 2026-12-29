@@ -67,3 +67,5 @@ footer:has(#changes[data-reviewing=true]) #percent{margin-left:auto}
   #changes button{padding:0 4px}
   #changes .change-back svg{display:none}
 }
+#menu.settings label small{display:block;color:var(--secondary);font-size:11.5px;margin-top:3px}
+#menu.settings label:has(#remember-changes:disabled){opacity:.65}

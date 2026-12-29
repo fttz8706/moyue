@@ -86,3 +86,27 @@ test('only an explicit confirmation, or an uncontested self-edit, advances the c
   h.remove()
   assert.equal(h.compare('/改名/方案.md',c).baseline.count,0)
 })
+
+test('stored baselines exclude old text, limit the history and reject malformed keys',()=>{
+  const h=changeHistory(),paths=Array.from({length:24},(_,i)=>'/草稿/'+i+'.md')
+  for(const path of paths) h.compare(path,{keys:[-13,4,88],excerpts:['保密的旧标题','备选场地','预算']})
+  const saved=h.saved(paths.slice().reverse())!
+  assert.doesNotMatch(saved,/保密|场地|预算|excerpt/)
+  assert.equal(JSON.parse(saved).files.length,20)
+  const path=paths.at(-1)!
+  h.load(saved,[path])
+  assert.deepEqual(h.compare(path,{keys:[-13,4,77]}).baseline.snapshot.keys,[-13,4,88])
+  assert.equal(h.compare(paths[6],{keys:[1]}).baseline.count,0)
+  const doc=JSON.parse(saved)
+  doc.files[0].keys.push('不能保存旧文')
+  h.load(JSON.stringify(doc),[path])
+  assert.equal(h.saved([path]),null)
+  h.load('unlikely to be JSON',[path])
+  assert.equal(h.saved([path]),null)
+  h.load(saved,[])
+  assert.equal(h.saved(paths),null)
+  for(const p of paths) h.compare(p,{keys:Array(16000).fill(2**52)})
+  const limited=h.saved(paths.slice().reverse())!
+  assert.ok(limited.length<1000000)
+  assert.equal(JSON.parse(limited).files.length,3)
+})

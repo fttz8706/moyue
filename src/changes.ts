@@ -1,3 +1,4 @@
+import {prefs} from './appearance'
 import {control,el} from './ui'
 import {icon} from './icons'
 import {rememberFolds,unfold} from './reading'
@@ -13,8 +14,30 @@ type Departure={place:Place,folds:()=>void}
 type Comparison={baseline:Baseline,changes:Change[]|null}
 
 export function changeReview(main:HTMLElement,position:ReturnType<typeof readingPosition>,
-  outline:ReturnType<typeof buildOutline>,prepare:()=>void) {
+  outline:ReturnType<typeof buildOutline>,prepare:()=>void,recent:()=>string[],toast:(s:string)=>void) {
   const history=changeHistory()
+  const storage='moyue.comparisons'
+  const saving=()=>prefs.remember===true && prefs.rememberChanges===true
+  let warned=false
+  function persist(settingChanged=false) {
+    if(!saving() && !settingChanged) return
+    try {
+      const encoded=saving()?history.saved(recent()):null
+      if(encoded) localStorage.setItem(storage,encoded)
+      else localStorage.removeItem(storage)
+    } catch {
+      // A stale comparison is worse than starting afresh on the next launch.
+      try {localStorage.removeItem(storage)} catch { /* Storage is inaccessible. */ }
+      if(!warned) toast('无法保存跨次对照，本次阅读仍可核对更新')
+      warned=true
+    }
+  }
+  function restore() {
+    if(saving()) {
+      try {history.load(localStorage.getItem(storage),recent())} catch { /* No usable local data. */ }
+    }
+    persist(true)
+  }
   let page:OpenPage|undefined,comparison:Comparison|undefined
   let departure:Departure|undefined,current=0
   let undo:(()=>void)|undefined,timer=0
@@ -257,6 +280,7 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     }
     outline.mark(markers,go)
     render()
+    persist()
   }
   function set(path:string,article:HTMLElement,view?:DocumentView,edit?:OwnEdit) {
     resetUndo()
@@ -269,9 +293,9 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
       stop()
       resetUndo()
       refresh()
-    }
+    } else persist()
   }
-  return {set,remove,stop,highlight,count:history.count,active:()=>!!departure,
+  return {restore,settings:()=>persist(true),set,remove,stop,highlight,count:history.count,active:()=>!!departure,
     rename(move:(p:string)=>string){if(page) page.path=move(page.path)}
   }
 }

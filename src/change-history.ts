@@ -1,3 +1,4 @@
+import {encodeBaselines,decodeBaselines} from './comparison-storage'
 import {differences} from './block-diff'
 import type {Snapshot} from './document-blocks'
 import {relocated} from '../native/paths'
@@ -6,7 +7,7 @@ export type Baseline={snapshot:Snapshot,confirmed:boolean,own:boolean,count:numb
 export type OwnEdit='clean'|'mixed'
 
 export function changeHistory() {
-  const records=new Map<string,Baseline>()
+  let records=new Map<string,Baseline>()
   function remember(path:string,baseline:Baseline) {
     records.delete(path)
     records.set(path,baseline)
@@ -53,5 +54,8 @@ export function changeHistory() {
       if(next) records.set(move(p),item)
     }
   }
-  return {compare,confirm,remove,count:(path:string)=>records.get(path)?.count??0}
+  return {compare,confirm,remove,
+    load(value:string|null,recent:string[]){records=decodeBaselines(value,recent)},
+    saved:(recent:string[])=>encodeBaselines(records,recent),
+    count:(path:string)=>records.get(path)?.count??0}
 }

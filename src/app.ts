@@ -71,7 +71,7 @@ const marks = annotations(main,()=>article,()=>page!.indexed(),toast,()=>{worksp
 const review=changeReview(main,position,toc,()=>{
   if(find.visible()) find.close()
   marks.endLink()
-})
+},()=>recent,toast)
 const updates=externalUpdates({
   current:()=>file, blocked:()=>!!composer || startingEditor || find.visible() || marks.linking(),
   inspecting:review.active, unavailable:()=>toast('找不到文件或无法读取',true), changed:()=>feedback.changed(),
@@ -291,7 +291,7 @@ function toast(text:string,reselect=false) {
 
 const menu = panels({
   command, file:() => file, source:()=>source, recent:()=>recent,
-  open:path => void navigate(path),remove:removeRecent,later:path=>workspace.later().includes(path),changed:home.refresh
+  open:path => void navigate(path),remove:removeRecent,later:path=>workspace.later().includes(path),changed:()=>{review.settings();home.refresh()}
 })
 
 function updateNavigation() {
@@ -740,6 +740,7 @@ bridge.onAction(action => {
 })
 folders.restore().then(()=>bridge.start(prefs.restore)).then(async start => {
   recent=start.recent
+  review.restore()
   if(!hasPreferences && start.explicit && !folders.scopes().length) {
     prefs.sidebar=false
     style()

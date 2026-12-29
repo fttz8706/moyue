@@ -99,21 +99,37 @@ export function panels(actions:{
     }
     if (type==='settings') {
       menu.innerHTML = '<div class="menu-title">设置</div>'
-      const options = [['restore','恢复上次的标签页'],['map','长文显示缩略导航'],['previews','悬停预览文件与链接'],['gestures','触控板翻页与缩放'],['remember','记住阅读位置'],['history','保留搜索记录'],['refresh','文件更改后自动刷新']] as const
+      const options = [['restore','恢复上次的标签页'],['map','长文显示缩略导航'],['previews','悬停预览文件与链接'],['gestures','触控板翻页与缩放'],['remember','记住阅读位置'],['rememberChanges','跨次复查（试用）'],['history','保留搜索记录'],['refresh','文件更改后自动刷新']] as const
       for (const [key,label] of options) {
         const row = document.createElement('label')
         const box = document.createElement('input')
         box.type = 'checkbox'
         box.checked = prefs[key]
+        if(key==='rememberChanges') {
+          box.id='remember-changes'
+          box.disabled=!prefs.remember
+          row.title='需要记住阅读位置。仅限最近文档，关闭后清除对照。'
+        }
         box.onchange = () => {
           prefs[key] = box.checked
+          if(key==='remember') {
+            const comparison=menu.querySelector<HTMLInputElement>('#remember-changes')!
+            comparison.disabled=!box.checked
+            if(!box.checked) comparison.checked=prefs.rememberChanges=false
+          }
           style()
           if (key === 'remember' && !box.checked) clearPlaces()
           if (key === 'history' && !box.checked) localStorage.removeItem('moyue.queries')
-          if (key === 'remember') actions.changed()
+          if (key === 'remember' || key==='rememberChanges') actions.changed()
           if (key === 'refresh' && box.checked && doc?.path) actions.command('reload')
         }
-        row.append(label,box)
+        if(key==='rememberChanges') {
+          const title=document.createElement('span')
+          const hint=document.createElement('small')
+          hint.textContent='只记段落特征，关闭即清除'
+          title.append(label,hint)
+          row.append(title,box)
+        } else row.append(label,box)
         menu.append(row)
       }
       menu.append(document.createElement('hr'))
