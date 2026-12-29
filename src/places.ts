@@ -4,36 +4,60 @@ import {read} from './ui'
 import type {Paragraph, TextIndex} from './text-index'
 
 export type Place={ratio:number,anchor?:Paragraph,nearby?:Paragraph[],inset?:number,updated?:number}
-const key='moyue.places'
+const key='moyue.places',referenceKey='moyue.referencePlaces'
 const bounded=(x:number)=>Number.isFinite(x)?Math.max(0,Math.min(1,x)):0
 
-export function savedPlaces():Record<string,Place> {
+function readPlaces(storage:string):Record<string,Place> {
   if(!prefs.remember) return {}
-  const data=read<Record<string,Place>>(key,{})
+  const data=read<Record<string,Place>>(storage,{})
   const saved:Record<string,Place>={}
-  if(typeof data==='object') for(const [path,place] of Object.entries(data)) {
+  if(data && typeof data==='object') for(const [path,place] of Object.entries(data)) {
     if(path.startsWith('/') && Number.isFinite(place?.ratio)) saved[path]=place
   }
+  return saved
+}
+export function savedPlaces() {
+  const saved=readPlaces(key)
+  if(!prefs.remember) return saved
   // Preserve pre-2.3 ratios until each file has a more precise position.
   for(const [path,value] of Object.entries(read<Record<string,number>>('positions',{})))
     if(path.startsWith('/') && !saved[path]) saved[path]={ratio:bounded(value)}
   return saved
 }
+export function rememberPlace(path:string,place:Place,recent:string[]) {
+  if(!path || !recent.includes(path)) return
+  const places=savedPlaces()
+  places[path]={...place,updated:Date.now()}
+  const allowed=new Set(recent)
+  localStorage.setItem(key,JSON.stringify(Object.fromEntries(Object.entries(places).filter(([p])=>allowed.has(p)))))
+  localStorage.removeItem('positions')
+}
+// A reference may never have been opened on the left. Keep a separate,
+// bounded list so viewing it neither changes recents nor moves the main page.
+export const savedReference=(path:string)=>readPlaces(referenceKey)[path]
+export function rememberReference(path:string,place:Place) {
+  const places=readPlaces(referenceKey)
+  delete places[path]
+  places[path]={...place,updated:Date.now()}
+  localStorage.setItem(referenceKey,JSON.stringify(Object.fromEntries(Object.entries(places).slice(-20))))
+}
 export function clearPlaces(path?:string,next?:string) {
-  if(path) {
-    const saved=savedPlaces()
+  for(const storage of [key,referenceKey]) {
+    if(!path) {localStorage.removeItem(storage);continue}
+    const saved=storage===key?savedPlaces():readPlaces(storage)
     const move=relocated(path,next||'')
     for(const p of Object.keys(saved)) if(move(p)!==p) {
       if(next) saved[move(p)]=saved[p]
       delete saved[p]
     }
-    localStorage.setItem(key,JSON.stringify(saved))
-  } else localStorage.removeItem(key)
+    if(Object.keys(saved).length) localStorage.setItem(storage,JSON.stringify(saved))
+    else localStorage.removeItem(storage)
+  }
   localStorage.removeItem('positions')
 }
 
 type Page={article:HTMLElement,indexed:()=>TextIndex}
-export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,savePath:()=>string|undefined,recent:()=>string[],toast:(message:string)=>void) {
+export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,record:(place:Place)=>void,toast:(message:string)=>void) {
   let timer=0,layout:Place|undefined,page:Page|undefined
   let width=0,height=0,viewport=0,anchoredAt=0,original:Place|undefined
   const ratio=()=>bounded(main.scrollTop/Math.max(1,main.scrollHeight-main.clientHeight))
@@ -64,21 +88,16 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
     clearTimeout(timer)
     timer=0
     if(!page || page!==getPage()) return
+    if(!main.clientHeight) return layout
     // A scroll debounce or navigation can run after an image changes size
     // but before ResizeObserver. Correct the offset before sampling a new
     // line, unless the reader has already scrolled away.
     adjustLayout()
     layout=sample()
     anchoredAt=main.scrollTop
-    const path=savePath()
-    if(!prefs.remember || !path || !recent().includes(path)) return layout
-    try {
-      const places=savedPlaces()
-      places[path]={...(original??layout),updated:Date.now()}
-      const allowed=new Set(recent())
-      localStorage.setItem(key,JSON.stringify(Object.fromEntries(Object.entries(places).filter(([p])=>allowed.has(p)))))
-      localStorage.removeItem('positions')
-    } catch { /* The current in-memory position is still usable on a full disk. */ }
+    if(prefs.remember) {
+      try {record(original??layout)} catch { /* The current in-memory position is still usable on a full disk. */ }
+    }
     return layout
   }
   function beforeLayout() {

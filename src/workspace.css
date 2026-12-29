@@ -24,7 +24,7 @@ header [aria-pressed=true]{color:var(--accent)}
 #compare-head{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);background:var(--side);height:39px;flex:none;padding:0 13px;color:var(--secondary)}
 #compare-head button{height:24px;min-width:24px}
 #compare-name{margin-right:auto;font-size:13px;padding:0 5px;display:block;text-overflow:ellipsis;overflow:hidden}
-#secondary{overflow:auto;flex:1;outline:none;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--hair) transparent}
+#secondary{overflow:auto;overflow-anchor:none;flex:1;outline:none;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--hair) transparent}
 .split article{width:min(calc(100% - 64px),var(--measure));padding-top:32px;font-size:var(--size)}
 .split article h1{font-size:1.78em}
 .focused #tabs,.focused #compare,.focused #map{display:none}

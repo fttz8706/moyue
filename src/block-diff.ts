@@ -5,6 +5,32 @@ export type Change={start:number,end:number,oldStart:number,oldEnd:number}
 export const blockLimit=16000
 export const typeOfChange=(c:Change)=>c.start===c.end?'删除':c.oldStart===c.oldEnd?'新增':'修改'
 
+// The old interval belongs to an immutable comparison point. Later edits
+// elsewhere can shift both the change number and the current block offsets.
+// Insertions share an empty interval, so also identify what was inserted.
+export type ReviewPoint={from:number,to:number} & (
+  {kind:'edit'|'delete'} | {kind:'insert',key:number}
+)
+export function reviewPoint(c:Change,current:Signature):ReviewPoint {
+  const {oldStart:from,oldEnd:to,start,end}=c
+  if(from===to) return {from,to,kind:'insert',key:blockKey(current.keys.slice(start,end).join(','))}
+  return {from,to,kind:start===end?'delete':'edit'}
+}
+
+export function findReviewPoint(point:ReviewPoint,changes:Change[],current:Signature) {
+  let found=-1
+  for(const [index,c] of changes.entries()) {
+    if(c.oldStart!==point.from || c.oldEnd!==point.to) continue
+    const target=reviewPoint(c,current)
+    if(target.kind!==point.kind) continue
+    if(target.kind==='insert' && (point.kind!=='insert' || target.key!==point.key)) continue
+    // Multiple identical inserted sections can share one empty interval.
+    if(found>=0) return -1
+    found=index
+  }
+  return found
+}
+
 export function blockKey(value:string,heading=false) {
   let a=2166136261,b=5381
   for(let i=0;i<value.length;i++) {

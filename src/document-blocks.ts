@@ -1,6 +1,7 @@
 import {blockKey,blockLimit,type Signature} from './block-diff'
+import {excerpt,type Excerpt} from './excerpt-diff'
 
-export type Snapshot=Signature & {excerpts?:string[]}
+export type Snapshot=Signature & {excerpts?:Excerpt[]}
 export type Blocks={
   snapshot:Snapshot
   targets:HTMLElement[]
@@ -12,7 +13,7 @@ export type Blocks={
 // Collect once on the sanitized fragment, before controls, table wrappers,
 // blob URLs and lazy diagram rendering can affect the comparison.
 export function documentBlocks(fragment:DocumentFragment,source:string):Blocks {
-  const keys:number[]=[],targets:HTMLElement[]=[],slots:number[]=[],excerpts:string[]=[]
+  const keys:number[]=[],targets:HTMLElement[]=[],slots:number[]=[],excerpts:Excerpt[]=[]
   const broad=()=>({snapshot:{keys:[blockKey(source.replace(/\r\n?/g,'\n').trimEnd())],coarse:true},targets:[],slots:[]})
   if(fragment.childElementCount>blockLimit) return broad()
   let budget=64000,slot=-1
@@ -21,12 +22,12 @@ export function documentBlocks(fragment:DocumentFragment,source:string):Blocks {
     targets.push(element)
     slots.push(slot)
     if(budget>0) {
-      const text=element instanceof HTMLTableRowElement
-        ? Array.from(element.cells,cell=>cell.textContent?.trim()).join(' ｜ ')
-        : (element.textContent || element.querySelector('img')?.alt || '').trim()
-      const sample=text.length>210?text.slice(0,210)+'…':text
+      const parts=element instanceof HTMLTableRowElement
+        ? Array.from(element.cells,cell=>cell.textContent?.trim()||'')
+        : [(element.textContent || element.querySelector('img')?.alt || '').trim()]
+      const sample=excerpt(element.tagName,parts)
       excerpts.push(sample)
-      budget-=sample.length
+      budget-=sample.text.length
     }
   }
   // Avoid materializing a live NodeList and a DOMTokenList for every

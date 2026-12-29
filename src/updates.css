@@ -37,13 +37,23 @@ footer{container-type:inline-size}
 #changes .change-status{color:var(--ink);margin-right:4px}
 #changes .change-done{margin-left:5px}
 #changes[data-reviewing=true] .change-menu{display:none}
-#change-details{inset:auto;margin:0;padding:10px;width:max-content;max-width:min(390px,80vw);max-height:50vh;
+#change-details{inset:auto;margin:0;padding:10px;width:max-content;max-width:min(420px,86vw);max-height:62vh;
   overflow:auto;scrollbar-width:thin;background:var(--panel);box-shadow:var(--shadow)}
 #change-details>div{display:flex;align-items:center;justify-content:space-between;gap:24px;font-weight:600;margin:0 4px}
 #change-details>div button{width:22px;height:22px}
 #change-details small{display:block;font-size:12px;padding:4px 8px;color:var(--secondary)}
 #change-details>button{height:32px;width:100%;padding:0 8px;justify-content:flex-start;color:var(--accent)}
-#change-details p{white-space:pre-wrap;line-height:1.7;overflow-wrap:anywhere;user-select:text;margin:8px 5px}
+#change-details .change-note{padding:6px 5px 1px;line-height:1.6;overflow-wrap:anywhere}
+.change-sample{min-width:255px;margin-top:7px;background:var(--subtle);border-radius:9px;padding:10px 12px}
+.change-sample strong{display:block;font-size:12px;color:var(--secondary);font-weight:550}
+.change-sample p{white-space:pre-wrap;line-height:1.75;overflow-wrap:anywhere;user-select:text;margin:4px 0 0;color:var(--ink);font-size:14px}
+@media (max-height:530px){
+  .change-sample{margin-top:4px;padding-block:6px}
+  .change-sample p{line-height:1.55}
+}
+.change-sample :is(ins,del){font-weight:600;border-radius:3px;background:color-mix(in srgb,var(--edge) 17%,transparent);text-decoration-color:var(--edge)}
+.change-sample del{--edge:color-mix(in srgb,#cb733b 78%,var(--ink));text-decoration-line:line-through}
+.change-sample ins{--edge:var(--accent);text-decoration-line:underline;text-underline-offset:3px;text-decoration-thickness:2px}
 .toc-row .toc-change{display:grid;place-items:center;width:21px;height:23px}
 .toc-change::before{content:'';border-radius:50%;width:6px;height:6px;background:var(--accent)}
 .toc-row .toc-change:hover{background:var(--selected)}
@@ -78,6 +88,7 @@ footer:has(#changes[data-reviewing=true]) #percent{margin-left:auto}
   footer:has(#changes:not([hidden])) .progress{width:46px}
 }
 @container (max-width:535px){
+  #changes .change-resume{display:none}
   footer:has(#changes:not([hidden])) :is(.progress,[data-action=bookmark]){display:none}
   footer:has(#changes:not([hidden])) #percent{margin-left:auto}
   #changes{gap:1px}

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {changeHistory} from '../src/change-history'
-import {blockKey, differences,typeOfChange} from '../src/block-diff'
+import {changeDetails,excerpt} from '../src/excerpt-diff'
+import {blockKey,differences,findReviewPoint,reviewPoint,typeOfChange} from '../src/block-diff'
 
 const compare=(old:number[],next:number[])=>differences({keys:old},{keys:next})
 test('a baseline survives repeated budget edits, a reverted addition, confirmation and undo',()=>{
@@ -89,7 +90,7 @@ test('only an explicit confirmation, or an uncontested self-edit, advances the c
 
 test('stored baselines exclude old text, limit the history and reject malformed keys',()=>{
   const h=changeHistory(),paths=Array.from({length:24},(_,i)=>'/草稿/'+i+'.md')
-  for(const path of paths) h.compare(path,{keys:[-13,4,88],excerpts:['保密的旧标题','备选场地','预算']})
+  for(const path of paths) h.compare(path,{keys:[-13,4,88],excerpts:['保密的旧标题','备选场地','预算'].map(text=>({kind:'P',text}))})
   const saved=h.saved(paths.slice().reverse())!
   assert.doesNotMatch(saved,/保密|场地|预算|excerpt/)
   assert.equal(JSON.parse(saved).files.length,20)
@@ -125,4 +126,136 @@ test('undo is scoped to the last confirmation even after another version arrives
   h.remove(path)
   first()
   assert.equal(h.saved([path]),null)
+})
+
+test('resume follows the original interval when the ordinal changes, never an unrelated insertion',()=>{
+  const old={keys:[-1,2,3,-4,5,6,-7,8,9]},a={keys:[-1,2,3,-4,10,6,-7,8,9]}
+  const changed=differences(old,a)![0]
+  const point=reviewPoint(changed,a)
+  const find=(keys:number[])=>findReviewPoint(point,differences(old,{keys})!,{keys})
+  assert.equal(find([-1,11,2,3,-4,12,6,-7,8,9]),1)
+  assert.equal(find([-1,11,2,3,-4,5,6,-7,8,9]),-1)
+  assert.equal(find([-1,11,2,3,-4,6,-7,8,9]),-1)
+  assert.equal(find([-1,11,2,3,-4,12,13,-7,8,9]),-1)
+  const items={keys:[-1,2,3,-4,5,10,6,-7,8,9]}
+  const added=reviewPoint(differences(old,items)![0],items)
+  for(const [key,index] of [[10,1],[11,-1]]) {
+    const now={keys:[-1,11,2,3,-4,5,key,6,-7,8,9]}
+    assert.equal(findReviewPoint(added,differences(old,now)!,now),index)
+  }
+  const repeated={keys:[-10,20,-10,20]}
+  const sections=differences({keys:[]},repeated)!
+  assert.equal(findReviewPoint(reviewPoint(sections[1],repeated),sections,repeated),-1)
+})
+
+test('only verified counts appear on home, and confirmation, undo, rename and reversion carry the right point',()=>{
+  const h=changeHistory(),path='/目录/复核.md',renamed='/新目录/复核.md'
+  const a={keys:[1,2,3]},b={keys:[8,2,5]}
+  h.compare(path,a)
+  const {baseline,changes}=h.compare(path,b)
+  h.visit(baseline,changes![1],b)
+  assert.equal(h.notice(path),'2 处更新')
+  const saved=h.saved([path])
+  h.load(saved,[path])
+  assert.equal(h.notice(path),'上次未核对完')
+  assert.equal(h.count(path),0)
+  assert.equal(h.saved([path]),saved)
+  h.remove('/目录','/新目录')
+  assert.equal(h.notice(path),'')
+  assert.equal(h.notice(renamed),'上次未核对完')
+  assert.deepEqual(h.compare(renamed,b).baseline.point,baseline.point)
+  assert.equal(h.notice(renamed),'2 处更新')
+  h.stale(renamed)
+  assert.equal(h.notice(renamed),'上次未核对完')
+  h.stale(renamed,false)
+  assert.equal(h.notice(renamed),'2 处更新')
+  const undo=h.confirm(renamed,b)
+  assert.equal(h.notice(renamed),'')
+  assert.equal(JSON.parse(h.saved([renamed])!).files[0].point,undefined)
+  undo()
+  assert.deepEqual(h.compare(renamed,b).baseline.point,baseline.point)
+  assert.equal(h.compare(renamed,a).baseline.point,undefined)
+  assert.equal(h.notice(renamed),'')
+  h.load(saved,[path])
+  h.forgetRestored()
+  assert.equal(h.notice(path),'')
+  assert.equal(h.saved([path]),null)
+})
+
+test('old comparisons and malformed cursors still verify their keys without inventing pending work or saving text',()=>{
+  const h=changeHistory(),path='/文档.md'
+  const load=(version:number,point:unknown,pending:unknown=true)=>{
+    const files=[{path,keys:[1,2,3],confirmed:false,own:false,pending,point}]
+    h.load(JSON.stringify({version,files}),[path])
+    return JSON.parse(h.saved([path])!).files[0]
+  }
+  const valid={kind:'insert',from:2,to:2,key:42}
+  assert.equal(load(1,valid).point,undefined)
+  assert.equal(h.notice(path),'')
+  assert.equal(h.compare(path,{keys:[1,2,9]}).baseline.count,1)
+  assert.equal(load(2,valid,'true').point,undefined)
+  assert.equal(h.notice(path),'')
+  assert.deepEqual(load(2,{...valid,text:'删除的旧文'}).point,valid)
+  for(const point of [null,'旧文',{...valid,from:3},{...valid,key:NaN},{...valid,key:'摘录'},
+    {...valid,to:9},{...valid,kind:'edit'},{kind:'delete',from:-1,to:1},{kind:'edit',from:0.5,to:1}]) {
+    assert.equal(load(2,point).point,undefined)
+    assert.equal(h.notice(path),'上次未核对完')
+    assert.equal(h.compare(path,{keys:[1,2,9]}).baseline.count,1)
+  }
+})
+
+test('word-level review preserves amounts, negations, emoji and the verbatim text on each side',()=>{
+  const pair={start:0,end:1,oldStart:0,oldEnd:1}
+  for(const [a,b,left,right] of [
+    ['预算 8 万','预算 12 万','8','12'],
+    ['本期金额为 12,340.50 元。','本期金额为 12,345.00 元。','12,340.50','12,345.00'],
+    ['可以','不可以','','不'],
+    ['不可以','可以','不',''],
+    ['会议👩‍💻开始','会议👨‍💻开始','👩‍💻','👨‍💻'],
+    ['只读 Read Only','只读 Edit Only','Read','Edit'],
+    ['金额：１１万元。','金额：１２万元。','１１','１２']
+  ]) {
+    const {runs}=changeDetails(pair,[excerpt('P',[a])],[excerpt('P',[b])])
+    assert.ok(runs,a)
+    assert.equal(runs.map(r=>r.before).join(''),a)
+    assert.equal(runs.map(r=>r.after).join(''),b)
+    assert.deepEqual(runs.filter(r=>r.before!==r.after),[{before:left,after:right}])
+  }
+})
+test('table cell boundaries survive comparison and merged rows still make one update',()=>{
+  const pair={start:0,end:2,oldStart:0,oldEnd:2}
+  const old=[excerpt('TR',['明细 ｜ 描述','8 万']),excerpt('TR',['交通','18'])]
+  const now=[excerpt('TR',['明细 ｜ 描述','12 万']),excerpt('TR',['交通','19'])]
+  const {runs}=changeDetails(pair,old,now)
+  assert.ok(runs)
+  assert.equal(runs.map(r=>r.before).join(''),'明细 ｜ 描述 ｜ 8 万\n\n交通 ｜ 18')
+  assert.equal(runs.map(r=>r.after).join(''),'明细 ｜ 描述 ｜ 12 万\n\n交通 ｜ 19')
+  assert.deepEqual(runs.filter(r=>r.before!==r.after),[{before:'8',after:'12'},{before:'18',after:'19'}])
+  assert.ok(changeDetails(pair,old,[now[0],excerpt('TR',['交通','12','元'])]).reason)
+  const row=(name:string,amount:string)=>excerpt('TR',[name,amount,'元'])
+  const reordered=changeDetails(pair,[row('材料','8'),row('车费','18')],[row('车费','19'),row('材料','12')])
+  assert.match(reordered.reason!,/无法可靠对齐/)
+  assert.equal(reordered.runs,undefined)
+})
+test('missing, truncated, ambiguous and structure-only excerpts never invent a precise change',()=>{
+  const pair={start:0,end:1,oldStart:0,oldEnd:1}
+  const p=(s:string)=>excerpt('P',[s])
+  assert.equal(changeDetails(pair,undefined,[p('新句子')]).reason,'未保留旧文')
+  for(const [a,b] of [
+    [p('旧'.repeat(220)),p('旧的文字')],
+    [p('标题'),excerpt('H2',['新标题'])],
+    [p('预算'),p('预算')],
+    [p('同一句。同一句。'),p('同一句。')],
+    [p('接力赛。'),p('大水坝。')],
+    [p('见附件。'),p('见附件。'.repeat(75))]
+  ]) {
+    const detail=changeDetails(pair,[a],[b])
+    assert.ok(detail.reason)
+    assert.equal(detail.runs,undefined)
+  }
+  assert.ok(changeDetails({...pair,end:2},[p('旧版')],[p('新版'),p('又一段')]).reason)
+  assert.ok(changeDetails({...pair,end:4,oldEnd:4},Array(4).fill(p('一')),Array(4).fill(p('二'))).reason)
+  assert.deepEqual(changeDetails({...pair,end:0},[p('删掉这句')],[]),{before:'删掉这句',after:''})
+  assert.equal(p('字'.repeat(209)+'🌷').text,'字'.repeat(209)+'…')
+  assert.equal(p('句末本来有省略号…').clipped,undefined)
 })

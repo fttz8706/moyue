@@ -109,7 +109,7 @@ export function panels(actions:{
         if(key==='rememberChanges') {
           box.id='remember-changes'
           box.disabled=!prefs.remember
-          row.title='需要记住阅读位置。仅限最近文档，关闭后清除对照。'
+          row.title='需要记住阅读位置。仅保存最近文档的段落特征和核对状态，不保留旧文摘录。关闭后清除对照。'
         }
         box.onchange = () => {
           prefs[key] = box.checked
@@ -127,7 +127,7 @@ export function panels(actions:{
         if(key==='rememberChanges') {
           const title=document.createElement('span')
           const hint=document.createElement('small')
-          hint.textContent='只记段落特征，关闭即清除'
+          hint.textContent='记录段落特征和进度，关闭即清除'
           title.append(label,hint)
           row.append(title,box)
         } else row.append(label,box)

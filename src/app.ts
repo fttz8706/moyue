@@ -15,7 +15,8 @@ import {relocated} from '../native/paths'
 import {nameOf} from './ui'
 import {columns} from './columns'
 import {homeScreen} from './home'
-import {clearPlaces,readingPosition,savedPlaces,type Place} from './places'
+import {clearPlaces,readingPosition,rememberPlace,rememberReference,savedPlaces,savedReference,type Place} from './places'
+import {textSource} from './text-index'
 import { library } from './library'
 import { annotations } from './marks'
 import {feedbackPanel} from './feedback'
@@ -67,7 +68,9 @@ let toastTimer = 0
 let opening = 0
 let composer:Composer|undefined,startingEditor=false
 let readerChanged=false
-const position=readingPosition(main,()=>page,()=>source?undefined:file?.path,()=>recent,toast)
+const position=readingPosition(main,()=>page,place=>{
+  if(!source && file?.path) rememberPlace(file.path,place,recent)
+},toast)
 
 const map = minimap(main)
 const marks = annotations(main,()=>article,()=>page!.indexed(),toast,()=>{workspace.save();home.refresh()},()=>updates.resume())
@@ -75,9 +78,16 @@ const review=changeReview(main,position,toc,()=>{
   if(find.visible()) find.close()
   marks.endLink()
 },()=>recent,toast)
+function markUpdatesStale(stale:boolean) {
+  if(file?.path) review.stale(file.path,stale)
+  home.refresh()
+}
 const updates=externalUpdates({
   current:()=>file, blocked:()=>!!composer || startingEditor || find.visible() || marks.linking(),
-  inspecting:review.active, unavailable:()=>toast('找不到文件或无法读取',true), changed:()=>feedback.changed(),
+  inspecting:review.active,
+  unavailable:()=>{markUpdatesStale(true);toast('找不到文件或无法读取',true)},
+  changed:()=>{markUpdatesStale(true);feedback.changed()},
+  verified:()=>markUpdatesStale(false),
   replace(next) {
     review.stop()
     const place=position.save()
@@ -109,6 +119,10 @@ const folders = folderPanel((path,right)=>right?compare(path):navigate(path),pat
     if(active) review.stop()
     const atHome=home.visible()
     if(active) position.save()
+    if(other===path) {
+      referencePosition.save()
+      referenceCleared=true
+    }
     recent=history
     clearPlaces(path,next)
     review.remove(path,next)
@@ -121,7 +135,7 @@ const folders = folderPanel((path,right)=>right?compare(path):navigate(path),pat
     const replacement=next || fallback
     pages=pages.map(p=>p.path===path?{path:replacement,place:next?p.place:undefined}:p)
     if(active) {
-      await navigate(replacement,cursor,!!next)
+      await navigate(replacement,{index:cursor,refresh:!!next})
       folders.markCurrent(replacement)
       if(atHome || !replacement) showHome()
     }
@@ -133,12 +147,13 @@ const folders = folderPanel((path,right)=>right?compare(path):navigate(path),pat
   })
 async function removeRecent(path?:string) {
   recent=await bridge.remove(path)
+  if(!path || other===path) referenceCleared=true
   clearPlaces(path)
   review.remove(path)
   home.refresh()
 }
 const home=homeScreen({
-  changes:review.count,
+  changes:review.notice,
   command,close:closeHome,canReturn:()=>Boolean(view),recent:()=>recent,remove:removeRecent,
   stars:workspace.stars,marks:marks.all,later:workspace.later,star:workspace.star,toggleLater:workspace.toggleLater,
   async restart(path) {
@@ -199,6 +214,7 @@ function showHome() {
   menu.close()
   if(view) {
     position.save()
+    referencePosition.save()
     if(find.visible()) find.close()
     leaveFocus()
   }
@@ -214,58 +230,74 @@ function closeHome() {
 }
 previews(()=>view)
 const right=$('#compare'), secondary=$('#secondary')
-let paired:DocumentView|undefined,other='',pairId=0
+const content=$('#secondary article')
+const reference={article:content,indexed:textSource(content)}
+let paired:DocumentView|undefined,other='',pairId=0,referenceCleared=false
+const referencePosition=readingPosition(secondary,()=>paired?reference:undefined,place=>{
+  if(other && !referenceCleared) rememberReference(other,place)
+},toast)
+function beforeLayout() {
+  position.beforeLayout()
+  referencePosition.beforeLayout()
+}
 function endSplit(){
   pairId++
+  position.beforeLayout()
+  referencePosition.save()
   paired?.dispose()
   paired=undefined
   other=''
-  secondary.firstElementChild!.replaceChildren()
+  referencePosition.restore({ratio:0})
+  content.replaceChildren()
   right.hidden=true
   document.body.classList.remove('split')
   $('header [data-action=split]').ariaPressed='false'
   localStorage.removeItem('compare')
 }
-async function compare(path:string,link?:string) {
+function referenceAnchor(href:string) {
+  const target=anchorTarget(paired,href)
+  if(href==='#') secondary.scrollTop=0
+  else if(target) {
+    expandTarget(target)
+    secondary.scrollTop+=target.getBoundingClientRect().top-secondary.getBoundingClientRect().top-30
+  } else return toast('未找到链接指向的章节')
+  referencePosition.save()
+}
+async function compare(path:string,link?:string,place?:Place) {
   if(!view) return navigate(path)
   const request=++pairId
   const data=link ? await bridge.peek(link,true,path) : await bridge.peek(path)
   if(request!==pairId) return
   if(!data) return toast('无法读取对照文档')
   closeHome()
+  leaveFocus()
+  referencePosition.save()
   paired?.dispose()
   other=path=data.path
+  referenceCleared=false
   localStorage.setItem('compare',path)
   workspace.save()
   $('#compare-name').textContent=data.name
   $('#compare-name').title=path
-  relayout(article,()=>{right.hidden=false;document.body.classList.add('split')})
+  position.beforeLayout()
+  if(right.hidden) relayout(article,()=>{right.hidden=false;document.body.classList.add('split')})
   $('header [data-action=split]').ariaPressed='true'
-  const content=secondary.firstElementChild as HTMLElement
   paired=renderDocument(content,data,false,toast)
   enhance(content,()=>{})
-  secondary.scrollTop=0
-  const hash=link?.split('#')[1]
-  if(hash) {
-    const snapshot=paired
-    void snapshot.loaded.then(()=>{
-      if(snapshot===paired) {
-        try {snapshot.anchors.get(decodeURIComponent(hash))?.scrollIntoView()} catch {toast('无效链接')}
-      }
-    })
-  }
+  const hash=link?.match(/#.*/)?.[0]
+  referencePosition.restore(hash?{ratio:0}:place??savedReference(path)??{ratio:0},true)
+  if(hash) referenceAnchor(hash)
   reveal(content,[{opacity:0,translate:'12px 0'},{opacity:1,translate:'none'}])
 }
 $('#compare-name').onclick=()=>workspace.show('quick',true)
 $('#swap').onclick=async()=>{
   if(!file.path) return toast('打开本地文件后可交换')
   review.stop()
-  const path=file.path,prev=main.scrollTop,next=secondary.scrollTop
-  await navigate(other)
-  if(file.path!==other) return
-  await compare(path)
-  await Promise.all([view?.loaded,paired?.loaded])
-  main.scrollTop=next;secondary.scrollTop=prev
+  const path=file.path,incoming=other,request=pairId
+  const prev=position.save(),next=referencePosition.save()
+  await navigate(incoming,{place:next})
+  if(request!==pairId || file.path!==incoming) return
+  await compare(path,undefined,prev)
 }
 secondary.onclick=e=>{
   const target=e.target as HTMLElement
@@ -273,9 +305,8 @@ secondary.onclick=e=>{
   if(a) {
     e.preventDefault()
     const href=a.getAttribute('href')||''
-    if(href.startsWith('#')) {
-      try{const to=paired?.anchors.get(decodeURIComponent(href.slice(1)));if(to){unfold(to);to.scrollIntoView()}}catch{toast('无效链接')}
-    } else if(/^https?:|^mailto:/i.test(href)) void bridge.external(href)
+    if(href.startsWith('#')) referenceAnchor(href)
+    else if(/^https?:|^mailto:/i.test(href)) void bridge.external(href)
     else if(href) void compare(other,href)
   } else if(target instanceof HTMLImageElement && target.naturalWidth) preview(target)
 }
@@ -294,8 +325,13 @@ function toast(text:string,reselect=false) {
 }
 
 const menu = panels({
-  command, file:() => file, source:()=>source, recent:()=>recent,beforeLayout:position.beforeLayout,
-  open:path => void navigate(path),remove:removeRecent,later:path=>workspace.later().includes(path),changed:()=>{review.settings();home.refresh()}
+  command, file:() => file, source:()=>source, recent:()=>recent,beforeLayout,
+  open:path => void navigate(path),remove:removeRecent,later:path=>workspace.later().includes(path),
+  changed(){
+    if(!prefs.remember) referenceCleared=true
+    review.settings()
+    home.refresh()
+  }
 })
 
 function updateNavigation() {
@@ -314,30 +350,36 @@ async function travel(to:number) {
   review.stop()
   const entry=pages[to]
   if(!entry) return
-  if(entry.path!==file.path || source) return navigate(entry.path,to)
+  if(entry.path!==file.path || source) return navigate(entry.path,{index:to})
   const place=entry.place
   pages[cursor].place=position.save()
   cursor=to
   updateNavigation()
   position.restore(place||{ratio:0})
 }
-function jump(el:HTMLElement, smooth = true) {
-  if(smooth) visit(file.path,position.save())
+function expandTarget(el:HTMLElement) {
   unfold(el)
   for (let p = el.parentElement?.closest('details'); p; p=p.parentElement?.closest('details')) p.open=true
+}
+function jump(el:HTMLElement, smooth = true) {
+  if(smooth) visit(file.path,position.save())
+  expandTarget(el)
   const top = el.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop
   main.scrollTo({top:el===view?.headings[0]?.element && top < 90 ? 0 : Math.max(0,top-30),
     behavior:smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth':'instant'})
 }
-function anchor(href:string, smooth = true) {
+function anchorTarget(view:DocumentView|undefined,href:string) {
   try {
-    if (href === '#') {if(smooth) visit(file.path,position.save());main.scrollTop=0;return}
     const key = decodeURIComponent(href.slice(1))
-    const target = view?.anchors.get(key) || view?.anchors.get(key.toLowerCase()) ||
+    return view?.anchors.get(key) || view?.anchors.get(key.toLowerCase()) ||
       view?.anchors.get(key.toLowerCase().replaceAll(' ','-'))
-    if (target) { jump(target,smooth);return }
   } catch { /* malformed URL */ }
-  toast('未找到链接指向的章节')
+}
+function anchor(href:string, smooth = true) {
+  if (href === '#') {if(smooth) visit(file.path,position.save());main.scrollTop=0;return}
+  const target=anchorTarget(view,href)
+  if(target) jump(target,smooth)
+  else toast('未找到链接指向的章节')
 }
 function draw(place:Place|number,hash='',refresh=false,edit?:OwnEdit) {
   const point=typeof place==='number'?{ratio:place}:place
@@ -383,8 +425,8 @@ function draw(place:Place|number,hash='',refresh=false,edit?:OwnEdit) {
 }
 
 const normalized=(text:string)=>text.replace(/\r\n?/g,'\n')
-async function navigate(target:string | OpenRequest | File, index?:number, refresh = false, hash='',
-    written?:{text:string,clean:boolean}) {
+type Destination={index?:number,refresh?:boolean,hash?:string,place?:Place,written?:{text:string,clean:boolean}}
+async function navigate(target:string | OpenRequest | File,{index,refresh=false,hash='',written,place}:Destination={}) {
   if(startingEditor || composer && (refresh || !await composer.finish())) return
   const request:OpenRequest | File = typeof target === 'string'
     ? (target ? {kind:'path',path:target} : {kind:'guide'}) : target
@@ -392,6 +434,10 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
   const result = await (request instanceof File ? bridge.drop(request) : bridge.open(request))
   if (id !== opening || !result) return
   if ('error' in result) {
+    if(!(request instanceof File) && request.kind==='path') {
+      review.stale(request.path)
+      home.refresh()
+    }
     if (!file) showHome()
     toast(result.error,true)
     return
@@ -427,7 +473,7 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
   const saved=refresh ? previous : index!==undefined ? pages[index]?.place :
     file.path && prefs.remember && !hash ? savedPlaces()[file.path] : undefined
   const own=written && normalized(file.text)===written.text ? (written.clean?'clean':'mixed'):undefined
-  draw(saved||0,hash,refresh,own)
+  draw(place??saved??0,hash,refresh,own)
   if(own && review.count(file.path)) toast('本轮更新也包含你保存的修改')
   if(refresh) home.refresh()
   if (!refresh) enterPage(article)
@@ -471,10 +517,10 @@ async function write(request:EditRequest) {
             const refresh=path===file?.path && !home.visible()
             if(refresh) source=false
             const saved=written!==undefined && path===session.path?{text:written,clean}:undefined
-            await navigate(path,refresh?cursor:undefined,refresh,'',saved)
+            await navigate(path,{index:refresh?cursor:undefined,refresh,written:saved})
             if(path!==session.path && file?.path===path) folders.showCreated(path)
             if(other===path && !right.hidden) await compare(path)
-          } else if(refreshReader) await navigate(refreshReader,cursor,true)
+          } else if(refreshReader) await navigate(refreshReader,{index:cursor,refresh:true})
           if(home.visible()) $('#home').focus({preventScroll:true})
           else main.focus({preventScroll:true})
         }
@@ -493,7 +539,8 @@ async function write(request:EditRequest) {
 const setFocusTools=focusTools(main)
 function focus(on:boolean) {
   if(on) review.stop()
-  position.beforeLayout()
+  if(on) referencePosition.save()
+  beforeLayout()
   relayout(article,()=>document.body.classList.toggle('focused',on))
   main.focus({preventScroll:true})
   setFocusTools(on)
@@ -571,13 +618,14 @@ async function command(cmd:Command) {
     case 'source': review.stop();source=!source; draw(position.ratio());break
     case 'sidebar':
       leaveFocus()
+      beforeLayout()
       prefs.sidebar=!prefs.sidebar
       relayout(article,style)
       break
     case 'focus': focus(!document.body.classList.contains('focused'));break
     case 'find': case 'prev': case 'next': find.command(cmd);break
     case 'resetSize':case 'larger':case 'smaller':
-      position.beforeLayout()
+      beforeLayout()
       toast('字号 '+changeSize(cmd==='resetSize'?0:cmd==='larger'?1:-1)+' px')
       break
     case 'top': main.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}); break
@@ -611,7 +659,7 @@ main.addEventListener('click',async e => {
     if (!await bridge.external(href)) toast('无法打开此链接')
   } else {
     const offset = href.indexOf('#')
-    await navigate({kind:'link',path:href},undefined,false,offset>=0?href.slice(offset):'')
+    await navigate({kind:'link',path:href},{hash:offset>=0?href.slice(offset):''})
   }
 })
 main.onauxclick = e => e.preventDefault()
@@ -679,19 +727,21 @@ document.addEventListener('keydown',e => {
   }
 })
 let wheel=0,zoom=0,reset=0
-main.addEventListener('wheel',e=>{
-  if(!prefs.gestures) return
+function gesture(e:WheelEvent) {
+  if(!prefs.gestures || e.currentTarget===secondary && !e.ctrlKey && !e.metaKey) return
   clearTimeout(reset)
   reset=window.setTimeout(()=>{wheel=zoom=0},230)
   if(e.ctrlKey || e.metaKey){
     e.preventDefault()
     zoom+=e.deltaY
-    if(Math.abs(zoom)>7){position.beforeLayout();changeSize(zoom<0?1:-1);zoom=0}
+    if(Math.abs(zoom)>7){beforeLayout();changeSize(zoom<0?1:-1);zoom=0}
   } else if(Math.abs(e.deltaX)>Math.abs(e.deltaY)*2 && !(e.target as Element).closest('.table-scroll,pre,.katex-block')) {
     wheel+=e.deltaX
     if(Math.abs(wheel)>125){void command(wheel<0?'back':'forward');wheel=NaN}
   }
-},{passive:false})
+}
+main.addEventListener('wheel',gesture,{passive:false})
+secondary.addEventListener('wheel',gesture,{passive:false})
 const drop = $('#drop')
 document.addEventListener('dragover',e => {
   if(composer || startingEditor) {

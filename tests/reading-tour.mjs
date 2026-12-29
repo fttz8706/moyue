@@ -57,6 +57,7 @@ try {
     const updates=p.getByRole('group',{name:'文档更新'})
     const entry=updates.getByRole('button',{name:'自首次打开后 · 3 处更新',exact:true})
     await entry.waitFor({state:'visible'})
+    assert.equal(await entry.getAttribute('aria-description'),'从头核对')
     assert.ok(Math.abs((await height(target))-orig)<33)
     await screen('02-读到一半收到更新')
     await entry.press('Enter')

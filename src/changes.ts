@@ -6,7 +6,8 @@ import type {outline as buildOutline} from './outline'
 import type {readingPosition,Place} from './places'
 import type {DocumentView} from './render'
 import type {Blocks} from './document-blocks'
-import {typeOfChange,type Change} from './block-diff'
+import {findReviewPoint,typeOfChange,type Change} from './block-diff'
+import {changeDetails} from './excerpt-diff'
 import {changeHistory,type OwnEdit,type Baseline} from './change-history'
 
 type OpenPage={path:string,article:HTMLElement,view:DocumentView,blocks:Blocks}
@@ -39,7 +40,7 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     persist(true)
   }
   let page:OpenPage|undefined,comparison:Comparison|undefined
-  let departure:Departure|undefined,current=0
+  let departure:Departure|undefined,current=0,resumeIndex=-1
   let undo:(()=>void)|undefined,timer=0
 
   const bar=el('div')
@@ -51,6 +52,8 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
   const entry=el('button','','change-entry')
   entry.ariaLive='polite'
   entry.onclick=()=>go(0)
+  const resume=el('button','继续核对','change-resume')
+  resume.onclick=continueReview
   const status=el('span','','change-status')
   status.role='status'
   const earlier=control('ChevronLeft','上一处',()=>go(current-1))
@@ -75,7 +78,7 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     refresh()
     entry.focus({preventScroll:true})
   }
-  bar.append(entry,status,earlier,later,old,back,done,more,revert)
+  bar.append(entry,resume,status,earlier,later,old,back,done,more,revert)
 
   const menu=el('div','','floating')
   menu.id='change-details'
@@ -91,6 +94,7 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     menu.ariaLabel=button.title
     button.ariaExpanded='true'
     menu.showPopover()
+    menu.scrollTop=0
     const rect=button.getBoundingClientRect()
     menu.style.left=Math.max(10,Math.min(innerWidth-menu.offsetWidth-10,rect.right-menu.offsetWidth))+'px'
     menu.style.bottom=innerHeight-rect.top+8+'px'
@@ -118,6 +122,17 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
   function options() {
     if(!comparison) return
     menu.replaceChildren(el('small',reason()))
+    if(!departure && comparison.baseline.point) {
+      const again=el('button','继续核对')
+      again.title=resume.title
+      again.onclick=continueReview
+      menu.append(again)
+    }
+    if(comparison.changes?.length) {
+      const first=el('button','从头核对')
+      first.onclick=()=>go(0)
+      menu.append(first)
+    }
     const confirmAll=el('button','本轮已看完')
     confirmAll.prepend(icon('Check',15))
     confirmAll.onclick=confirm
@@ -126,15 +141,35 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
   }
   function previous() {
     const change=comparison?.changes?.[current]
-    if(!departure || !change) return
-    const samples=comparison!.baseline.snapshot.excerpts
-    const quotes=samples?.slice(change.oldStart,Math.min(change.oldEnd,change.oldStart+3)).filter(Boolean)
-    const head=el('div',typeOfChange(change)==='删除'?'删去的内容':'修改前的内容')
+    if(!departure || !change || !page) return
+    const detail=changeDetails(change,comparison!.baseline.snapshot.excerpts,page.blocks.snapshot.excerpts)
+    const deleted=typeOfChange(change)==='删除'
+    const head=el('div',deleted?'删去的内容':'改动对照')
     head.append(control('X','关闭摘录',()=>{closeMenu();old.focus()},14))
     menu.replaceChildren(head)
-    if(quotes?.length) {
-      menu.append(el('p',quotes.join('\n\n')),el('small','本次打开期间的短摘录'))
-    } else menu.append(el('p','未保留旧文'))
+    if(detail.reason) menu.append(el('small',detail.reason,'change-note'))
+    else if(detail.runs) {
+      const edits=detail.runs.filter(r=>r.before!==r.after)
+      const {before,after}=edits[0]
+      const describe=!before?'新增「'+after+'」':!after?'删去「'+before+'」':'「'+before+'」改为「'+after+'」'
+      const brief=edits.length===1 && describe.length<=42 && (before+after).trim()
+      menu.append(el('small',brief?describe:'删除线表示删去，下划线表示新增','change-note'))
+    }
+    function show(side:'before'|'after') {
+      if(!detail[side]) return
+      const first=side==='before'
+      const box=el('section','','change-sample')
+      const text=el('p')
+      if(detail.runs) {
+        for(const run of detail.runs) {
+          if(run[side]) text.append(run.before===run.after?run[side]:el(first?'del':'ins',run[side]))
+        }
+      } else text.textContent=detail[side]
+      box.append(el('strong',first?(deleted?'删除前':'改前'):'改后'),text)
+      menu.append(box)
+    }
+    show('before')
+    show('after')
     pop(old)
   }
   function resetUndo() {
@@ -149,6 +184,9 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     bar.hidden=!undo && !updated
     bar.dataset.reviewing=String(active)
     entry.hidden=active || !updated
+    resume.hidden=active || !comparison?.baseline.point
+    resume.title='继续核对 · '+(resumeIndex<0?'位置已变化，将从第一处开始':'第 '+(resumeIndex+1)+' 处')
+    resume.ariaLabel=resume.title
     back.hidden=done.hidden=!active
     more.hidden=!updated
     revert.hidden=!undo || active
@@ -157,10 +195,11 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     later.disabled=current+1>=(changes?.length??0)
     old.hidden=!active || !change || change.oldStart===change.oldEnd
     old.textContent=change?.start===change?.end?'删除前':'改前'
-    old.title='查看本轮对照中的旧文短摘录'
+    old.title=change?.start===change?.end?'查看删除前的摘录':'查看修改前后的文字对照'
     entry.textContent=changes?changes.length+' 处更新':'文档大幅更新'
-    entry.title=reason()+' · '+entry.textContent
-    entry.ariaLabel=entry.title
+    entry.ariaLabel=reason()+' · '+entry.textContent
+    entry.ariaDescription=changes?.length?'从头核对':null
+    entry.title=entry.ariaLabel+(entry.ariaDescription?' · '+entry.ariaDescription:'')
     status.hidden=!active && (!undo || updated)
     status.title=reason()
     if(undo && !active) status.textContent='本轮已看完'
@@ -192,6 +231,11 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
       for(let i=start;i<end;i++) target(i).dataset.change=kind
     }
   }
+  function continueReview() {
+    const missing=resumeIndex<0
+    go(missing?0:resumeIndex)
+    if(missing) toast('上次核对的位置已变化，已从第一处开始')
+  }
   function go(index:number) {
     if(!page || !comparison || index<0) return
     const {article,blocks,view}=page
@@ -207,6 +251,9 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     current=index
     clearHighlight()
     if(changes) {
+      history.visit(comparison.baseline,changes[index],blocks.snapshot)
+      resumeIndex=index
+      persist()
       const {start,end}=changes[index]
       const last=blocks.targets.length-1
       const atEnd=start>last
@@ -238,7 +285,7 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     position.save()
     render()
     outline.review(changes?index:undefined)
-    if(!bar.contains(document.activeElement) || document.activeElement?.matches(':disabled')) {
+    if(!bar.contains(document.activeElement) || document.activeElement?.matches(':disabled,[hidden]')) {
       const button=later.hidden || later.disabled ? back : later
       button.focus({preventScroll:true})
     }
@@ -274,7 +321,10 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
   function refresh(edit?:OwnEdit) {
     const markers=new Map<HTMLElement,number[]>()
     comparison=page?history.compare(page.path,page.blocks.snapshot,edit):undefined
+    resumeIndex=-1
     if(page && comparison?.changes?.length) {
+      const point=comparison.baseline.point
+      if(point) resumeIndex=findReviewPoint(point,comparison.changes,page.blocks.snapshot)
       const {keys}=page.blocks.snapshot
       let heading:HTMLElement|undefined,block=0
       for(const [i,{start,end}] of comparison.changes.entries()) {
@@ -307,7 +357,13 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
       refresh()
     } else persist()
   }
-  return {restore,settings:()=>persist(true),set,remove,stop,highlight,count:history.count,active:()=>!!departure,
+  return {restore,set,remove,stop,highlight,count:history.count,active:()=>!!departure,
+    notice:(path:string)=>recent().includes(path)?history.notice(path):'',
+    stale:history.stale,
+    settings(){
+      if(!saving()) history.forgetRestored()
+      persist(true)
+    },
     rename(move:(p:string)=>string){
       if(page && move(page.path)!==page.path) {
         page.path=move(page.path)
