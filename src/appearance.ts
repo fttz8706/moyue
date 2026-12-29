@@ -10,6 +10,7 @@ export function readSettings():typeof defaults {
   catch {return {...defaults}}
 }
 
+export const hasPreferences=localStorage.getItem('settings')!==null
 export const prefs = readSettings()
 const root = document.documentElement
 const system = matchMedia('(prefers-color-scheme: dark)')
@@ -51,7 +52,7 @@ export function appearance(menu:HTMLElement) {
       <button data-space="1.6">紧凑</button><button data-space="1.9">适中</button><button data-space="2.2">宽松</button>
     </span></label>
     <label>页宽<span class="segments">
-      <button data-width="660">窄</button><button data-width="800">标准</button><button data-width="980">宽</button>
+      <button data-width="660">窄</button><button data-width="720">适中</button><button data-width="800">标准</button><button data-width="980">宽</button>
     </span></label>`
   function refresh() {
     menu.querySelector('[data-size-delta="0"]')!.textContent = prefs.size+' px'

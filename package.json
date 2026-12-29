@@ -3,17 +3,18 @@
   "productName": "墨阅",
   "version": "2.4.3",
   "private": true,
-  "description": "为 macOS 设计的本地 Markdown 阅读与编辑工具",
+  "description": "为 macOS 设计的本地 Markdown 阅读器",
   "author": "Moyue",
   "main": "dist/native/main.cjs",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build && node scripts/native.mjs",
     "start": "npm run build && electron .",
-    "test": "npm run build && node --import tsx --test tests/*.test.ts && node tests/desktop.mjs && node tests/folders.mjs && node tests/workspace.mjs && node tests/tabs.mjs && node tests/reading.mjs && node tests/scale.mjs && node tests/shelf.mjs && npm run test:editor && node tests/quicklook.mjs",
+    "test": "npm run build && node --import tsx --test tests/*.test.ts && node tests/desktop.mjs && node tests/folders.mjs && node tests/workspace.mjs && node tests/tabs.mjs && node tests/reading.mjs && node tests/continuity.mjs && node tests/scale.mjs && node tests/shelf.mjs && npm run test:editor && node tests/quicklook.mjs",
     "test:editor": "node tests/document.mjs && node tests/editor.mjs && node tests/editor-input.mjs && node tests/editor-recovery.mjs && node tests/editor-flow.mjs",
     "package": "npm run build && node scripts/package.mjs",
-    "benchmark": "npm run build && node scripts/benchmark.mjs"
+    "benchmark": "npm run build && node scripts/benchmark.mjs",
+    "benchmark:reading": "npm run build && node scripts/reading-benchmark.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",

@@ -14,7 +14,7 @@ const newer='# 需要保护的笔记\n\n这是新的版本。\n'
 const original='# 标题\n\n原文\n'
 const read=path=>readFile(path,'utf8')
 const closeWindow=()=>f.app.evaluate(({BrowserWindow})=>{BrowserWindow.getAllWindows()[0].close()})
-const edit=async()=>{await click('header [data-action=edit]');await see(editor)}
+const edit=async()=>{await shortcut('e');await see(editor)}
 const checkpoint=async value=>{
   await expectText('.edit-hint','本机草稿已更新')
   assert.equal(JSON.parse(await read(draft)).text,value)

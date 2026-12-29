@@ -94,25 +94,7 @@
 @media(max-height:570px){.home-cover{min-height:158px;padding-block:15px}.home-blank{padding:11px 0}}
 @media print{#home{display:none!important}}
 
-/* Entry points for writing. Keep traffic lights and file titles clear. */
-header .right [data-action=edit]{width:auto;padding:0 9px;gap:6px;font-size:13px;color:var(--accent);background:var(--subtle);font-weight:550}
-header .right [data-action=edit]:hover{background:var(--selected);color:var(--accent)}
-#sidebar .nav .launch button{font-size:12.5px;gap:5px;padding:0 2px}
-#sidebar .nav .launch [data-action=folder]{flex:1.18}
-.tree-row .new-in-folder{position:absolute;right:4px;width:21px;height:22px;color:var(--secondary)}
-.tree-root .new-in-folder{right:46px}
-/* Mouse clicks leave DOM focus behind. Only keyboard focus should keep actions visible. */
-.tree-row :is(.new-in-folder,.folder-star,.close-folder){opacity:0;pointer-events:none}
-.tree-row:is(:hover,:has(:focus-visible)) :is(.new-in-folder,.folder-star,.close-folder){opacity:1;pointer-events:auto}
-.tree-row:is(:hover,:has(:focus-visible)) .tree-folder{padding-right:27px}
-.tree-root:is(:hover,:has(:focus-visible)) .tree-folder{padding-right:68px}
-body.writing #app{visibility:hidden}
-@media(max-width:930px){
-  header .right [data-action=edit]{padding:0;width:30px}
-  header .right [data-action=edit] span{display:none}
-}
 @container (max-width:550px){
   #home-return:not([hidden])+time{margin-right:auto;font-size:0;width:0;border:0;padding:0}
   .home-top{gap:3px}
 }
-@media(max-width:870px){#sidebar .nav .launch button{gap:3px;font-size:12px}}

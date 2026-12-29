@@ -7,6 +7,8 @@ import './annotations.css'
 import './shelf.css'
 import './home.css'
 import './columns.css'
+import './updates.css'
+import {externalUpdates} from './reload'
 import {relocated} from '../native/paths'
 import {nameOf} from './ui'
 import {columns} from './columns'
@@ -14,11 +16,11 @@ import {homeScreen} from './home'
 import {clearPlaces,readingPosition,savedPlaces,type Place} from './places'
 import { library } from './library'
 import { annotations } from './marks'
-import { enhance,unfold,previews,minimap } from './reading'
+import { enhance,unfold,previews,minimap,rememberFolds } from './reading'
 import { standalone } from './export'
 import {initMotion,relayout,reveal,enterPage} from './motion'
 import { mountIcons } from './icons'
-import { changeSize, prefs, style } from './appearance'
+import { changeSize, prefs, style, hasPreferences } from './appearance'
 import { panels } from './panels'
 import { renderDocument, type DocumentView } from './render'
 import { initFind } from './find'
@@ -53,16 +55,26 @@ let file: DocumentData
 let view: DocumentView | undefined
 let recent:string[] = []
 let source = false
-let pages:string[] = []
+let pages:{path:string,place?:Place}[] = []
 let cursor = -1
 let toastTimer = 0
 let opening = 0
 let composer:Composer|undefined,startingEditor=false
 let readerChanged=false
-const position=readingPosition(main,()=>page,()=>source?undefined:file?.path,()=>recent)
+const position=readingPosition(main,()=>page,()=>source?undefined:file?.path,()=>recent,toast)
 
 const map = minimap(main)
 const marks = annotations(main,()=>article,()=>page!.indexed(),toast,()=>{workspace.save();home.refresh()})
+const updates=externalUpdates({
+  current:()=>file, blocked:()=>!!composer || startingEditor || find.visible(),
+  inspecting:()=>false, unavailable:()=>toast('找不到文件或无法读取',true), changed:()=>{},
+  replace(next) {
+    const place=position.save()
+    file=next
+    draw(place||0,'',true)
+    home.refresh()
+  }
+})
 const workspace = library({
   open:path=>navigate(path),compare,toast,forget:deck.forget,marks:marks.all,jump:marks.jump,edit:marks.edit,
   scopes:()=>folders.scopes(),onChange:()=>home.refresh(),empty:closeReader,
@@ -89,7 +101,7 @@ const folders = folderPanel((path,right)=>right?compare(path):navigate(path),pat
     }
     const fallback=workspace.changePath(path,next)
     const replacement=next || fallback
-    pages=pages.map(p=>p===path?replacement:p)
+    pages=pages.map(p=>p.path===path?{path:replacement,place:next?p.place:undefined}:p)
     if(active) {
       await navigate(replacement,cursor,!!next)
       folders.markCurrent(replacement)
@@ -120,9 +132,18 @@ const home=homeScreen({
 })
 function updateFilename() {
   const focusTitle=$('#focus-title')
-  focusTitle.textContent=$('#filename span').textContent=file.name
+  focusTitle.textContent=file.name
+  const label=$('#filename span')
+  const chars=Array.from(file.name)
+  if(chars.length>14) {
+    const parts=[chars.slice(0,-7),chars.slice(-7)].map(part=>{
+      const bdi=document.createElement('bdi')
+      bdi.textContent=part.join('')
+      return bdi
+    })
+    label.replaceChildren(...parts)
+  } else label.textContent=file.name
   focusTitle.title=$('#filename').title=file.path || (file.name ? '快速入门' : '')
-  $('header [data-action=edit]').hidden=!file.path || /\.txt$/i.test(file.path)
 }
 function closeReader() {
   opening++
@@ -130,6 +151,7 @@ function closeReader() {
   if(find.visible()) find.close()
   if(document.body.classList.contains('focused')) focus(false)
   endSplit()
+  updates.cancel()
   bridge.closeDocument()
   deck.clear()
   page=view=undefined
@@ -231,12 +253,18 @@ secondary.onclick=e=>{
     else if(href) void compare(other,href)
   } else if(target instanceof HTMLImageElement && target.naturalWidth) preview(target)
 }
-function toast(text:string) {
+function toast(text:string,reselect=false) {
   const el = $('#toast')
   clearTimeout(toastTimer)
   el.textContent = text
+  if(reselect) {
+    const button=document.createElement('button')
+    button.textContent='重新选择'
+    button.onclick=()=>{toast('');void command('open')}
+    el.append(button)
+  }
   el.hidden = !text
-  toastTimer = window.setTimeout(() => el.hidden=true,2600)
+  toastTimer = window.setTimeout(() => el.hidden=true,reselect?8000:2600)
 }
 
 const menu = panels({
@@ -244,7 +272,30 @@ const menu = panels({
   open:path => void navigate(path),remove:removeRecent,later:path=>workspace.later().includes(path),changed:home.refresh
 })
 
+function updateNavigation() {
+  $<HTMLButtonElement>('[data-action=back]').disabled = cursor<=0
+  $<HTMLButtonElement>('[data-action=forward]').disabled = cursor>=pages.length-1
+}
+// A destination within the same file needs its own return point. Ordinary
+// scrolling updates the current visit and never grows the history stack.
+function visit(path:string,departure?:Place) {
+  if(pages[cursor]) pages[cursor].place=departure
+  pages=pages.slice(0,cursor+1).concat({path}).slice(-100)
+  cursor=pages.length-1
+  updateNavigation()
+}
+async function travel(to:number) {
+  const entry=pages[to]
+  if(!entry) return
+  if(entry.path!==file.path || source) return navigate(entry.path,to)
+  const place=entry.place
+  pages[cursor].place=position.save()
+  cursor=to
+  updateNavigation()
+  position.restore(place||{ratio:0})
+}
 function jump(el:HTMLElement, smooth = true) {
+  if(smooth) visit(file.path,position.save())
   unfold(el)
   for (let p = el.parentElement?.closest('details'); p; p=p.parentElement?.closest('details')) p.open=true
   const top = el.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop
@@ -253,7 +304,7 @@ function jump(el:HTMLElement, smooth = true) {
 }
 function anchor(href:string, smooth = true) {
   try {
-    if (href === '#') {main.scrollTop=0;return}
+    if (href === '#') {if(smooth) visit(file.path,position.save());main.scrollTop=0;return}
     const key = decodeURIComponent(href.slice(1))
     const target = view?.anchors.get(key) || view?.anchors.get(key.toLowerCase()) ||
       view?.anchors.get(key.toLowerCase().replaceAll(' ','-'))
@@ -263,6 +314,7 @@ function anchor(href:string, smooth = true) {
 }
 function draw(place:Place|number,hash='',refresh=false) {
   const point=typeof place==='number'?{ratio:place}:place
+  const folds=refresh && view?rememberFolds(article,view.headings):undefined
   if(!refresh) document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
   workspace.activate(file.path)
   try {page=deck.show(file,source,refresh)}
@@ -273,15 +325,15 @@ function draw(place:Place|number,hash='',refresh=false) {
   }
   article=page.article
   const current=view=page.view
+  folds?.(article,current.headings)
   marks.set(file.path,!source)
   updateFilename()
   $('#count').textContent = view.words.toLocaleString('zh-CN')+' 字'
   $('#time').textContent = '约 '+Math.max(1,Math.ceil(view.words/350))+' 分钟'
-  $<HTMLButtonElement>('[data-action=back]').disabled = cursor<=0
-  $<HTMLButtonElement>('[data-action=forward]').disabled = cursor>=pages.length-1
+  updateNavigation()
   $('[data-menu=more]').classList.toggle('code-mode',source)
-  position.restore(point)
-  toc.set(article,view.headings,source || /\.txt$/i.test(file.name),jump)
+  position.restore(point,!!file.path && !source && !hash)
+  toc.set(article,view.headings,source || /\.txt$/i.test(file.name),jump,refresh)
   map.set(article)
   if (find.visible()) find.search()
   const initial = main.scrollTop
@@ -304,7 +356,7 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
   if (id !== opening || !result) return
   if ('error' in result) {
     if (!file) showHome()
-    toast(result.error)
+    toast(result.error,true)
     return
   }
   if ('folders' in result) {
@@ -325,16 +377,17 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
     find.close()
     source = false
   }
+  updates.cancel()
   file = result.file
   if (!file.path) file.text = guide
   recent = result.recent
   if (!refresh) folders.markCurrent(file.path)
-  if (index !== undefined) cursor = index
-  else if (pages[cursor] !== file.path) {
-    pages = pages.slice(0,cursor+1).concat(file.path).slice(-100)
-    cursor = pages.length-1
-  }
-  const saved=refresh ? previous : file.path && prefs.remember && !hash ? savedPlaces()[file.path] : undefined
+  if(index!==undefined) {
+    if(!refresh && pages[cursor]) pages[cursor].place=previous
+    cursor=index
+  } else if(pages[cursor]?.path!==file.path || hash) visit(file.path,previous)
+  const saved=refresh ? previous : index!==undefined ? pages[index]?.place :
+    file.path && prefs.remember && !hash ? savedPlaces()[file.path] : undefined
   draw(saved||0,hash,refresh)
   if(refresh) home.refresh()
   if (!refresh) enterPage(article)
@@ -387,7 +440,7 @@ async function write(request:EditRequest) {
       throw error
     }
   } catch {toast('无法启动编辑器，文档未改动，请重新打开墨阅')}
-  finally {startingEditor=false}
+  finally {startingEditor=false;updates.resume()}
 }
 
 function focus(on:boolean) {
@@ -437,7 +490,7 @@ async function command(cmd:Command) {
       else relayout(article,endSplit)
       break
     case 'closeTab': if(!$('#tabs').childElementCount) closeReader();else await workspace.close();break
-    case 'editor':menu.show('editor');break
+    case 'editor':case 'export':menu.show(cmd);break
     case 'VSCode':case 'TextEdit':case 'Cursor':case 'Typora':
       if(!await bridge.editor(cmd)) toast('无法打开，请检查是否已安装该编辑器')
       break
@@ -458,9 +511,9 @@ async function command(cmd:Command) {
     case 'folder': await navigate({kind:'folder'}); break
     case 'open': await navigate({kind:'picker'}); break
     case 'guide': await navigate('');break
-    case 'reload': if (file.path) await navigate(file.path,cursor,true); break
-    case 'back': if (cursor>0) await navigate(pages[cursor-1],cursor-1); break
-    case 'forward': if (cursor+1<pages.length) await navigate(pages[cursor+1],cursor+1); break
+    case 'reload': if (file.path) await updates.reload(); break
+    case 'back': await travel(cursor-1); break
+    case 'forward': await travel(cursor+1); break
     case 'source': source=!source; draw(position.ratio());break
     case 'sidebar':
       if (document.body.classList.contains('focused')) focus(false)
@@ -473,7 +526,7 @@ async function command(cmd:Command) {
       changeSize(cmd==='resetSize'?0:cmd==='larger'?1:-1)
       toast('字号 '+prefs.size+' px')
       break
-    case 'top': main.scrollTo({top:0,behavior:'smooth'}); break
+    case 'top': main.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}); break
     case 'reveal': if (file.path) bridge.reveal();break
     case 'copyPath': bridge.write(file.path); toast('路径已复制');break
     case 'copyText': bridge.write(file.text); toast('原文已复制');break
@@ -536,8 +589,8 @@ document.addEventListener('keydown',e => {
   if(secondary.contains(e.target as Node) && !e.metaKey && !e.ctrlKey && e.key!=='Escape') return
   if (e.key === 'Escape') {
     if (menu.visible()) menu.close()
-    else if(home.visible()) closeHome()
     else if (find.visible()) find.close()
+    else if(home.visible()) closeHome()
     else if(document.body.classList.contains('focused')) focus(false)
     else if(!right.hidden) relayout(article,endSplit)
   }
@@ -608,7 +661,7 @@ document.addEventListener('drop',async e => {
 function renamed(path:string,next:string,history:string[]) {
   const move=relocated(path,next)
   recent=history
-  pages=pages.map(move)
+  for(const visit of pages) visit.path=move(visit.path)
   clearPlaces(path,next)
   marks.rename(path,next)
   if(file?.path && move(file.path)!==file.path) {
@@ -639,12 +692,16 @@ bridge.onAction(action => {
       if(file?.path===action.changed) readerChanged=true
       void composer.changed(action.changed)
     }
-    else if (file?.path === action.changed && prefs.refresh) void navigate(file.path,cursor,true)
+    else if (file?.path === action.changed) updates.changed()
   } else if (file || home.visible()) void command(action.command)
   else queued = action.command
 })
 folders.restore().then(()=>bridge.start(prefs.restore)).then(async start => {
   recent=start.recent
+  if(!hasPreferences && start.explicit && !folders.scopes().length) {
+    prefs.sidebar=false
+    style()
+  }
   if(start.path===null || !start.explicit && localStorage.getItem('moyue.home')==='1') showHome()
   else await navigate(start.path)
   const pair=localStorage.getItem('compare')

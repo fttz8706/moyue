@@ -2,22 +2,57 @@ import { $,el,control,pop } from './ui'
 import {reveal} from './motion'
 import {prefs} from './appearance'
 import {sectionAt} from './outline'
-import type {DocumentView} from './render'
+import type {DocumentView, Heading} from './render'
+
+const levelOf=(node:Element)=>/^H[1-6]$/.test(node.tagName)?Number(node.tagName[1]):7
 
 function syncSections(article:HTMLElement) {
   let level=7
   for(const child of article.children) {
     if(!(child instanceof HTMLElement)) continue
-    const h=/^H[1-6]$/.test(child.tagName)?Number(child.tagName[1]):7
+    const h=levelOf(child)
     if(h<7 && h<=level) level=7
     child.classList.toggle('folded',level<7)
     if(level===7 && child.querySelector(':scope > .section-toggle[aria-expanded=false]')) level=h
   }
 }
+// Remember only presentation state. Heading slugs survive inserted paragraphs.
+// For code and disclosures, key by content rather than a fragile child index.
+export function rememberFolds(article:HTMLElement,headings:Heading[]) {
+  const collapsed=new Set(headings.filter(h=>h.element.firstElementChild?.ariaExpanded==='false').map(h=>h.slug))
+  const code=new Set(Array.from(article.querySelectorAll('pre.closed code'),c=>c.textContent))
+  const summary=(d:HTMLDetailsElement)=>d.querySelector('summary')?.textContent
+  const open=new Map(Array.from(article.querySelectorAll('details'),d=>[summary(d),d.open]))
+  return (target=article,sections=headings)=>{
+    let changed=false
+    for(const {element,slug} of sections) {
+      const toggle=element.firstElementChild
+      if(!toggle?.classList.contains('section-toggle')) continue
+      const expanded=String(!collapsed.has(slug))
+      if(toggle.ariaExpanded!==expanded) {toggle.ariaExpanded=expanded;changed=true}
+    }
+    if(changed) syncSections(target)
+    for(const pre of target.querySelectorAll('pre:has(.fold-code)')) {
+      const closed=code.has(pre.querySelector('code')?.textContent??'')
+      pre.classList.toggle('closed',closed)
+      pre.querySelector('.fold-code')!.ariaPressed=String(closed)
+    }
+    for(const d of target.querySelectorAll('details')) d.open=open.get(summary(d))??d.open
+  }
+}
+
 export function unfold(el:HTMLElement) {
   const article=el.closest('article')
   if(el.closest('.folded') && article) {
-    for(const b of article.querySelectorAll<HTMLElement>('.section-toggle[aria-expanded=false]')) b.ariaExpanded='true'
+    let block:Element=el
+    while(block.parentElement && block.parentElement!==article) block=block.parentElement
+    let depth=levelOf(block)
+    for(let prev=block.previousElementSibling;prev && depth>1;prev=prev.previousElementSibling) {
+      if(levelOf(prev)>=depth) continue
+      depth=levelOf(prev)
+      const toggle=prev.querySelector(':scope > .section-toggle')
+      if(toggle) toggle.ariaExpanded='true'
+    }
     syncSections(article)
   }
   for(let d=el.closest('details'); d; d=d.parentElement?.closest('details') ?? null) d.open=true

@@ -3,7 +3,7 @@ import {prefs} from './appearance'
 import {read} from './ui'
 import type {Paragraph, TextIndex} from './text-index'
 
-export type Place={ratio:number,anchor?:Paragraph,inset?:number,updated?:number}
+export type Place={ratio:number,anchor?:Paragraph,nearby?:Paragraph[],inset?:number,updated?:number}
 const key='moyue.places'
 const bounded=(x:number)=>Number.isFinite(x)?Math.max(0,Math.min(1,x)):0
 
@@ -33,13 +33,13 @@ export function clearPlaces(path?:string,next?:string) {
 }
 
 type Page={article:HTMLElement,indexed:()=>TextIndex}
-export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,savePath:()=>string|undefined,recent:()=>string[]) {
+export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,savePath:()=>string|undefined,recent:()=>string[],toast:(message:string)=>void) {
   let timer=0,layout:Place|undefined,page:Page|undefined
-  let width=0,height=0,viewport=0
+  let width=0,height=0,viewport=0,anchoredAt=0,original:Place|undefined
   const ratio=()=>bounded(main.scrollTop/Math.max(1,main.scrollHeight-main.clientHeight))
   function sample():Place {
     const at=ratio()
-    if(!page || at===0 || at===1) return {ratio:at}
+    if(!page || at===0) return {ratio:at}
     const box=main.getBoundingClientRect()
     const left=page.article.getBoundingClientRect().left+8
     // A paragraph may start with a button, a margin, an image or a list
@@ -54,7 +54,7 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
       if(!anchor) continue
       const rect=index.locate(anchor)?.getBoundingClientRect()
       if(rect && rect.height && rect.top>=box.top-64 && rect.top<box.bottom)
-        return {ratio:at,anchor,inset:rect.top-box.top}
+        return {ratio:at,anchor,nearby:index.nearby(anchor.block),inset:rect.top-box.top}
     }
     // Menus, the library and native dialogs may currently obscure the page.
     if(layout?.anchor && Math.abs(at-layout.ratio)<.00001) return layout
@@ -65,11 +65,12 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
     timer=0
     if(!page || page!==getPage()) return
     layout=sample()
+    anchoredAt=main.scrollTop
     const path=savePath()
     if(!prefs.remember || !path || !recent().includes(path)) return layout
     try {
       const places=savedPlaces()
-      places[path]={...layout,updated:Date.now()}
+      places[path]={...(original??layout),updated:Date.now()}
       const allowed=new Set(recent())
       localStorage.setItem(key,JSON.stringify(Object.fromEntries(Object.entries(places).filter(([p])=>allowed.has(p)))))
       localStorage.removeItem('positions')
@@ -78,11 +79,20 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
   }
   function apply(point:Place) {
     if(!page) return
-    const rect=point.anchor && page.indexed().locate(point.anchor)?.getBoundingClientRect()
+    let rect=point.anchor && page.indexed().locate(point.anchor)?.getBoundingClientRect()
+    const lost=!!point.anchor && !rect?.height
+    if(lost && Array.isArray(point.nearby)) {
+      for(const para of point.nearby) {
+        rect=para && page.indexed().locate(para)?.getBoundingClientRect()
+        if(rect?.height) break
+      }
+    }
     if(rect?.height && Number.isFinite(point.inset))
       main.scrollTop+=rect.top-main.getBoundingClientRect().top-point.inset!
     else main.scrollTop=bounded(point.ratio)*Math.max(0,main.scrollHeight-main.clientHeight)
+    anchoredAt=main.scrollTop
     layout={...point,ratio:ratio()}
+    return lost
   }
   function measure() {
     width=page?.article.clientWidth||0
@@ -93,16 +103,20 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
     if(!page || page!==getPage() || !main.clientHeight) return
     if(width===page.article.clientWidth && height===page.article.clientHeight && viewport===main.clientHeight) return
     measure()
-    if(layout && !timer) apply(layout)
+    // Several reflows can arrive within one scroll debounce. Only a real
+    // departure from the previous anchor releases it. Programmatic scrolls
+    // and clamping to a shorter page must not cancel the next correction.
+    const expected=Math.min(anchoredAt,main.scrollHeight-main.clientHeight)
+    if(layout && Math.abs(main.scrollTop-expected)<1) apply(layout)
   })
-  function restore(point:Place) {
+  function restore(point:Place,report=false) {
     clearTimeout(timer)
     timer=0
     observer.disconnect()
     page=getPage()
     layout=undefined
     if(!page) return
-    apply(point)
+    if(apply(point) && report) toast('原段落有变动，已回到附近')
     measure()
     observer.observe(main)
     observer.observe(page.article)
@@ -112,5 +126,7 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
     timer=window.setTimeout(()=>{timer=0;save()},220)
   },{passive:true})
   window.addEventListener('beforeunload',save)
-  return {save,restore,ratio}
+  return {save,restore,ratio,sample,
+    hold(place?:Place){original=place}
+  }
 }

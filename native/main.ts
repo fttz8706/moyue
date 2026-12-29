@@ -98,7 +98,7 @@ function watch(path: string) {
   if (current) unwatchFile(current)
   current = path
   updateTitle()
-  if (path) watchFile(path, {interval:700, persistent:false}, () => {
+  if (path) watchFile(path, {interval:350, persistent:false}, () => {
     if (path === current) send({changed:path})
   })
 }

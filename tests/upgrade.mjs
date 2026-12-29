@@ -9,8 +9,8 @@ import {createHash} from 'node:crypto'
 const previous=process.env.TEST_LEGACY_ASAR
 const legacy=process.env.TEST_LEGACY_VERSION || '2.2.0'
 const current=JSON.parse(await readFile('package.json','utf8')).version
-if(!previous) throw new Error('Specify a 2.2.0 or 2.3.0 app.asar via TEST_LEGACY_ASAR')
-assert.ok(['2.2.0','2.3.0'].includes(legacy))
+if(!previous) throw new Error('Specify a previous app.asar via TEST_LEGACY_ASAR')
+assert.ok(['2.2.0','2.3.0','2.4.3'].includes(legacy))
 const base=await realpath(await mkdtemp(join(tmpdir(),'moyue-migration-')))
 const profile=join(base,'profile'),root=join(base,'旧资料'),doc=join(root,'山中札记.md')
 const text='# 山中札记\n\n'+Array.from({length:160},(_,i)=>'第 '+i+' 段　'+'山远天高烟水寒。'.repeat(8)).join('\n\n')
@@ -73,7 +73,7 @@ try {
   await p.waitForSelector('#palette',{state:'hidden'})
   await p.waitForFunction(path=>JSON.parse(localStorage.getItem('moyue.places')||'{}')[path]?.anchor,doc)
   log(current+' restores old settings, reading position and the original bookmark date')
-  await p.click('header [data-action=edit]')
+  await shortcut('e')
   await p.waitForSelector('#writing .cm-content')
   await p.click('#edit-done')
   await p.waitForSelector('#writing',{state:'hidden'})

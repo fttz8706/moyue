@@ -4,7 +4,7 @@ import { parseMarkdown, wordCount } from './markdown'
 import { icon, type Icon } from './icons'
 import type { DocumentData } from '../native/shared'
 
-export type Heading = {element: HTMLElement, title: string, level:number}
+export type Heading = {element: HTMLElement, title: string, level:number, slug:string}
 export type DocumentView = {
   headings: Heading[], anchors: Map<string,HTMLElement>, words:number,
   hasMedia:boolean, loaded: Promise<unknown>, dispose: () => void
@@ -151,8 +151,9 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
     }
     for (const el of fragment.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6')) {
       const title = el.textContent?.trim() || el.querySelector('img')?.alt || '无标题'
-      headings.push({element:el,title,level:Number(el.tagName[1])})
-      anchors.set(slugger.slug(title),el)
+      const slug=slugger.slug(title)
+      headings.push({element:el,title,level:Number(el.tagName[1]),slug})
+      anchors.set(slug,el)
     }
     words = wordCount(fragment.textContent ?? '')
     for (const img of fragment.querySelectorAll('img')) {

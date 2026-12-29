@@ -47,13 +47,12 @@ export function initMotion() {
 // Animate geometry after the layout has settled, without reflowing the text on every frame.
 export function relayout(article:HTMLElement, change:()=>void) {
   const before = article.getBoundingClientRect()
-  const main = article.parentElement!
-  const ratio = main.scrollTop / Math.max(1,main.scrollHeight-main.clientHeight)
   const sidebar = document.querySelector('aside')!
   const hidden = !sidebar.offsetWidth
   change()
   const after = article.getBoundingClientRect()
-  if (before.width !== after.width) main.scrollTop = ratio * (main.scrollHeight-main.clientHeight)
+  // readingPosition restores the visible line on resize. A proportional scroll
+  // here would race it and cancel the anchor as if the user had scrolled.
   if (hidden && sidebar.offsetWidth) reveal(sidebar,[{opacity:.15,transform:'translateX(-36px)'},{opacity:1,transform:'none'}],280)
   reveal(article,[{transform:'translateX('+(before.x-after.x)+'px)'},{transform:'none'}],265)
 }

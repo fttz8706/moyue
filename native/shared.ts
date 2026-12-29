@@ -11,7 +11,7 @@ export type FolderCounts = {counts:[string,number][],partial:boolean}
 export type Command = 'quick' | 'global' | 'star' | 'stars' | 'notes' | 'bookmark' | 'split' | 'closeTab' |
   'new' | 'edit' | 'save' | 'saveAs' | 'replace' | 'closeWindow' | 'quit' | 'undo' | 'redo' |
   'home' | 'later' | 'reopen' |
-  'html' | 'png' | 'share' | 'editor' | 'VSCode' | 'Cursor' | 'Typora' | 'TextEdit' |
+  'export' | 'html' | 'png' | 'share' | 'editor' | 'VSCode' | 'Cursor' | 'Typora' | 'TextEdit' |
   'open' | 'folder' | 'recent' | 'guide' | 'reload' | 'find' | 'next' | 'prev' | 'source' |
   'settings' | 'appearance' | 'back' | 'forward' | 'sidebar' | 'focus' | 'print' | 'pdf' |
   'larger' | 'smaller' | 'resetSize' | 'reveal' | 'copyPath' | 'copyText' | 'top'

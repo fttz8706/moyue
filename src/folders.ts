@@ -86,7 +86,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     const folder=path.slice(0,path.lastIndexOf('/'))||'/'
     if(visible.has(folder)) void read(folder)
     await onFile(path,next,recent)
-  },edit)
+  },edit,create)
   function previewFile(group:Group,path:string) {
     const siblings=list(path.slice(0,path.lastIndexOf('/'))||'/').filter(e=>!e.directory).map(e=>e.path)
     preview(siblings,path,target=>{
@@ -244,10 +244,6 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
       eye.className='peek-file'
       eye.tabIndex=-1
       row.append(eye)
-    } else {
-      const add=control('FilePlus2','在“'+name+'”中新建 Markdown',()=>create(path),14)
-      add.className='new-in-folder'
-      row.append(add)
     }
     if (root) {
       const close = document.createElement('button')

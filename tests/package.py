@@ -48,7 +48,7 @@ def check(path, cpu, version, compare_dist=False):
         plist = loads(z.read(base+'Info.plist'))
         assert plist['CFBundleIdentifier'] == 'app.moyue.reader'
         assert plist['CFBundleShortVersionString'] == plist['CFBundleVersion'] == version
-        assert plist['CFBundleDocumentTypes'][0]['CFBundleTypeRole'] == 'Editor'
+        assert plist['CFBundleDocumentTypes'][0]['CFBundleTypeRole'] == 'Viewer'
         assert plist['CFBundleDocumentTypes'][2]['CFBundleTypeRole'] == 'Viewer'
         assert 'md' in plist['CFBundleDocumentTypes'][0]['CFBundleTypeExtensions']
         assert any('public.folder' in t['LSItemContentTypes'] for t in plist['CFBundleDocumentTypes'])

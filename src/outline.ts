@@ -121,7 +121,7 @@ export function outline(main:HTMLElement) {
     // Expanding a long outline may leave the current heading outside the mounted rows.
     if(!close && selected) viewport.reveal(selected.visible)
   }
-  function set(article:HTMLElement,headings:Heading[],raw:boolean,navigate:(element:HTMLElement)=>void) {
+  function set(article:HTMLElement,headings:Heading[],raw:boolean,navigate:(element:HTMLElement)=>void,preserve=false) {
     observer.disconnect()
     observer.observe(article)
     observer.observe(main)
@@ -129,15 +129,16 @@ export function outline(main:HTMLElement) {
     selected=undefined
     dirty=true
     offsets=[]
+    const collapsed=new Set(preserve?rows.filter(row=>row.closed).map(row=>row.heading.slug):[])
     const levels:number[]=[]
     rows=headings.map((heading,i)=>{
       while(levels.length && levels.at(-1)!>=heading.level) levels.pop()
       const depth=levels.length
       levels.push(heading.level)
-      return {heading,depth,branch:headings[i+1]?.level>heading.level,closed:false,visible:-1}
+      return {heading,depth,branch:headings[i+1]?.level>heading.level,closed:collapsed.has(heading.slug),visible:-1}
     })
     collapse.hidden=!rows.some(r=>r.branch)
-    nav.scrollTop=0
+    if(!preserve) nav.scrollTop=0
     rebuild()
     if(!rows.length) {
       const message=document.createElement('div')

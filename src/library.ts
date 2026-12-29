@@ -162,6 +162,11 @@ export function library(actions:{
     const next=e.key==='Home'?0:e.key==='End'?items.length-1:i+(e.key==='ArrowUp'?-1:1)
     items[(next+items.length)%items.length].focus()
   }
+  const filename=$<HTMLButtonElement>('#filename')
+  filename.oncontextmenu=e=>{
+    const active=tabs.find(t=>t.path===current)
+    if(active) tabMenu(e,active,filename)
+  }
   function togglePin(tab:Tab) {
     tab.pin=!tab.pin
     paint()
@@ -169,7 +174,7 @@ export function library(actions:{
   function paint() {
     popup.dismiss()
     const old=bar.querySelector('.tab[aria-current]')?.getBoundingClientRect()
-    bar.hidden=!tabs.length
+    bar.hidden=tabs.length<2
     bar.replaceChildren()
     tabs.sort((a,b)=>Number(b.pin)-Number(a.pin))
     for(const tab of tabs) {

@@ -15,7 +15,7 @@ const groups=new Set('h1 h2 h3 h4 h5 h6 p pre td th li summary div blockquote ar
 function indexText(article:HTMLElement) {
   const parts:Part[]=[]
   const offsets=new Map<Node,number>()
-  const boundaries:number[]=[]
+  const boundaries:number[]=[],sections:number[]=[]
   let active:Element|null=null, text=''
   // Inherit the closest text block during one walk. Skipping entire control
   // subtrees avoids two ancestor selector searches per text node.
@@ -24,7 +24,11 @@ function indexText(article:HTMLElement) {
       if(child.nodeType===Node.TEXT_NODE) {
         const value=child.nodeValue
         if(!value) continue
-        if(block!==active) {boundaries.push(text.length);active=block}
+        if(block!==active) {
+          if(/^H[1-6]$/.test(block.tagName)) sections.push(boundaries.length)
+          boundaries.push(text.length)
+          active=block
+        }
         parts.push({node:child as Text,at:text.length,block:boundaries.length})
         offsets.set(child,text.length)
         text+=value
@@ -93,28 +97,49 @@ function indexText(article:HTMLElement) {
     const at=offsets.get(node)
     if(at===undefined) return
     const block=partAt(at).block-1
+    return point(block,at+offset-boundaries[block])
+  }
+  function point(block:number,offset=0) {
     const start=boundaries[block],end=boundaries[block+1]??text.length
     if(!text.slice(start,end).trim()) return
-    return {block,offset:Math.min(end-start-1,at+offset-start),length:end-start,
+    return {block,offset:Math.min(end-start-1,offset),length:end-start,
       hash:fingerprint(text,start,end),before:fingerprint(text,start-80,start),after:fingerprint(text,end,end+80)}
+  }
+  // Save two neighbouring passages and a section as fallbacks. None of
+  // these anchors contains source text or heading titles.
+  function nearby(block:number) {
+    const result:Paragraph[]=[]
+    const start=sections.findLast(n=>n<=block)??-1
+    const end=sections.find(n=>n>block)??boundaries.length
+    for(const direction of [1,-1]) {
+      for(let i=block+direction;i>start && i<end;i+=direction) {
+        const p=point(i)
+        if(p) {result.push(p);break}
+      }
+    }
+    if(start>=0 && start!==block) {
+      const p=point(start)
+      if(p) result.push(p)
+    }
+    return result
   }
   function locate(p:Paragraph) {
     if(!Number.isSafeInteger(p.block) || !Number.isSafeInteger(p.offset) || p.offset<0 || p.offset>=p.length) return
-    let closest=-1,best=Infinity
+    let closest=-1,best=Infinity,tied=false
     // If text was inserted above a repeated passage, prefer matching neighbours
     // over a closer paragraph with the same text but different surroundings.
     const check=(i:number)=>{
       const start=boundaries[i],end=boundaries[i+1]??text.length
       if(end-start!==p.length || fingerprint(text,start,end)!==p.hash) return
       const misses=Number(fingerprint(text,start-80,start)!==p.before)+Number(fingerprint(text,end,end+80)!==p.after)
-      const cost=misses*boundaries.length+Math.abs(i-p.block)
-      if(cost<best) {closest=start+p.offset;best=cost}
+      if(misses<best) {closest=start+p.offset;best=misses;tied=false}
+      else if(misses===best) tied=true
     }
     check(p.block)
-    if(best!==0) for(let i=0;i<boundaries.length;i++) check(i)
-    if(closest>=0) return range(closest,closest+1)
+    if(best!==0) for(let i=0;i<boundaries.length;i++) if(i!==p.block) check(i)
+    if(closest>=0 && !tied) return range(closest,closest+1)
   }
-  return {capture,find,matches,paragraph,locate}
+  return {capture,find,matches,paragraph,locate,nearby}
 }
 
 export type TextIndex=ReturnType<typeof indexText>

@@ -25,7 +25,7 @@ export function updateOrder(path:string,next:string) {
   } catch { /* Keep the open document in sync even if storage is full. */ }
 }
 
-export function fileActions(tree:HTMLElement,files:(folder:string)=>string[],redraw:(folder:string)=>void,changed:FileChanged,edit:(path:string)=>void) {
+export function fileActions(tree:HTMLElement,files:(folder:string)=>string[],redraw:(folder:string)=>void,changed:FileChanged,edit:(path:string)=>void,create:(folder:string)=>void) {
   const menu=$('#file-actions')
   const dialog=$<HTMLDialogElement>('#file-dialog')
   const input=$<HTMLInputElement>('#file-dialog input')
@@ -65,14 +65,18 @@ export function fileActions(tree:HTMLElement,files:(folder:string)=>string[],red
   }
   const popup=contextMenu(tree,menu)
   tree.oncontextmenu=e=>{
-    const button=(e.target as Element).closest<HTMLButtonElement>('.tree-file')
+    const button=(e.target as Element).closest<HTMLButtonElement>('.tree-file,.tree-folder')
     if(!button) return
     e.preventDefault()
     const path=button.dataset.path!
+    const directory=button.classList.contains('tree-folder')
+    for(const item of menu.querySelectorAll('button')) item.hidden=(item.id==='create-in-folder')!==directory
+    $('#create-in-folder').onclick=()=>{menu.hidePopover();create(path)}
     $('#edit-file').onclick=()=>{menu.hidePopover();edit(path)}
     $('#rename-file').onclick=()=>ask(path,false)
     $('#delete-file').onclick=()=>ask(path,true)
     popup.show(e)
+    menu.querySelector<HTMLButtonElement>('button:not([hidden])')?.focus({preventScroll:true})
   }
 
   let source:HTMLElement|undefined,target:HTMLElement|undefined

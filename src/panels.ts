@@ -12,15 +12,19 @@ export function panels(actions:{
   let active = ''
   let anchor:HTMLElement | null = null
   function close() {
-    menu.hidden = true
     active = ''
     anchor?.classList.remove('pressed')
+    if(anchor?.hasAttribute('aria-expanded')) anchor.ariaExpanded='false'
+    if(menu.contains(document.activeElement)) anchor?.focus({preventScroll:true})
+    menu.hidden = true
     menu.replaceChildren()
   }
   function item(name:string, glyph:Icon, cmd:Command, shortcut='',disabled=false) {
     const button = document.createElement('button')
     button.className = 'item'
     button.disabled = disabled
+    button.dataset.command=cmd
+    if(active==='more') button.role='menuitem'
     button.append(icon(glyph,16),name)
     if (shortcut) {
       const keys = document.createElement('span')
@@ -39,7 +43,10 @@ export function panels(actions:{
     anchor = type==='appearance' && document.body.classList.contains('at-home')
       ? document.querySelector<HTMLElement>('.home-top .aa')
       : document.querySelector<HTMLElement>('[data-menu="'+type+'"],[data-action="'+type+'"]')
+    if(type==='export' && !anchor?.offsetWidth) anchor=document.querySelector('[data-menu=more]')
+    if(anchor?.hasAttribute('aria-expanded')) anchor.ariaExpanded='true'
     anchor?.classList.add('pressed')
+    menu.role=type==='more'?'menu':null
     menu.className = 'floating '+type
     const doc = actions.file()
     const builtIn = !doc?.path
@@ -69,13 +76,16 @@ export function panels(actions:{
     }
     if (type==='more') {
       item(actions.source() ? '返回阅读':'查看源码',actions.source() ? 'BookOpen':'CodeXml','source','⌘/')
-      item('在编辑器打开…','Pencil','editor','',builtIn)
+      if(!builtIn && !/\.txt$/i.test(doc.path)) item('编辑文档','Pencil','edit','⌘E')
+      if(!builtIn) item('用其他应用打开…','AppWindow','editor')
       item('书签与批注','BookMarked','notes','⇧⌘M')
       if(!builtIn) item(actions.later(doc.path)?'移出稍后阅读':'加入稍后阅读','ClockPlus','later','⇧⌘L')
       item('分栏对照','Columns2','split','⌥⌘S')
+      if(!document.querySelector<HTMLElement>('header [data-menu=export]')?.offsetWidth) item('分享与导出…','Share','export')
       item('重新载入','RefreshCw','reload','⌘R',builtIn)
       item('在 Finder 中显示','FolderSearch','reveal','⇧⌘R',builtIn)
       menu.append(document.createElement('hr'))
+      if(!builtIn) item('关闭文档','X','closeTab','⌘W')
       item('阅读主页','House','home','⇧⌘H')
       item('快速入门','BookMarked','guide')
       item('设置…','Settings','settings','⌘,')
@@ -165,7 +175,19 @@ export function panels(actions:{
     }
     menu.style.left = Math.min(innerWidth-menu.offsetWidth-12,Math.max(12,x))+'px'
     menu.style.top = Math.min(innerHeight-menu.offsetHeight-12,Math.max(12,y))+'px'
+    if(type==='more' || type==='editor' || type==='export')
+      menu.querySelector<HTMLButtonElement>('.item:enabled')?.focus({preventScroll:true})
   }
+  menu.addEventListener('keydown',e=>{
+    if(!['more','editor','export'].includes(active)) return
+    if(e.key==='Tab') {close();return}
+    if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key)) return
+    e.preventDefault()
+    const items=[...menu.querySelectorAll<HTMLButtonElement>('.item:enabled')]
+    const at=items.indexOf(document.activeElement as HTMLButtonElement)
+    const index=e.key==='Home'?0:e.key==='End'?items.length-1:at+(e.key==='ArrowDown'?1:-1)
+    items[(index+items.length)%items.length]?.focus()
+  })
   document.addEventListener('pointerdown', e => {
     if (!menu.hidden && !menu.contains(e.target as Node) && !anchor?.contains(e.target as Node)) close()
   })

@@ -8,8 +8,8 @@ const {root,step,click,see,hide,wait,shortcut,finish,dirty,saved,choice,option,k
 const input='input.edit-name'
 const doc=join(root,'记录.一.MD'),created=join(root,'散记.第二版.md')
 const actions=shown=>wait(shown=>{
-  const buttons=document.querySelectorAll('.tree-root :is(.new-in-folder,.folder-star,.close-folder)')
-  return buttons.length===3 && [...buttons].every(b=>{
+  const buttons=document.querySelectorAll('.tree-root :is(.folder-star,.close-folder)')
+  return buttons.length===2 && [...buttons].every(b=>{
     const style=getComputedStyle(b)
     return style.opacity===(shown?'1':'0') && style.pointerEvents===(shown?'auto':'none')
   })
@@ -20,6 +20,8 @@ try {
   await f.launch(doc)
   const p=f.p
   await step('folder controls follow pointer and keyboard, including a favorited folder',async()=>{
+    await hide('#sidebar')
+    await click('#show-side')
     await option(root,'open')
     await click('.launch [data-action=folder]')
     await see('.tree-file span:text-is("记录.一")')
@@ -100,7 +102,8 @@ try {
   })
   await step('name before writing, cancel return, then save with one .md in the chosen folder',async()=>{
     await p.hover('.tree-root')
-    await click('.tree-root .new-in-folder')
+    await p.locator('.tree-root .tree-folder').click({button:'right'})
+    await click('#create-in-folder')
     await see(input)
     await p.fill(input,'散记.第二版.MD')
     await key('Enter')

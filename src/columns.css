@@ -2,10 +2,9 @@
 #sidebar .library{margin:8px 13px;padding:4px;border-radius:11px;background:var(--subtle)}
 #sidebar .library button{flex:1;height:33px;gap:6px;font-size:13px}
 #sidebar .library button:hover{background:var(--panel);color:var(--accent)}
-#sidebar .nav .launch [data-action=new]{color:var(--accent);background:var(--selected);border-radius:8px}
-#sidebar .nav .launch [data-action=new]:hover{background:var(--hover)}
 @container (max-width:230px){
-  #sidebar .nav .launch button,#sidebar .library button{flex-direction:column;height:46px;gap:3px;font-size:12px}
+  #sidebar .nav .launch button{font-size:12px;gap:4px;padding:0 1px}
+  #sidebar .library button{flex-direction:column;height:46px;gap:3px;font-size:12px}
 }
 #outline-panel{position:relative;display:flex;flex-direction:column;flex:none;width:clamp(166px,18vw,266px);max-width:min(36vw,calc(100% - 300px));border-left:1px solid var(--hair);background:color-mix(in srgb,var(--side) 50%,var(--paper))}
 #outline-title{margin:14px 16px 10px 22px}
@@ -24,7 +23,7 @@
   header .divider{display:none}
 }
 @media(max-width:760px){
-  header .tools button,header .right [data-action=edit]{width:25px}
+  header .tools button{width:25px}
   header #filename{margin:0;padding:0 3px}
   footer{gap:12px;padding-inline:12px}
 }

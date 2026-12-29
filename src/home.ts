@@ -2,7 +2,7 @@ import {$,el,control,nameOf} from './ui'
 import {icon,type Icon} from './icons'
 import {savedPlaces,type Place} from './places'
 import {reveal} from './motion'
-import {localDate} from './note-library'
+import {fileLabels,localDate} from './note-library'
 import type {Mark} from './marks'
 import type {Command} from '../native/shared'
 
@@ -47,10 +47,7 @@ export function homeScreen(actions:{
   appearance.ariaLabel='阅读样式'
   appearance.onclick=()=>actions.command('appearance')
   const today=el('time')
-  const create=button('FilePlus2','新建文档',()=>actions.command('new'))
-  create.id='home-new'
-  create.title='新建 Markdown  ⌘N'
-  top.append(side,back,today,create,guide,appearance)
+  top.append(side,back,today,guide,appearance)
   sheet.append(cover,tabs,list)
   scroll.append(sheet)
   home.append(top,scroll)
@@ -74,7 +71,7 @@ export function homeScreen(actions:{
     const rate=percent(place)
     const badge=el('div','','home-kicker')
     badge.append(icon('BookOpen',16),path?'上次阅读':'墨阅')
-    const heading=el('h1',path?title(path):'打开一篇好文章')
+    const heading=el('h1',path?title(path):'打开一篇文档')
     heading.title=path||''
     const sub=el('div','','cover-sub')
     const buttons=el('div','','cover-actions')
@@ -88,7 +85,7 @@ export function homeScreen(actions:{
         track.append(fill)
         sub.append(track,el('small',rate+'%'))
       }
-      const resume=el('button',rate===100?'回到文末':'继续阅读','cover-main')
+      const resume=el('button',rate===100?'回到文末':place?'继续阅读':'打开文档','cover-main')
       resume.id='home-resume'
       resume.append(icon('ArrowRight',16))
       resume.onclick=()=>actions.open(path)
@@ -99,7 +96,7 @@ export function homeScreen(actions:{
         buttons.append(start)
       }
     } else {
-      sub.textContent='打开本地 Markdown，或将文件拖到这里。'
+      sub.textContent='拖入 Markdown 文件或文件夹，也可以从 Mac 上选择。'
       const first=button('FileText','打开文件',()=>actions.command('open'))
       first.className='cover-main'
       const more=button('FolderOpen','打开文件夹',()=>actions.command('folder'))
@@ -108,7 +105,7 @@ export function homeScreen(actions:{
     }
     cover.replaceChildren(badge,heading,sub,buttons)
   }
-  function row({path,directory,mark}:Entry,place?:Place) {
+  function row({path,directory,mark}:Entry,folder:string,place?:Place) {
     const line=el('div','','home-row')
     const main=el('button','','home-link')
     main.title=path
@@ -118,7 +115,7 @@ export function homeScreen(actions:{
     if(mark && !mark.bookmark) glyph.dataset.color=mark.color
     const text=el('span')
     const label=mark?.note || mark?.quote || nameOf(path)
-    text.append(el('strong',label),el('small',mark?nameOf(path)+'　·　'+(mark.note?mark.quote:mark.bookmark?'书签':'高亮'):parent(path)))
+    text.append(el('strong',label),el('small',mark?nameOf(path)+'　·　'+(mark.note?mark.quote:mark.bookmark?'书签':'高亮'):folder))
     main.append(glyph,text)
     const rate=percent(place)
     if(!mark && !directory && rate) {
@@ -179,7 +176,12 @@ export function homeScreen(actions:{
       if(shelf==='recent') blank.append(button('BookOpen','阅读快速入门',()=>actions.command('guide')))
       content.append(blank)
     } else {
-      for(const entry of entries.slice(0,limit)) content.append(row(entry,places[entry.path]))
+      const names=fileLabels(entries.map(entry=>entry.path))
+      for(const entry of entries.slice(0,limit)) {
+        const name=names.get(entry.path)!
+        const folder=name.includes(' / ')?name.slice(0,name.lastIndexOf(' / ')):parent(entry.path)
+        content.append(row(entry,folder,places[entry.path]))
+      }
       if(shelf==='notes') {
         const all=button('ListFilter','筛选或导出批注',()=>actions.command('notes'))
         all.className='home-all'

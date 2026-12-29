@@ -18,9 +18,8 @@
     <div class="nav">
       <button class="quick" data-action="quick" title="快速打开或全文搜索  ⌘K"><i data-icon="Search" data-size="16"></i>搜索文档<span class="keys">⌘ K</span></button>
       <div class="launch">
-        <button data-action="new" title="新建 Markdown  ⌘N" aria-label="新建 Markdown"><i data-icon="FilePlus2" data-size="16"></i>新建</button>
-        <button data-action="open" title="打开文件  ⌘O" aria-label="打开文件"><i data-icon="FileText" data-size="16"></i>打开</button>
-        <button data-action="folder" title="打开文件夹  ⌥⌘O"><i data-icon="FolderPlus" data-size="17"></i>文件夹</button>
+        <button data-action="open" title="打开文件  ⌘O" aria-label="打开文件"><i data-icon="FileText" data-size="16"></i>打开文件</button>
+        <button data-action="folder" title="打开文件夹  ⌥⌘O"><i data-icon="FolderOpen" data-size="17"></i>打开文件夹</button>
       </div>
     </div>
     <div id="side-content">
@@ -57,7 +56,6 @@
       <button id="filename" data-menu="file"><i data-icon="FileText" data-size="17"></i><span></span><i data-icon="ChevronDown" data-size="13"></i></button>
       <button data-action="star" aria-label="收藏文件" title="收藏文件"><i data-icon="Star" data-size="16"></i></button>
       <div class="tools right">
-        <button data-action="edit" aria-label="编辑文档" title="编辑文档  ⌘E" hidden><i data-icon="Pencil" data-size="16"></i><span>编辑</span></button>
         <button data-action="split" aria-label="分栏对照" title="分栏对照  ⌥⌘S"><i data-icon="Columns2" data-size="18"></i></button>
         <button data-action="find" title="查找  ⌘F" aria-label="查找"><i data-icon="Search" data-size="19"></i></button>
         <button class="aa" data-action="appearance" title="阅读样式  ⌘T" aria-label="阅读样式">Aa</button>
@@ -65,7 +63,7 @@
         <span class="divider"></span>
         <button data-menu="export" title="导出与打印" aria-label="导出与打印"><i data-icon="Share" data-size="19"></i></button>
         <button id="toggle-outline" aria-label="文档大纲" aria-expanded="false" aria-controls="outline-panel" title="展开文档大纲"><i data-icon="PanelRightClose"></i></button>
-        <button data-menu="more" title="更多" aria-label="更多"><i data-icon="Ellipsis" data-size="21"></i></button>
+        <button data-menu="more" aria-controls="menu" aria-expanded="false" aria-haspopup="menu" title="更多" aria-label="更多"><i data-icon="Ellipsis" data-size="21"></i></button>
       </div>
     </header>
     <div id="focus-tools" class="drag">
@@ -110,6 +108,7 @@
 <div id="menu" class="floating" hidden></div>
 <div id="tab-actions" popover="manual" class="floating" role="menu" aria-label="标签页操作"></div>
 <div id="file-actions" popover="manual" class="floating">
+  <button id="create-in-folder" hidden><i data-icon="FilePlus2" data-size="15"></i>在此新建</button>
   <button id="edit-file"><i data-icon="Pencil" data-size="15"></i>编辑</button>
   <button id="rename-file"><i data-icon="FileText" data-size="15"></i>重命名</button>
   <button id="delete-file"><i data-icon="Trash2" data-size="15"></i>删除…</button>

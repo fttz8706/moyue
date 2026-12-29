@@ -8,9 +8,10 @@ const {dir,launch,stop,open,step,see,hide,click,wait,key,shortcut,resize,screen}
 const files=['湖畔清晨','沿途笔记','出发清单','雪中行记'].map(name=>join(dir,name+'.md'))
 const tab=i=>'.tab[data-path="'+files[i]+'"]'
 const item=label=>'#tab-actions button:text-is("'+label+'")'
-const title=i=>see(tab(i)+'[aria-current=page]')
+const title=i=>see('#filename[title="'+files[i]+'"]')
 async function context(i) {
-  await test.p.locator(tab(i)+' button:nth-child(2)').click({button:'right'})
+  const target=await test.p.locator('#tabs').isVisible()?tab(i)+' button:nth-child(2)':'#filename'
+  await test.p.locator(target).click({button:'right'})
   await see('#tab-actions:popover-open')
 }
 async function choose(i,label) {
@@ -23,6 +24,8 @@ async function checkTabs(order,active) {
   await wait(paths=>JSON.stringify([...document.querySelectorAll('#tabs .tab')].map(t=>t.dataset.path))===JSON.stringify(paths),paths)
   assert.deepEqual(await test.p.evaluate(()=>JSON.parse(localStorage.tabs).map(t=>t.path)),paths)
   if(!paths.length) return see('#home')
+  assert.equal(await test.p.locator('#tabs').isVisible(),order.length>1)
+  assert.equal(await test.p.locator(tab(active)).getAttribute('aria-current'),'page')
   await title(active)
   await see('#filename[title="'+files[active]+'"]')
 }
@@ -85,7 +88,7 @@ try {
     await hide('#home-return')
     await shortcut('Shift+t')
     await checkTabs([2],2)
-    await see(tab(2)+'.pinned')
+    assert.equal(await test.p.locator(tab(2)+'.pinned').count(),1)
     await choose(2,'关闭当前标签页')
     await checkTabs([])
     await stop()
