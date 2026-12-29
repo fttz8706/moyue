@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {filterMarks,notesMarkdown,noFilters,localDate,fileLabels} from '../src/note-library'
+import {filterMarks,notesMarkdown,noFilters,localDate,fileLabels,feedbackText,feedbackFor} from '../src/note-library'
+import {locateQuote} from '../src/quote-anchor'
 import type {Mark} from '../src/marks'
 
 const today=new Date(2026,0,4,9,10)
@@ -46,4 +47,30 @@ test('Markdown export escapes active syntax in quotes, notes and file names and 
   assert.ok(md.includes('自选\\#章节.md'))
   assert.ok(md.includes('> 第一行\n> \\!\\[图片\\]'))
   assert.ok(!md.includes('\n# 标题')&&!md.includes('<style>')&&!md.includes('![图片]'))
+})
+
+test('feedback includes only opted-in, anchored notes for one document, ordered by live positions',()=>{
+  const first={...blue,note:'请核对。\r\n说明原因。',quote:'第一行\n第二行',feedback:true}
+  const last={...first,id:'最后',note:'预留预算',quote:'确认项目'}
+  const changed={...first,id:'旧',note:'不确定能否定位'}
+  const list=[{...rose,note:'同名文件',feedback:true},original,{...blue,id:'其他'},last,first,
+    changed,{...first,id:'空白',note:'  '},{...first,id:'书签',bookmark:true}]
+  const {ready,pending}=feedbackFor(first.path,list,m=>m.id==='旧'?undefined:
+    {section:'预算',start:m.id==='最后'?200:2})
+  assert.deepEqual(ready.map(r=>r.mark),[first,last])
+  assert.deepEqual(pending,[changed])
+  const text=feedbackText(first.path,ready)
+  assert.equal(text,'《手记.md》修改意见（2 条）\n\n1. 预算\n   原文｜第一行\n   原文｜第二行\n   意见｜请核对。\n   意见｜说明原因。\n\n2. 预算\n   原文｜确认项目\n   意见｜预留预算')
+  assert.equal(feedbackText(rose.path,ready),'')
+  assert.equal(feedbackText(first.path,[]),'')
+})
+test('a previously repeated quote cannot attach to a different surviving copy or choose an arbitrary distance',()=>{
+  const mark={start:4,quote:'甲',context:'市内费用',following:'不报销',repeated:true,version:20}
+  const text='市内费用甲不报销，市内费用甲不报销'
+  assert.equal(locateQuote(text,mark,20),4)
+  assert.equal(locateQuote(text,mark,21),undefined)
+  assert.equal(locateQuote('高铁费用甲可报销',mark,21),undefined)
+  assert.equal(locateQuote('高铁费用甲可报销，市内费用甲不报销',mark,21),13)
+  assert.equal(locateQuote('高铁费用甲可报销，市内费用乙不报销',mark,21),undefined)
+  assert.equal(locateQuote('新版字'+blue.quote,blue,20),3)
 })

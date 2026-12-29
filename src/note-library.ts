@@ -64,3 +64,37 @@ export function notesMarkdown(marks:Mark[]) {
   }
   return lines.join('\n')
 }
+
+export function isFeedback(m:Mark) {
+  return !!m.path && !m.bookmark && m.feedback===true && !!m.note.trim()
+}
+
+export type FeedbackItem={mark:Mark,section:string,start:number}
+
+export function feedbackFor(path:string,marks:Mark[],locate:(m:Mark)=>Omit<FeedbackItem,'mark'>|undefined) {
+  const ready:FeedbackItem[]=[],pending:Mark[]=[]
+  for(const mark of marks) {
+    if(mark.path!==path || !isFeedback(mark)) continue
+    const location=locate(mark)
+    if(location) ready.push({mark,...location})
+    else pending.push(mark)
+  }
+  ready.sort((a,b)=>a.start-b.start)
+  return {ready,pending}
+}
+
+// A literal preview, including every line of multiline quotations. Never add
+// file paths, nearby text, storage metadata or instructions for a recipient.
+export function feedbackText(path:string,items:FeedbackItem[]) {
+  const rows=items.filter(item=>item.mark.path===path && isFeedback(item.mark))
+  if(!rows.length) return ''
+  const clean=(s:string)=>s.replace(/[\u0000\u202a-\u202e\u2066-\u2069\ufeff]/g,'')
+    .replace(/\r\n?|\u2028|\u2029/g,'\n')
+  const label=(s:string)=>clean(s).replace(/\s+/g,' ').trim()
+  const lines=(prefix:string,value:string)=>clean(value).split('\n').map(s=>'   '+prefix+'｜'+s).join('\n')
+  const title='《'+label(shortName(path))+'》修改意见（'+rows.length+' 条）'
+  const body=rows.map(({mark,section},i)=>[
+    (i+1)+'. '+(label(section)||'开头'),lines('原文',mark.quote),lines('意见',mark.note)
+  ].join('\n'))
+  return [title,...body].join('\n\n')
+}

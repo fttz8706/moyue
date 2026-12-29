@@ -5,17 +5,40 @@ import {marker,placeSelection} from './selection'
 import {reveal} from './motion'
 import {unfold} from './reading'
 import type {TextIndex} from './text-index'
+import type {QuoteAnchor} from './quote-anchor'
+import type {Heading} from './render'
 import {colors,labels} from './note-library'
 
-export type Mark = {id:string,path:string,quote:string,start:number,color:string,note:string,bookmark:boolean,context:string,updated?:number}
+export type Mark = QuoteAnchor & {
+  id:string,path:string,color:string,note:string,bookmark:boolean,updated?:number,section?:string,feedback?:boolean
+}
 const key='moyue.annotations'
-export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=>TextIndex,toast:(s:string)=>void,onSave:()=>void) {
+export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=>TextIndex,toast:(s:string)=>void,onSave:()=>void,onRelease:()=>void) {
   const bar=$('#selection')
   const dialog=$<HTMLDialogElement>('#note')
   let marks=read<Mark[]>(key,[])
   let path='',enabled=false
   let pending:Range|undefined
-  let operation=0
+  let operation=0,headings:Heading[]=[]
+  let linking:Mark|undefined
+  const linkBar=el('div')
+  linkBar.id='relink'
+  linkBar.hidden=true
+  main.before(linkBar)
+  function section(node:Node) {
+    let lo=0,hi=headings.length
+    while(lo<hi) {
+      const mid=(lo+hi)>>>1
+      if(headings[mid].element.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING) lo=mid+1
+      else hi=mid
+    }
+    return headings[lo-1]?.title.slice(0,180)||'开头'
+  }
+  function location(m:Mark) {
+    const r=anchored.get(m.id)
+    if(enabled && m.path===path && r) return {start:indexed().startOf(r),section:section(r.startContainer)}
+  }
+  const missing=(m:Mark)=>enabled && m.path===path && !anchored.has(m.id)
   const anchored=new Map<string,Range>()
   let painted:TextIndex|undefined
   function attach(m:Mark,index:TextIndex) {
@@ -49,7 +72,8 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     }
     if(!remove) attach(m,index)
   }
-  function store(m:Mark,remove=false) {
+  function store(m:Mark,remove=false,message='') {
+    if(!m.note || m.bookmark) delete m.feedback
     const next=marks.filter(x=>x.id!==m.id)
     if(!remove) next.unshift({...m,updated:Date.now()})
     try {localStorage.setItem(key,JSON.stringify(next))}
@@ -60,15 +84,15 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     dialog.close()
     getSelection()?.removeAllRanges()
     bar.hidden=true
-    toast(remove?'已移除':m.bookmark?'书签已保存':m.note?'批注已保存':'已高亮，可在「批注」中查看')
+    toast(message || (remove?'已移除':m.bookmark?'书签已保存':m.feedback?'已加入本篇反馈':m.note?'批注已保存':'已高亮，可在「批注」中查看'))
+    return true
   }
   function create(bookmark=false,range=pending) {
     if(!range || !article().contains(range.commonAncestorContainer)) return
-    const result=indexed().capture(range)
+    const result=indexed().capture(range,bookmark?145:undefined)
     if(!result?.quote.trim()) return
-    if(bookmark) result.quote=result.quote.slice(0,145)
     if(result.quote.length>15000){toast('请选择较短的段落');return}
-    return {...result,id:crypto.randomUUID(),color:'jade',bookmark,note:'',path}
+    return {...result,section:section(range.startContainer),id:crypto.randomUUID(),color:'jade',bookmark,note:'',path}
   }
   function bookmark() {
     if(!enabled) return toast('请切换回排版阅读')
@@ -87,18 +111,29 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
   }
   function sheet(title:string,m:Mark,kind:'note'|'translation'='note') {
     bar.hidden=true
+    dialog.onkeydown=null
     dialog.dataset.kind=kind
     dialog.dataset.color=m.bookmark?'':m.color
     dialog.ariaLabel=title
     const head=el('div','','sheet-head')
     const badge=el('span','','note-badge')
     badge.append(icon(kind==='translation'?'Languages':m.bookmark?'Bookmark':'NotebookPen',17))
-    const name=el('small',nameOf(m.path))
+    const name=el('small',[nameOf(m.path),location(m)?.section||m.section].filter(Boolean).join(' · '))
     name.title=name.textContent || ''
     head.append(badge,el('strong',title),name,control('X','关闭',()=>dialog.close(),16))
     const excerpt=el('blockquote',m.quote)
     excerpt.dir='auto'
     dialog.replaceChildren(head,excerpt)
+    if(m.quote.length>125) {
+      const more=el('button','展开引文','expand-quote')
+      more.ariaExpanded='false'
+      more.onclick=()=>{
+        const open=excerpt.classList.toggle('expanded')
+        more.textContent=open?'收起引文':'展开引文'
+        more.ariaExpanded=String(open)
+      }
+      dialog.append(more)
+    }
   }
   function edit(mark:Mark) {
     const m={...mark}
@@ -115,7 +150,10 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     const save=el('button','保存','primary')
     save.append(el('kbd','⌘ ↵'))
     save.title='保存批注  ⌘ Enter'
-    save.onclick=()=>store({...m,note:input.value.trim()})
+    const feedback=el('input')
+    feedback.type='checkbox'
+    feedback.checked=m.feedback===true
+    save.onclick=()=>store({...m,note:input.value.trim(),feedback:feedback.checked || undefined})
     if(!m.bookmark) {
       const choices=el('div','','note-colors')
       choices.role='group'
@@ -138,10 +176,41 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     const cancel=el('button','取消','cancel')
     cancel.onclick=()=>dialog.close()
     tools.append(cancel,save)
-    dialog.append(input,tools)
+    const area=el('div','','note-sharing')
+    const help=el('small')
+    const checkbox=el('label')
+    checkbox.append(feedback,'加入反馈')
+    area.append(checkbox,help)
+    area.hidden=m.bookmark || !m.path
+    let retry:HTMLButtonElement|undefined
+    if(existing && missing(m)) {
+      const warning=el('div','原句待确认，当前不会复制这条反馈。','note-lost')
+      retry=el('button','重新关联')
+      retry.onclick=()=>relink(mark)
+      warning.append(retry)
+      dialog.append(warning)
+    }
+    function message() {
+      feedback.disabled=!input.value.trim()
+      if(feedback.disabled) feedback.checked=false
+      help.textContent=feedback.disabled?'写下意见后可加入反馈':feedback.checked?'在「书签与批注」核对，不会自动发送':'仅保存在本机'
+      if(retry) {
+        retry.disabled=input.value!==mark.note || m.color!==mark.color || feedback.checked!==!!mark.feedback
+        if(retry.disabled) help.textContent='请先保存修改，再重新关联'
+      }
+    }
+    input.oninput=feedback.onchange=message
+    tools.addEventListener('click',message)
+    message()
+    dialog.append(input,area,tools)
     dialog.showModal()
     input.focus()
-    input.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.isComposing) save.click()}
+    dialog.onkeydown=e=>{
+      if((e.ctrlKey||e.metaKey) && e.key==='Enter' && !e.isComposing) {
+        e.preventDefault()
+        save.click()
+      }
+    }
   }
   function translate(m:Mark) {
     sheet('中英对照',m,'translation')
@@ -174,6 +243,48 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     dialog.append(message,note,tools)
     dialog.showModal()
   }
+  function endLink() {
+    if(!linking) return
+    linking=undefined
+    linkBar.hidden=bar.hidden=true
+    linkBar.replaceChildren()
+    getSelection()?.removeAllRanges()
+    onRelease()
+  }
+  function relink(mark:Mark) {
+    if(!missing(mark)) return
+    linking=mark
+    dialog.close()
+    const cancel=el('button','取消')
+    cancel.onclick=endLink
+    const original=el('span',mark.quote)
+    original.title=mark.quote
+    linkBar.replaceChildren(icon('Link2'),el('strong','请选中对应的新原文'),original,cancel)
+    linkBar.hidden=false
+    main.focus({preventScroll:true})
+  }
+  function confirmLink() {
+    const old=linking
+    if(!old || old.path!==path) return
+    const next=create(old.bookmark)
+    if(!next) return
+    sheet('重新关联批注',old)
+    const label=el('small','原摘录')
+    dialog.querySelector('blockquote')!.before(label)
+    const actions=el('div','','sheet-actions')
+    const cancel=el('button','取消','cancel')
+    cancel.onclick=()=>dialog.close()
+    const confirm=el('button','确认关联','primary')
+    confirm.onclick=()=>{
+      if(old!==linking || path!==old.path) return
+      const m={...next,id:old.id,color:old.color,note:old.note,feedback:old.feedback}
+      if(store(m,false,'已重新关联，意见已保留')) endLink()
+    }
+    actions.append(cancel,confirm)
+    dialog.append(el('small','新原文 · '+next.section),el('blockquote',next.quote),actions)
+    dialog.dataset.kind='link'
+    dialog.showModal()
+  }
   function show() {
     const sel=getSelection()
     if(!enabled || !sel?.rangeCount || sel.isCollapsed || !article().contains(sel.anchorNode) || !article().contains(sel.focusNode)) {
@@ -181,6 +292,14 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
       return
     }
     pending=sel.getRangeAt(0).cloneRange()
+    if(linking) {
+      const attach=control('Link2','关联到这里',confirmLink)
+      attach.append('关联到这里')
+      attach.className='annotate'
+      bar.replaceChildren(attach)
+      placeSelection(bar,pending,main)
+      return
+    }
     const pens=el('div','','pens')
     pens.role='group'
     pens.ariaLabel='高亮颜色'
@@ -194,7 +313,11 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     write.className='annotate'
     bar.replaceChildren(pens,el('span','','divider'),write,
       control('BookmarkPlus','添加书签',bookmark,17),control('Languages','中英对照',()=>{const m=create();if(m)translate(m)},18),
-      control('Copy','复制选文',()=>{window.reader.write(sel.toString());bar.hidden=true;toast('选文已复制')},16))
+      control('Copy','复制选文',async()=>{
+        const copied=await window.reader.write(sel.toString())
+        if(copied) bar.hidden=true
+        toast(copied?'选文已复制':'复制失败，请重试')
+      },16))
     placeSelection(bar,pending,main)
     if(!bar.hidden) reveal(bar,[{opacity:0,translate:bar.dataset.side==='below'?'0 -4px':'0 4px',scale:'.965'},
       {opacity:1,translate:'none',scale:'1'}],175)
@@ -211,7 +334,7 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
   })
   window.addEventListener('resize',()=>bar.hidden=true)
   main.addEventListener('click',e=>{
-    if(!getSelection()?.isCollapsed || (e.target as Element).closest('button,a,img,summary')) return
+    if(linking || !getSelection()?.isCollapsed || (e.target as Element).closest('button,a,img,summary')) return
     const caret=document.caretPositionFromPoint(e.clientX,e.clientY)
     if(!caret) return
     for(const m of marks) {
@@ -226,7 +349,11 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
   dialog.onclose=()=>operation++
   function jump(mark:Mark) {
     const range=anchored.get(mark.id)
-    if(!range) return toast('原文已变化，保留了摘录，未能定位')
+    if(!range) {
+      if(missing(mark)) edit(mark)
+      else toast('原文已变化，保留了摘录，未能定位')
+      return
+    }
     unfold(range.startContainer.parentElement!)
     main.scrollTop+=range.getBoundingClientRect().top-main.getBoundingClientRect().top-main.clientHeight*.32
     const pulse=new Highlight(range)
@@ -234,11 +361,21 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     setTimeout(()=>{if(CSS.highlights.get('pulse')===pulse)CSS.highlights.delete('pulse')},1800)
   }
   function rename(from:string,to:string) {
+    endLink()
     const move=relocated(from,to)
     path=move(path)
     const updated=marks.map(m=>({...m,path:move(m.path)}))
     localStorage.setItem(key,JSON.stringify(updated))
     marks=updated
   }
-  return {rename,set(p:string,on:boolean){path=p;enabled=on;pending=undefined;painted=undefined;bar.hidden=true;paint()},paint,bookmark,edit,jump,all:()=>marks}
+  function set(p:string,on:boolean,sections:Heading[]=[]) {
+    endLink()
+    path=p
+    enabled=on
+    headings=sections
+    pending=painted=undefined
+    bar.hidden=true
+    paint()
+  }
+  return {rename,set,paint,bookmark,edit,jump,all:()=>marks,location,missing,relink,endLink,linking:()=>!!linking}
 }

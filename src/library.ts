@@ -6,7 +6,7 @@ import { icon,type Icon } from './icons'
 import type {Hit} from '../native/shared'
 import type {Mark} from './marks'
 import {refine} from './refine'
-import {localDate} from './note-library'
+import {localDate,isFeedback} from './note-library'
 
 type Mode='quick'|'global'|'stars'|'notes'
 type Row=Hit & {directory?:boolean,mark?:Mark}
@@ -15,6 +15,7 @@ export function library(actions:{
   open:(path:string)=>Promise<void>, compare:(path:string)=>Promise<void>,
   locate:(term:string,nth:number)=>void, marks:()=>Mark[], jump:(mark:Mark)=>void,
   edit:(mark:Mark)=>void, forget:(path:string)=>void, toast:(s:string)=>void,
+  feedback:()=>void,missing:(m:Mark)=>boolean,
   scopes:()=>string[],onChange:()=>void,empty:()=>void
 }) {
   const bar=$('#tabs')
@@ -273,7 +274,7 @@ export function library(actions:{
       const parent=path.split('/').slice(-3,-1).join(' / ')
       const first=el('strong',mark?.note||mark?.quote||name)
       const desc=el('small')
-      const content=mark ? name+'　·　'+(mark.note?mark.quote:mark.bookmark?'书签':'高亮') : snippet||parent||'/'
+      const content=mark ? (actions.missing(mark)?'原句待确认 · ':isFeedback(mark)?'反馈 · ':'')+name+'　·　'+(mark.note?mark.quote:mark.bookmark?'书签':'高亮') : snippet||parent||'/'
       const term=row.term||query
       const offset=term ? content.toLowerCase().indexOf(term) : -1
       if(offset>=0) desc.append(content.slice(0,offset),el('mark',content.slice(offset,offset+term.length)),content.slice(offset+term.length))
@@ -304,7 +305,16 @@ export function library(actions:{
     list.scrollTop=0
     choose(0,false)
     $('#palette .filters span').textContent=rows.length ? rows.length+(rows.length===100 && (mode==='quick'||mode==='global')?'+':'')+' 项':''
-    if(mode==='notes') filters.noteTools(rows.map(r=>r.mark!))
+    if(mode==='notes') {
+      filters.noteTools(rows.map(r=>r.mark!))
+      const here=current && !document.body.classList.contains('at-home') && !$('[data-menu=more]').classList.contains('code-mode')
+      const count=here?actions.marks().filter(m=>m.path===current && isFeedback(m)).length:0
+      const feedback=el('button',count?'本篇 · '+count+' 条反馈':'核对反馈')
+      feedback.id='open-feedback'
+      feedback.title='逐篇核对明确加入反馈的批注'
+      feedback.onclick=()=>{dialog.close();actions.feedback()}
+      hints.append(feedback)
+    }
     else hints.textContent=right?'选择右侧文档　　↑ ↓  选择　　 ↵  对照':mode==='global' && filters.options().allWords?'同一文档需包含所有词，按空格分词，回车定位第一个词':'↑ ↓  选择　　 ↵  打开　　 ⌥ ↵  分栏对照'
   }
   function refresh() {

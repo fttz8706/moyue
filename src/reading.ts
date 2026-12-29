@@ -137,14 +137,14 @@ export function enhance(article:HTMLElement,refresh:()=>void) {
   const target=wide.querySelector('article')!
   wide.querySelector('button')!.onclick=()=>wide.close()
   wide.onclose=()=>target.replaceChildren()
-  target.onclick=e=>{
+  target.onclick=async e=>{
     e.preventDefault()
     const cell=(e.target as Element).closest('td,th')
     if(cell) {
-      window.reader.write(cell.textContent || '')
+      const copied=await window.reader.write(cell.textContent || '')
       reveal(cell,[{background:'var(--selected)'},{background:'transparent'}],600)
       const hint=wide.querySelector('span')!
-      hint.textContent='已复制单元格'
+      hint.textContent=copied?'已复制单元格':'复制失败，请重试'
       setTimeout(()=>hint.textContent='点击单元格复制',1100)
     }
   }

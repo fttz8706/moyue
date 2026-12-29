@@ -37,7 +37,7 @@ const reader: ReaderBridge = {
   remove: path => ipcRenderer.invoke('remove',path),
   image: (path, src) => ipcRenderer.invoke('image',path,src),
   external: url => ipcRenderer.invoke('external',url),
-  write: value => ipcRenderer.send('copy',value),
+  write: value => ipcRenderer.invoke('copy',value).catch(()=>false),
   reveal: () => ipcRenderer.send('reveal'),
   output: pdf => ipcRenderer.invoke('output',pdf),
   onAction: fn => { ipcRenderer.on('action', (_event, action) => fn(action)) }

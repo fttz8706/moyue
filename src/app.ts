@@ -16,6 +16,7 @@ import {homeScreen} from './home'
 import {clearPlaces,readingPosition,savedPlaces,type Place} from './places'
 import { library } from './library'
 import { annotations } from './marks'
+import {feedbackPanel} from './feedback'
 import { enhance,unfold,previews,minimap,rememberFolds } from './reading'
 import { standalone } from './export'
 import {initMotion,relayout,reveal,enterPage} from './motion'
@@ -64,10 +65,10 @@ let readerChanged=false
 const position=readingPosition(main,()=>page,()=>source?undefined:file?.path,()=>recent,toast)
 
 const map = minimap(main)
-const marks = annotations(main,()=>article,()=>page!.indexed(),toast,()=>{workspace.save();home.refresh()})
+const marks = annotations(main,()=>article,()=>page!.indexed(),toast,()=>{workspace.save();home.refresh()},()=>updates.resume())
 const updates=externalUpdates({
-  current:()=>file, blocked:()=>!!composer || startingEditor || find.visible(),
-  inspecting:()=>false, unavailable:()=>toast('找不到文件或无法读取',true), changed:()=>{},
+  current:()=>file, blocked:()=>!!composer || startingEditor || find.visible() || marks.linking(),
+  inspecting:()=>false, unavailable:()=>toast('找不到文件或无法读取',true), changed:()=>feedback.changed(),
   replace(next) {
     const place=position.save()
     file=next
@@ -75,7 +76,12 @@ const updates=externalUpdates({
     home.refresh()
   }
 })
+const feedback=feedbackPanel({
+  active:()=>!home.visible() && !source?file:undefined,open:path=>navigate(path),reload:()=>updates.reload(),
+  marks:marks.all,locate:marks.location,relink:marks.relink,edit:marks.edit
+})
 const workspace = library({
+  feedback:feedback.show,missing:marks.missing,
   open:path=>navigate(path),compare,toast,forget:deck.forget,marks:marks.all,jump:marks.jump,edit:marks.edit,
   scopes:()=>folders.scopes(),onChange:()=>home.refresh(),empty:closeReader,
   locate(term,nth) {
@@ -171,6 +177,7 @@ function closeReader() {
 }
 function showHome() {
   if(home.visible()) return
+  marks.endLink()
   menu.close()
   if(view) {
     position.save()
@@ -326,7 +333,7 @@ function draw(place:Place|number,hash='',refresh=false) {
   article=page.article
   const current=view=page.view
   folds?.(article,current.headings)
-  marks.set(file.path,!source)
+  marks.set(file.path,!source,view.headings)
   updateFilename()
   $('#count').textContent = view.words.toLocaleString('zh-CN')+' 字'
   $('#time').textContent = '约 '+Math.max(1,Math.ceil(view.words/350))+' 分钟'
@@ -396,6 +403,7 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
 async function write(request:EditRequest) {
   if(startingEditor || composer || document.querySelector('dialog[open]')) return
   startingEditor=true
+  marks.endLink()
   menu.close()
   if(find.visible()) find.close()
   if(document.body.classList.contains('focused')) focus(false)
@@ -528,8 +536,8 @@ async function command(cmd:Command) {
       break
     case 'top': main.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}); break
     case 'reveal': if (file.path) bridge.reveal();break
-    case 'copyPath': bridge.write(file.path); toast('路径已复制');break
-    case 'copyText': bridge.write(file.text); toast('原文已复制');break
+    case 'copyPath': toast(await bridge.write(file.path)?'路径已复制':'复制失败，请重试');break
+    case 'copyText': toast(await bridge.write(file.text)?'原文已复制':'复制失败，请重试');break
     case 'print':case 'pdf': {
       const snapshot = view
       await snapshot?.loaded
@@ -590,6 +598,7 @@ document.addEventListener('keydown',e => {
   if (e.key === 'Escape') {
     if (menu.visible()) menu.close()
     else if (find.visible()) find.close()
+    else if(marks.linking()) marks.endLink()
     else if(home.visible()) closeHome()
     else if(document.body.classList.contains('focused')) focus(false)
     else if(!right.hidden) relayout(article,endSplit)
@@ -661,6 +670,7 @@ document.addEventListener('drop',async e => {
 function renamed(path:string,next:string,history:string[]) {
   const move=relocated(path,next)
   recent=history
+  feedback.changed()
   for(const visit of pages) visit.path=move(visit.path)
   clearPlaces(path,next)
   marks.rename(path,next)

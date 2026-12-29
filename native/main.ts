@@ -328,7 +328,10 @@ function registerBridge() {
     if (!safeExternal(url)) return false
     try { await shell.openExternal(url); return true } catch { return false }
   })
-  ipcMain.on('copy', (_,text) => { if (typeof text === 'string') clipboard.writeText(text) })
+  ipcMain.handle('copy', (_,text) => {
+    if(typeof text!=='string') return false
+    try { clipboard.writeText(text);return true } catch { return false }
+  })
   ipcMain.on('reveal',() => { if (current) shell.showItemInFolder(current) })
   ipcMain.handle('output', (_,pdf) => output(pdf))
 }

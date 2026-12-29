@@ -74,7 +74,7 @@ export interface ReaderBridge {
   remove(path?: string): Promise<string[]>
   image(path: string, src: string): Promise<Uint8Array | null>
   external(url: string): Promise<boolean>
-  write(value: string): void
+  write(value: string): Promise<boolean>
   reveal(): void
   output(pdf: boolean): Promise<string>
   onAction(fn: (event: Action) => void): void

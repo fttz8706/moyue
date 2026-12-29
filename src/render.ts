@@ -184,8 +184,8 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
       button.title = '复制代码'
       button.setAttribute('aria-label','复制代码')
       button.append(icon('Copy',15))
-      button.onclick = () => {
-        window.reader.write(code.textContent || '')
+      button.onclick = async () => {
+        if(!await window.reader.write(code.textContent || '')) return toast('复制失败，请重试')
         button.classList.add('done')
         button.replaceChildren(icon('Check',15))
         toast('代码已复制')

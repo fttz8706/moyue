@@ -1,7 +1,8 @@
+import {locateQuote,type QuoteAnchor} from './quote-anchor'
+
 // Offsets are UTF-16 code units, as in DOM Range and the saved 2.0 annotations.
 // Find and annotations must both skip the reader's controls and the hidden MathML.
 type Part = {node:Text,at:number,block:number}
-type Anchor = {start:number,quote:string,context:string}
 // Store line positions without copying passages into the reading history.
 export type Paragraph = {block:number,offset:number,length:number,hash:number,before:number,after:number}
 function fingerprint(text:string,from:number,to:number) {
@@ -56,7 +57,9 @@ function indexText(article:HTMLElement) {
     r.setEnd(b.node,end-b.at)
     return r
   }
-  function capture(r:Range) {
+  let stamp:number|undefined
+  const version=()=>stamp??=fingerprint(text,0,text.length)
+  function capture(r:Range,limit=Infinity) {
     const first=offsets.get(r.startContainer),last=offsets.get(r.endContainer)
     // A mouse selection usually has two Text endpoints. A bookmark or Select All
     // can end on an element, including non-readable children at either edge.
@@ -65,21 +68,17 @@ function indexText(article:HTMLElement) {
     const tail=last===undefined ? parts.findLast(p=>r.intersectsNode(p.node)) : undefined
     const end=last!==undefined ? last+r.endOffset : tail && tail.at+tail.node.length
     if(start===undefined || end===undefined || end<=start) return
-    return {start,quote:text.slice(start,end),context:text.slice(Math.max(0,start-32),start)}
+    const quote=text.slice(start,Math.min(end,start+limit))
+    return {start,quote,context:text.slice(Math.max(0,start-32),start),
+      following:text.slice(start+quote.length,start+quote.length+32),version:version(),
+      repeated:text.indexOf(quote)!==start || text.indexOf(quote,start+1)!==-1}
   }
-  function find({quote,start,context}:Anchor) {
-    if(!quote) return
-    const matchesContext=(i:number)=>!context || text.endsWith(context,i)
-    // Unmodified documents need no substring scan, even for common short quotes.
-    if(start>=0 && text.startsWith(quote,start) && matchesContext(start))
-      return range(start,start+quote.length)
-    let at=-1,best=Infinity
-    for(let i=text.indexOf(quote);i!==-1;i=text.indexOf(quote,i+1)) {
-      const cost=Math.abs(i-start)+(matchesContext(i)?0:text.length+1)
-      if(cost<best) {at=i;best=cost}
-      if(i>start && i-start>=best) break
-    }
-    if(at>=0) return range(at,at+quote.length)
+  function find(mark:QuoteAnchor) {
+    const at=locateQuote(text,mark,version())
+    if(at!==undefined) return range(at,at+mark.quote.length)
+  }
+  function startOf(r:Range) {
+    return (offsets.get(r.startContainer)??0)+r.startOffset
   }
   function matches(expr:RegExp,limit:number) {
     const ranges:Range[]=[]
@@ -139,7 +138,7 @@ function indexText(article:HTMLElement) {
     if(best!==0) for(let i=0;i<boundaries.length;i++) if(i!==p.block) check(i)
     if(closest>=0 && !tied) return range(closest,closest+1)
   }
-  return {capture,find,matches,paragraph,locate,nearby}
+  return {capture,find,startOf,matches,paragraph,locate,nearby}
 }
 
 export type TextIndex=ReturnType<typeof indexText>

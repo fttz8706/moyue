@@ -84,3 +84,59 @@ dialog#note::backdrop{background:#172b2630;backdrop-filter:blur(2px)}
 #note[data-kind=translation] .sheet-actions{margin-top:14px}
 #note[data-kind=translation] .primary{margin-left:auto}
 @media(prefers-reduced-motion:reduce){.pen{transition:none}}
+
+.note-sharing,.note-sharing label,.note-lost,#relink{display:flex;align-items:center;gap:8px}
+.note-sharing{padding:4px 0 12px;justify-content:space-between}
+.note-sharing label{font-size:13px;cursor:pointer}
+.note-sharing small,.note-lost,#relink span{font-size:12px;color:var(--secondary)}
+.note-sharing label:has(:disabled){color:var(--dim);cursor:default}
+:is(#note,#feedback) input[type=checkbox]{margin:0;accent-color:var(--accent);cursor:pointer;width:15px;height:15px;flex:none}
+:is(#note,#feedback) input:focus-visible,#feedback :is(pre,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.note-lost{margin-top:9px;justify-content:space-between}
+#note :is(.note-lost button,.expand-quote),#relink button,.unlinked button{font-size:12px;padding:4px 6px;color:var(--accent)}
+#note blockquote.expanded{max-height:none}
+#note[data-kind=link]>small{display:block;margin:10px 0 6px}
+#note[data-kind=link] .sheet-actions{margin-top:10px}
+#relink{padding:7px 16px;color:var(--accent);background:var(--selected);font-size:13px;flex:none}
+#relink strong{flex:none}
+#relink span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#relink button{margin-left:auto}
+#hints span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-right:auto}
+#open-feedback{gap:6px;height:30px;padding:0 13px;background:var(--accent);color:var(--paper);font-weight:550;font-size:12.5px}
+
+dialog#feedback{width:min(860px,94vw);height:min(580px,88vh);padding:18px 22px 16px}
+#feedback[open]{display:flex;flex-direction:column}
+#feedback .sheet-head{color:var(--accent);margin-bottom:18px}
+#feedback .sheet-head>button{margin-left:auto}
+#feedback select{width:100%;min-width:0;font:13px var(--sans);color:var(--ink);background:var(--soft);padding:6px 10px;
+  border-radius:8px;border:1px solid var(--hair);text-overflow:ellipsis;cursor:pointer}
+#feedback select:disabled{appearance:none;cursor:default}
+#feedback .sheet-head select{width:auto;max-width:64%;margin-left:8px}
+.feedback-body{flex:1;min-height:0;display:grid;grid-template-columns:4fr 5fr;gap:20px;padding-bottom:18px}
+.feedback-body>div{display:flex;min-height:0;min-width:0;flex-direction:column;gap:10px}
+.feedback-list,#feedback-preview{flex:1;overflow:auto;min-height:0;scrollbar-width:thin;overscroll-behavior:contain}
+.feedback-list>p{padding:12px;line-height:1.75;font-size:14px;color:var(--secondary)}
+.feedback-item{display:flex;gap:5px;align-items:center;border-bottom:1px solid var(--hair);padding:11px 5px}
+.feedback-item label{display:flex;min-width:0;gap:10px;cursor:pointer;align-items:flex-start;flex:1}
+#feedback .feedback-item label input{margin-top:3px}
+.feedback-item span{display:block;min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:13px;color:var(--secondary)}
+.feedback-item strong{color:var(--ink);display:block;overflow:hidden;text-overflow:ellipsis;margin:3px 0;font-weight:550;font-size:14px}
+.feedback-item small{color:var(--accent);font-size:12px}
+.feedback-item.unlinked small{color:var(--secondary)}
+.feedback-item.unlinked label{cursor:default}
+.feedback-item button{width:auto;min-width:28px;height:28px;color:var(--accent)}
+.feedback-result>strong{display:flex;align-items:center;height:33px;font-size:13px;color:var(--secondary);font-weight:550}
+#feedback-preview{margin:0;white-space:pre-wrap;user-select:text;background:var(--subtle);color:var(--ink);font:14px/1.8 var(--font);
+  overflow-wrap:anywhere;padding:17px 18px;border-radius:10px}
+#feedback-preview:empty::before{content:"没有选中的反馈";color:var(--dim)}
+#feedback .sheet-actions span{font-size:12.5px;color:var(--secondary);margin-right:auto}
+@media(max-height:565px){
+  dialog#note.sheet{padding:12px 16px}
+  #note .sheet-head{margin-bottom:8px}
+  #note blockquote{max-height:16vh}
+  #note textarea{min-height:65px;max-height:20vh}
+  dialog#feedback{padding:14px 16px}
+  #feedback .sheet-head{margin-bottom:10px}
+  .feedback-body{gap:12px;padding-bottom:10px}
+}
+@media print{#relink,#feedback{display:none!important}}
