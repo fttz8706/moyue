@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify'
 import {documentBlocks,type Blocks} from './document-blocks'
+import {readingStep} from './reading-profile'
 import Slugger from 'github-slugger'
 import { parseMarkdown, wordCount } from './markdown'
 import { icon, type Icon } from './icons'
@@ -21,7 +22,9 @@ const allowedAttrs = ('href name id src alt title align colspan rowspan start re
   'stroke stroke-width fill xmlns stretchy accent columnalign scriptlevel displaystyle').split(' ')
 
 export function sanitized(markdown:string,editLines?:number[]) {
+  readingStep?.('start')
   const html=parseMarkdown(markdown,editLines)
+  readingStep?.('markdown')
   let input:string|DocumentFragment=html
   // For raw HTML and media, parse in an inert template before handing nodes
   // to the sanitizer. Prose can go directly through the same DOMPurify policy,
@@ -130,9 +133,12 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
   const live = () => alive
   const raw = source || /\.txt$/i.test(file.name)
   const guide=!file.path && !source && !editLines
-  const fragment = document.createDocumentFragment()
+  const empty=!file.text.trim()
+  // Keep the sanitized fragment inert until all media sources have been
+  // resolved or removed. Avoid moving every block through a second fragment.
+  const fragment=empty || raw?document.createDocumentFragment():sanitized(file.text,editLines)
   let words = 0,blocks:Blocks|undefined
-  if (!file.text.trim()) {
+  if (empty) {
     const p = document.createElement('p')
     p.textContent = editLines?'预览会显示在这里':'这份文档是空的'
     p.className = 'empty-doc'
@@ -145,8 +151,9 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
     fragment.append(pre)
     words = wordCount(file.text)
   } else {
-    fragment.append(sanitized(file.text,editLines))
+    readingStep?.('sanitize')
     if(compare) blocks=documentBlocks(fragment,file.text)
+    readingStep?.('blocks')
     for (const el of fragment.querySelectorAll<HTMLElement>('[id],[name]')) {
       anchors.set(el.id || el.getAttribute('name') || '',el)
       el.removeAttribute('id')

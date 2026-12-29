@@ -20,6 +20,7 @@ import { library } from './library'
 import { annotations } from './marks'
 import {feedbackPanel} from './feedback'
 import { enhance,unfold,previews,minimap,rememberFolds } from './reading'
+import {focusTools,paragraphFocus} from './reading-focus'
 import { standalone } from './export'
 import {initMotion,relayout,reveal,enterPage} from './motion'
 import { mountIcons } from './icons'
@@ -28,6 +29,7 @@ import { panels } from './panels'
 import { renderDocument, type DocumentView } from './render'
 import { initFind } from './find'
 import {readingPages} from './pages'
+import {readingStep} from './reading-profile'
 import { folderPanel } from './folders'
 import { outline } from './outline'
 import { previewer } from './preview'
@@ -52,6 +54,7 @@ const deck=readingPages(main,toast,()=>{
 let page:ReturnType<typeof deck.show>|undefined
 const find=initFind(main,()=>article,()=>page!.indexed())
 const toc = outline(main)
+const passage=paragraphFocus(main)
 
 const preview = previewer()
 let file: DocumentData
@@ -88,7 +91,7 @@ const feedback=feedbackPanel({
   marks:marks.all,locate:marks.location,relink:marks.relink,edit:marks.edit
 })
 const workspace = library({
-  feedback:feedback.show,missing:marks.missing,
+  feedback:feedback.show,missing:marks.missing,leaveFocus,
   open:path=>navigate(path),compare,toast,forget:deck.forget,marks:marks.all,jump:marks.jump,edit:marks.edit,
   scopes:()=>folders.scopes(),onChange:()=>home.refresh(),empty:closeReader,
   locate(term,nth) {
@@ -167,7 +170,7 @@ function closeReader() {
   review.stop()
   position.save()
   if(find.visible()) find.close()
-  if(document.body.classList.contains('focused')) focus(false)
+  leaveFocus()
   endSplit()
   updates.cancel()
   bridge.closeDocument()
@@ -180,6 +183,7 @@ function closeReader() {
   article=document.createElement('article')
   main.replaceChildren(article)
   position.restore({ratio:0})
+  passage.set()
   toc.set(article,[],false,jump)
   map.set(article)
   marks.set('',false)
@@ -196,7 +200,7 @@ function showHome() {
   if(view) {
     position.save()
     if(find.visible()) find.close()
-    if(document.body.classList.contains('focused')) focus(false)
+    leaveFocus()
   }
   getSelection()?.removeAllRanges()
   $('#selection').hidden=true
@@ -290,7 +294,7 @@ function toast(text:string,reselect=false) {
 }
 
 const menu = panels({
-  command, file:() => file, source:()=>source, recent:()=>recent,
+  command, file:() => file, source:()=>source, recent:()=>recent,beforeLayout:position.beforeLayout,
   open:path => void navigate(path),remove:removeRecent,later:path=>workspace.later().includes(path),changed:()=>{review.settings();home.refresh()}
 })
 
@@ -352,13 +356,20 @@ function draw(place:Place|number,hash='',refresh=false,edit?:OwnEdit) {
   marks.set(file.path,!source,view.headings)
   updateFilename()
   $('#count').textContent = view.words.toLocaleString('zh-CN')+' 字'
-  $('#time').textContent = '约 '+Math.max(1,Math.ceil(view.words/350))+' 分钟'
   updateNavigation()
   $('[data-menu=more]').classList.toggle('code-mode',source)
+  if(readingStep) {
+    readingStep('prepare')
+    void main.scrollHeight
+    readingStep('layout')
+  }
   position.restore(point,!!file.path && !source && !hash)
-  toc.set(article,view.headings,source || /\.txt$/i.test(file.name),jump,refresh)
+  readingStep?.('restore')
+  passage.set(source?undefined:article)
+  toc.set(article,view.headings,source || /\.txt$/i.test(file.name),jump,refresh,view.words)
   review.set(file.path,article,view,edit)
   map.set(article)
+  readingStep?.('navigation')
   if (find.visible()) find.search()
   const initial = main.scrollTop
   void current.loaded.then(() => {
@@ -389,7 +400,7 @@ async function navigate(target:string | OpenRequest | File, index?:number, refre
     if (!file) showHome()
     menu.close()
     if (find.visible()) find.close()
-    if (document.body.classList.contains('focused')) focus(false)
+    leaveFocus()
     if (!prefs.sidebar) { prefs.sidebar=true; relayout(article,style) }
     toast('')
     folders.add(result.folders)
@@ -429,7 +440,7 @@ async function write(request:EditRequest) {
   marks.endLink()
   menu.close()
   if(find.visible()) find.close()
-  if(document.body.classList.contains('focused')) focus(false)
+  leaveFocus()
   if(view) position.save()
   $('#selection').hidden=true
   $('#excerpt').hidden=true
@@ -479,10 +490,16 @@ async function write(request:EditRequest) {
   finally {startingEditor=false;updates.resume()}
 }
 
+const setFocusTools=focusTools(main)
 function focus(on:boolean) {
   if(on) review.stop()
+  position.beforeLayout()
   relayout(article,()=>document.body.classList.toggle('focused',on))
   main.focus({preventScroll:true})
+  setFocusTools(on)
+}
+function leaveFocus() {
+  if(document.body.classList.contains('focused')) focus(false)
 }
 async function command(cmd:Command) {
   if(startingEditor) return
@@ -522,7 +539,7 @@ async function command(cmd:Command) {
     case 'reopen': await workspace.reopen();break
     case 'bookmark':marks.bookmark();break
     case 'split':
-      if(document.body.classList.contains('focused'))focus(false)
+      leaveFocus()
       if(right.hidden) workspace.show('quick',true)
       else relayout(article,endSplit)
       break
@@ -553,15 +570,15 @@ async function command(cmd:Command) {
     case 'forward': await travel(cursor+1); break
     case 'source': review.stop();source=!source; draw(position.ratio());break
     case 'sidebar':
-      if (document.body.classList.contains('focused')) focus(false)
+      leaveFocus()
       prefs.sidebar=!prefs.sidebar
       relayout(article,style)
       break
     case 'focus': focus(!document.body.classList.contains('focused'));break
     case 'find': case 'prev': case 'next': find.command(cmd);break
     case 'resetSize':case 'larger':case 'smaller':
-      changeSize(cmd==='resetSize'?0:cmd==='larger'?1:-1)
-      toast('字号 '+prefs.size+' px')
+      position.beforeLayout()
+      toast('字号 '+changeSize(cmd==='resetSize'?0:cmd==='larger'?1:-1)+' px')
       break
     case 'top': main.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}); break
     case 'reveal': if (file.path) bridge.reveal();break
@@ -669,7 +686,7 @@ main.addEventListener('wheel',e=>{
   if(e.ctrlKey || e.metaKey){
     e.preventDefault()
     zoom+=e.deltaY
-    if(Math.abs(zoom)>7){changeSize(zoom<0?1:-1);zoom=0}
+    if(Math.abs(zoom)>7){position.beforeLayout();changeSize(zoom<0?1:-1);zoom=0}
   } else if(Math.abs(e.deltaX)>Math.abs(e.deltaY)*2 && !(e.target as Element).closest('.table-scroll,pre,.katex-block')) {
     wheel+=e.deltaX
     if(Math.abs(wheel)>125){void command(wheel<0?'back':'forward');wheel=NaN}

@@ -73,8 +73,20 @@ function indexText(article:HTMLElement) {
       following:text.slice(start+quote.length,start+quote.length+32),version:version(),
       repeated:text.indexOf(quote)!==start || text.indexOf(quote,start+1)!==-1}
   }
-  function find(mark:QuoteAnchor,sameSection?:(node:Node)=>boolean) {
-    const at=locateQuote(text,mark,version(),sameSection && (i=>sameSection(partAt(i).node)))
+  function headingOnly(at:number,sample:string) {
+    // A sample may span several headings, whitespace and a full stop from
+    // the previous paragraph. Look for actual body text in each block.
+    const end=at+sample.length
+    while(at<end) {
+      const {node,block}=partAt(at)
+      const next=Math.min(end,boundaries[block]??end)
+      if(/[\p{L}\p{N}]/u.test(text.slice(at,next)) && !node.parentElement?.closest('h1,h2,h3,h4,h5,h6')) return false
+      at=next
+    }
+    return true
+  }
+  function find(mark:QuoteAnchor) {
+    const at=locateQuote(text,mark,version(),headingOnly)
     if(at!==undefined) return range(at,at+mark.quote.length)
   }
   function startOf(r:Range) {

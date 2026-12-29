@@ -48,5 +48,7 @@ dialog#file-dialog{width:360px;padding:24px}
 .tree-file.insert-after{translate:0 -2px}
 
 @media screen{
-  body:not(.focused,.split) #panes:has(#outline-panel:not([hidden])) main article{width:min(calc(100% - clamp(48px,7vw,108px)),var(--measure))}
+  /* Only the panel itself affects the margins. Changes inside a document,
+     tab or map must not invalidate the entire reading pane. */
+  body:not(.focused,.split) #panes:has(> #outline-panel:not([hidden])) main article{width:min(calc(100% - clamp(48px,7vw,108px)),var(--measure))}
 }

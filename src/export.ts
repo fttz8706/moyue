@@ -11,6 +11,7 @@ export async function standalone(article:HTMLElement,view:DocumentView,name:stri
     if(slug && !copies[i].id) copies[i].id=slug
   })
   clone.querySelectorAll('[data-change]').forEach(n=>n.removeAttribute('data-change'))
+  clone.querySelectorAll('[data-reading]').forEach(n=>n.removeAttribute('data-reading'))
   clone.querySelectorAll('button,.code-head').forEach(b=>b.remove())
   clone.querySelectorAll('details').forEach(d=>d.open=true)
   clone.querySelectorAll('.folded,.closed,.contrast,.numbered').forEach(n=>n.classList.remove('folded','closed','contrast','numbered'))

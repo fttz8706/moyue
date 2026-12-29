@@ -15,7 +15,7 @@ export function library(actions:{
   open:(path:string)=>Promise<void>, compare:(path:string)=>Promise<void>,
   locate:(term:string,nth:number)=>void, marks:()=>Mark[], jump:(mark:Mark)=>void,
   edit:(mark:Mark)=>void, forget:(path:string)=>void, toast:(s:string)=>void,
-  feedback:()=>void,missing:(m:Mark)=>boolean,
+  feedback:()=>void,missing:(m:Mark)=>boolean,leaveFocus:()=>void,
   scopes:()=>string[],onChange:()=>void,empty:()=>void
 }) {
   const bar=$('#tabs')
@@ -255,7 +255,7 @@ export function library(actions:{
     const query=input.value.trim()
     filters.save(query)
     dialog.close()
-    if((other||right) && document.body.classList.contains('focused')) document.body.classList.remove('focused')
+    if(other||right) actions.leaveFocus()
     if((other||right) && row.path && !row.directory && !row.mark) return actions.compare(row.path)
     await actions.open(row.path)
     if(current!==row.path) return

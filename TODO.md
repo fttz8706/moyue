@@ -1,8 +1,8 @@
 # 墨阅待开发清单
 
-**建议从 [R01 批注归属保护](#r01-批注归属保护) 开始。** 这个问题已在预览版复现，可能把旧项目的意见带进新项目的反馈预览。[R02 长文性能](#r02-长文性能) 可以独立推进。
+**下一步优先在同一台 Mac 上验收 [R02 长文性能](#r02-长文性能)。** [R01 批注归属保护](#r01-批注归属保护) 和第一轮日常阅读已完成回归。没有 Mac 时可先从第二轮的 [R07 句子级改动对照](#r07-句子级改动对照) 开始。
 
-整理于 2026 年 12 月 29 日，基于 `feature/reading-first` 的 `3b55d0d`。单篇阅读、原处续读、私人批注、复制反馈、按段核对更新均已可用。跨次复查已有试用开关，默认关闭。下列优先级是建议顺序，新功能先做可单独试用的最小版本。
+更新于 2026 年 12 月 29 日，本轮基于 `feature/reading-first` 的 `b29fc93`。单篇阅读、原处续读、私人批注、复制反馈、按段核对更新均已可用。跨次复查已有试用开关，默认关闭。下列优先级是建议顺序，新功能先做可单独试用的最小版本。
 
 [产品文档](PRODUCT.md) · [现有功能与快捷键](README.md) · [试读样稿](examples/试读说明.md) · [回归记录](TESTING.md) · [性能基线](PERFORMANCE.md) · [开发与交接](#开发与交接)
 
@@ -12,15 +12,15 @@
 
 ### P0　优先修复
 
-- [ ] [R01 批注归属保护](#r01-批注归属保护)　同一路径换了项目，旧反馈不能自动跟过去。
-- [ ] [R02 长文性能](#r02-长文性能)　控制 1 MiB 图文的打开耗时，保住小文档和连续更新的速度。
+- [x] [R01 批注归属保护](#r01-批注归属保护)　同一路径换了项目，旧反馈不能自动跟过去。[同名章节、重启和改名回归](TESTING.md#批注归属)
+- [ ] [R02 长文性能](#r02-长文性能)　控制 1 MiB 图文的打开耗时，保住小文档和连续更新的速度。已完成[优化和 Linux 对照](PERFORMANCE.md#日常阅读性能)。待验收 · 缺同一台 Mac 上的[两轮对照](PERFORMANCE.md#在-mac-上复测)。
 
 ### P1　第一轮，日常阅读
 
-- [ ] [R03 沉浸式阅读](#r03-沉浸式阅读)　专注模式下，静读时自动收起工具。
-- [ ] [R04 段落聚焦](#r04-段落聚焦)　让当前段落更容易辨认，随时恢复普通阅读。
-- [ ] [R05 章节与剩余时间](#r05-章节与剩余时间)　能看出读到哪一节、还要读多久。
-- [ ] [R06 阅读样式预设](#r06-阅读样式预设)　快速切换技术文档、长篇文章和方案报告的排版。
+- [x] [R03 沉浸式阅读](#r03-沉浸式阅读)　专注模式下，静读时自动收起工具。[显隐与键盘回归](TESTING.md#阅读交互)
+- [x] [R04 段落聚焦](#r04-段落聚焦)　让当前段落更容易辨认，随时恢复普通阅读。[三种主题、选文和导出回归](TESTING.md#阅读交互)
+- [x] [R05 章节与剩余时间](#r05-章节与剩余时间)　能看出读到哪一节、还要读多久。[页脚与大纲回归](TESTING.md#阅读交互)
+- [x] [R06 阅读样式预设](#r06-阅读样式预设)　快速切换技术文档、长篇文章和方案报告的排版。[排版与升级回归](TESTING.md#阅读交互)
 
 ### P1　第二轮，改稿与续读
 
@@ -62,19 +62,19 @@
 
 1. 在初稿中给原句写「请向学校确认接力赛经费。」，勾选「加入反馈」并保存。
 2. 用替换稿覆盖临时副本，等正文刷新后打开「书签与批注 → 核对反馈」。
-3. 已复现的结果是河道工程的预览里出现运动会意见，复制按钮可用。将替换稿二级标题改为「费用说明」时，旧意见才进入待确认区。
+3. 原预览版中，河道工程的预览里出现运动会意见，复制按钮可用。将替换稿二级标题改为「费用说明」时，旧意见才进入待确认区。
 
 **验收**　同名章节和一条通用引文不足以确认归属。无法确认时保留旧引文和意见，标为「原句待确认」，不在新文自动高亮或加入复制预览。仅有这一条时复制按钮禁用。手动重新关联需确认，取消不丢原记录。另测正常插段、改标题、重复句、重启和已知改名，避免把正常改稿全部判成换文档。
 
-**入口**　`src/quote-anchor.ts` 的 `locateQuote`、`src/text-index.ts`、`src/marks.ts`、`src/feedback.ts`。先补 `tests/reader-edges.mjs` 的同标题替换案例，再核对 `tests/notes.test.ts` 中允许同章节匹配的旧断言，联跑 `tests/feedback.mjs`。
+**入口**　`src/quote-anchor.ts` 的 `locateQuote`、`src/text-index.ts`、`src/marks.ts`、`src/feedback.ts`。复测 `tests/reader-edges.mjs` 的同标题替换案例，联跑 `tests/notes.test.ts`、`tests/feedback.mjs`。
 
 ### R02 长文性能
 
-**现状**　[两轮实测](PERFORMANCE.md#两轮实测)中，Linux 虚拟机上 1 MiB 图文的打开中位数比主分支慢 9.3%，P95 慢 4.3%。第一轮中位数慢 12.1%。字数统计已优化，下一步分开测解析、段落特征采集、布局和位置恢复。
+**现状**　[本轮 Linux 对照](PERFORMANCE.md#本轮同机对照)记录了同一候选包的两组实测。首次对照时负载波动较大，第二轮 1 MiB 打开中位数和 P95 分别退步 12.3% 和 26.9%，两轮 50 KiB 打开 P95 均超标。再次对照时两轮均在目标内。已补[分段测量](PERFORMANCE.md#分段定位)，区分篇首打开与从已保存的段落续读。仍需在同一台 Mac 上验收。
 
 **验收**　在同一台 Mac 对照主分支 `7938214` 和候选版本，每种大小各热打开 30 次，交换顺序再测一轮。目标为 1 MiB 中位数和 P95 退步均不超过 10%，50 KiB 打开 P95 不超过 400 毫秒，稳定保存至更新提示 P95 不超过 2 秒。逐轮记录原始样本、机器与版本。保留原文校验、选区保护和原处续读。
 
-**入口**　`src/render.ts`、`src/document-blocks.ts`、`src/pages.ts`、`src/places.ts`。用 `scripts/reading-benchmark.mjs` 测量，复跑 `tests/scale.mjs`、`tests/continuity.mjs`。
+**入口**　`src/render.ts`、`src/document-blocks.ts`、`src/pages.ts`、`src/places.ts`。用 `scripts/reading-benchmark.mjs` 单测，或按[同机复测步骤](PERFORMANCE.md#在-mac-上复测)运行 `scripts/compare-reading.mjs`。复跑 `tests/scale.mjs`、`tests/continuity.mjs`。
 
 ### R03 沉浸式阅读
 
@@ -82,7 +82,7 @@
 
 **验收**　工具显隐不挤动正文。悬停、键盘焦点、选文和输入期间不误隐藏。Esc 逐层退出，恢复原布局与原句。启用减弱动态效果时取消过渡。
 
-**入口**　`src/app.ts` 的 `focus`、`index.html` 的 `#focus-tools`、`src/style.css`、`src/motion.css`。扩展 `tests/continuity.mjs`、`tests/reading.mjs`。
+**入口**　`src/app.ts` 的 `focus`、`src/reading-focus.ts`、`index.html` 的 `#focus-tools`、`src/style.css`、`src/motion.css`。复测 `tests/continuity.mjs`、`tests/reading.mjs`。
 
 ### R04 段落聚焦
 
@@ -90,7 +90,7 @@
 
 **验收**　连续滚动时不闪烁、不抢滚动。表格、代码块、图片和空白处有合理回退。选文、查找、批注与改动提示仍清晰。三种主题均可关闭并恢复，打印和导出无聚焦样式。
 
-**入口**　`src/reading.ts`、`src/places.ts`、`src/article.css`、`src/appearance.ts`。扩展 `tests/reading.mjs`、`tests/reader-edges.mjs`。
+**入口**　`src/reading-focus.ts`、`src/places.ts`、`src/article.css`、`src/appearance.ts`。复测 `tests/reading.mjs`、`tests/reader-edges.mjs`。
 
 ### R05 章节与剩余时间
 
@@ -98,7 +98,7 @@
 
 **验收**　跨节、回退、缩放及外部更新后显示正确。无标题和短文可只显示全篇信息。窄窗优先给更新入口与阅读进度留空间。滚动时不反复扫描全文。
 
-**入口**　`src/outline.ts` 的 `sectionAt` 与 `sync`、`src/app.ts` 的 `draw`、`index.html`、`src/updates.css`。扩展 `tests/reading.mjs`、`tests/scale.mjs`。
+**入口**　`src/outline.ts` 的 `sectionAt` 与 `sync`、`src/app.ts` 的 `draw`、`index.html`、`src/updates.css`。复测 `tests/reading.mjs`、`tests/scale.mjs`。
 
 ### R06 阅读样式预设
 
@@ -106,7 +106,7 @@
 
 **验收**　试用后可回到原先自定义值。切换时保持阅读位置，重启保留选择。升级保留用户原偏好，缺字或字体不可用时可正常阅读。默认页宽的决定单列在 V02。
 
-**入口**　`src/appearance.ts`、`src/fonts.ts`、`src/panels.ts`。扩展 `tests/fonts.test.ts`、`tests/reading.mjs`、`tests/upgrade.mjs`。
+**入口**　`src/appearance.ts`、`src/fonts.ts`、`src/panels.ts`。复测 `tests/fonts.test.ts`、`tests/reading.mjs`、`tests/upgrade.mjs`。
 
 ### R07 句子级改动对照
 

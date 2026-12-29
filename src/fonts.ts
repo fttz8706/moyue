@@ -1,4 +1,23 @@
 type Font = {id:string,name:string,family:string}
+type Layout = {font:string,size:number,spacing:number,width:number}
+export const readingStyles={
+  technical:{font:'sans',size:16,spacing:1.6,width:980},
+  article:{font:'serif',size:18,spacing:2.2,width:720},
+  report:{font:'sans',size:18,spacing:1.9,width:800}
+}
+
+// The four existing settings remain the reader's custom layout, including
+// on upgrade. Trying another preset only changes which layout is displayed.
+export function readingLayout(settings:Layout & {preset?:string}):Layout {
+  const key=settings.preset
+  return key && Object.hasOwn(readingStyles,key)?readingStyles[key as keyof typeof readingStyles]:settings
+}
+export function customize(settings:Layout & {preset?:string},change:Partial<Layout>) {
+  const current=readingLayout(settings)
+  if((Object.keys(change) as (keyof Layout)[]).every(k=>current[k]===change[k])) return
+  Object.assign(settings,current,change,{preset:'custom'})
+}
+
 export const presets:Font[]=[
   {id:'sans',name:'系统黑体',family:'var(--sans)'},
   {id:'serif',name:'经典宋体',family:'var(--serif)'},

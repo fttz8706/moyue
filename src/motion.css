@@ -21,6 +21,7 @@
 .toc-row[aria-current]:hover{background:none}
 #outline .toc-row button:hover{color:var(--accent)}
 @media(prefers-reduced-motion:no-preference) {
+  .focused #focus-tools:not(:focus-within){transition:opacity .18s ease}
   #drop::before{animation:beam 2.3s linear infinite}
   #find:focus-within::before{animation:beam 1.3s ease-in-out,glimmer 1.3s ease-out}
   #drop svg{animation:float-up 1.9s ease-in-out infinite}
@@ -30,8 +31,8 @@
   button:not(:disabled):active{scale:.95;transition-duration:.08s}
   .nav button:active,.toc-row .toc-link:active,#filename:active,.item:active{scale:.984}
   .twist svg{transition:transform .22s ease}
-  .settings input::after{transition:left 200ms cubic-bezier(.22,.85,.2,1.16)}
-  .settings input{transition:background 170ms}
+  :is(.settings,.focus-option) input::after{transition:left 200ms cubic-bezier(.22,.85,.2,1.16)}
+  :is(.settings,.focus-option) input{transition:background 170ms}
   .themes button[aria-pressed=true],.segments button[aria-pressed=true]{animation:settle .32s ease-out}
   .toc-row[aria-current]::before{animation:track 220ms cubic-bezier(.25,.74,.2,1)}
   .code-head .done svg{animation:settle .38s ease-out;color:var(--accent)}

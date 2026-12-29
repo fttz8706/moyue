@@ -1,12 +1,16 @@
 // Reproducible warm opens. Includes IPC, layout and two animation frames.
 // The tiny local image keeps long pages out of the two-layout cache.
 import {fixture} from '../tests/editor-fixture.mjs'
-import {writeFile,copyFile} from 'node:fs/promises'
+import {writeFile,copyFile,readFile} from 'node:fs/promises'
+import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {performance} from 'node:perf_hooks'
+import {cpus,platform,arch,release,loadavg} from 'node:os'
 import assert from 'node:assert/strict'
 
 const runs=Number(process.env.RUNS||30)
+const profile=process.env.VITE_READING_PROFILE==='1'
+const resume=profile && process.env.PROFILE_RESUME==='1'
 assert.ok(Number.isInteger(runs) && runs>0)
 const reader=await fixture('reading-bench')
 const {root}=reader
@@ -27,30 +31,95 @@ const metric=list=>{
   const ordered=[...list].sort((a,b)=>a-b)
   return {median:Math.round((ordered[Math.floor(list.length/2)]+ordered[Math.ceil(list.length/2)-1])/2),p95:Math.round(ordered[Math.ceil(.95*list.length)-1]),ms:list.map(Math.round)}
 }
+// Optional diagnostics for a busy host. Thread time excludes time waiting
+// to run and does not include the main process, IPC or other renderer threads.
+async function cpuSampler(p) {
+  const session=await p.context().newCDPSession(p)
+  await session.send('Performance.enable',{timeDomain:'threadTicks'})
+  return async()=>{
+    const {metrics}=await session.send('Performance.getMetrics')
+    return Object.fromEntries(metrics.map(({name,value})=>[name,value]))
+  }
+}
 try {
   await copyFile('src/mountains.webp',join(root,'venue.webp'))
-  const details={}
+  const details={load1m:[loadavg()[0]]}
   const start=performance.now()
   await reader.launch()
   details.startMs=Math.round(performance.now()-start)
+  const cpu=cpus()
+  details.environment={utc:new Date().toISOString(),os:platform(),release:release(),arch:arch(),
+    cpu:cpu[0]?.model,cores:cpu.length,node:process.versions.node,runs,warmup:3,
+    ...await reader.app.evaluate(({app})=>({app:app.getVersion(),electron:process.versions.electron}))}
+  if(profile) details.environment.profile=resume?'resume':'top'
   const p=reader.p
   await p.emulateMedia({reducedMotion:'reduce'})
   await reader.resize(1220,860)
+  const sampleCPU=process.env.PROFILE_CPU==='1'?await cpuSampler(p):undefined
+  if(sampleCPU) details.environment.timeDomain='threadTicks'
   for (const size of [50*1024,1024*1024]) {
     const paths=[0,1,2].map(i=>join(root,size+'-'+i+'.md'))
     const body=documentOf(size)
     for(const path of paths) await writeFile(path,body)
-    const times=[]
+    const times=[],steps={},cpuMs={ThreadTime:[],LayoutDuration:[],RecalcStyleDuration:[]}
     for(let i=0;i<runs+3;i++){
       const path=paths[i%3]
+      if(profile) await p.evaluate(()=>performance.clearMarks())
+      const before=sampleCPU && i>=3?await sampleCPU():undefined
       const t=performance.now()
       await reader.open(path)
       await p.waitForFunction(path=>document.querySelector('#filename')?.title===path && document.querySelector('main').scrollHeight>innerHeight,path)
       await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
-      if(i>=3) times.push(performance.now()-t)
+      if(i<3) {
+        if(i===0 && !profile)
+          assert.equal(await p.evaluate(()=>performance.getEntriesByName('reading:start').length),0,
+            'Use a normal production build for comparisons')
+        // A fresh open at the top does not need a text index. In a separate
+        // diagnostic run, give each document a real saved paragraph first.
+        if(resume) {
+          await p.evaluate(()=>{
+            const main=document.querySelector('main')
+            main.scrollTop=(main.scrollHeight-main.clientHeight)/2
+          })
+          await p.waitForFunction(path=>JSON.parse(localStorage.getItem('moyue.places')||'{}')[path]?.anchor,path)
+        }
+        continue
+      }
+      times.push(performance.now()-t)
+      if(before) {
+        const after=await sampleCPU()
+        for(const name of Object.keys(cpuMs)) {
+          const value=after[name]-before[name]
+          assert.ok(Number.isFinite(value) && value>=0,'Missing CPU counter '+name)
+          cpuMs[name].push(+(1000*value).toFixed(1))
+        }
+      }
+      if(profile) {
+        if(resume) assert.ok(await p.evaluate(()=>{
+          const main=document.querySelector('main')
+          return Math.abs(main.scrollTop/(main.scrollHeight-main.clientHeight)-.5)<.02
+        }),'The saved reading position was not restored')
+        const marks=await p.evaluate(()=>performance.getEntriesByType('mark')
+          .filter(m=>m.name.startsWith('reading:')).map(m=>[m.name.slice(8),m.startTime]))
+        assert.deepEqual(marks.map(([name])=>name),
+          ['start','markdown','sanitize','blocks','prepare','layout','restore','navigation'],
+          'Build the candidate with VITE_READING_PROFILE=1 and check the rendering steps')
+        for(let j=1;j<marks.length;j++) {
+          const [name,time]=marks[j]
+          ;(steps[name]??=[]).push(+(time-marks[j-1][1]).toFixed(1))
+        }
+      }
     }
     details[size]=metric(times)
     console.log(size,details[size])
+    if(sampleCPU) {
+      details[size].cpuMs=cpuMs
+      console.log('renderer thread (ms)',metric(cpuMs.ThreadTime))
+    }
+    if(profile) {
+      details[size].steps=steps
+      console.log('steps (ms)',steps)
+    }
     if(size===50*1024 && await p.locator('#changes').count() && process.env.SKIP_UPDATES!=='1') {
       // Wait for each independent change before writing the next one. Count
       // from completed disk write through quiet period and visible feedback.
@@ -70,6 +139,9 @@ try {
     }
   }
   assert.deepEqual(reader.errors,[])
+  details.load1m.push(loadavg()[0])
+  const asar=process.env.TEST_ASAR
+  if(asar?.endsWith('.asar')) details.asarSha256=createHash('sha256').update(await readFile(asar)).digest('hex')
   if(process.env.METRICS) await writeFile(process.env.METRICS,JSON.stringify(details,null,2)+'\n')
   await reader.stop()
 } finally {await reader.cleanup()}

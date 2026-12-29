@@ -172,7 +172,7 @@ try {
     await shortcut('k')
     await visible('#palette')
     await keywords('hpqc')
-    await visible('.hit strong:text-is("湖畔清晨.md")')
+    await visible('#hits .hit:only-child[aria-current] strong:text-is("湖畔清晨.md")')
     await keywords('cQyj')
     await visible('.hit strong:text-is("重庆夜景.md")')
     await keywords('清晨 湖')
@@ -370,7 +370,9 @@ try {
     await key('Escape')
     await shortcut('k')
     await keywords('hpqc')
-    await visible('.hit strong:text-is("湖畔清晨.md")')
+    // The unfiltered list can still show this file while the worker is
+    // searching. Enter only acts on the newly selected result.
+    await visible('#hits .hit:only-child[aria-current] strong:text-is("湖畔清晨.md")')
     await key('Enter')
     await hidden('#palette')
     assert.equal(await p.evaluate(()=>localStorage.getItem('moyue.queries')),null)

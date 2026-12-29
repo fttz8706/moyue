@@ -64,6 +64,10 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
     clearTimeout(timer)
     timer=0
     if(!page || page!==getPage()) return
+    // A scroll debounce or navigation can run after an image changes size
+    // but before ResizeObserver. Correct the offset before sampling a new
+    // line, unless the reader has already scrolled away.
+    adjustLayout()
     layout=sample()
     anchoredAt=main.scrollTop
     const path=savePath()
@@ -76,6 +80,13 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
       localStorage.removeItem('positions')
     } catch { /* The current in-memory position is still usable on a full disk. */ }
     return layout
+  }
+  function beforeLayout() {
+    // A style change can arrive before the scroll debounce. Sample the
+    // current line before it moves, without writing on every zoom step.
+    if(!page || page!==getPage() || !main.clientHeight || layout && Math.abs(main.scrollTop-anchoredAt)<1) return
+    layout=sample()
+    anchoredAt=main.scrollTop
   }
   function apply(point:Place) {
     if(!page) return
@@ -99,7 +110,7 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
     height=page?.article.clientHeight||0
     viewport=main.clientHeight
   }
-  const observer=new ResizeObserver(()=>{
+  function adjustLayout() {
     if(!page || page!==getPage() || !main.clientHeight) return
     if(width===page.article.clientWidth && height===page.article.clientHeight && viewport===main.clientHeight) return
     measure()
@@ -108,7 +119,8 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
     // and clamping to a shorter page must not cancel the next correction.
     const expected=Math.min(anchoredAt,main.scrollHeight-main.clientHeight)
     if(layout && Math.abs(main.scrollTop-expected)<1) apply(layout)
-  })
+  }
+  const observer=new ResizeObserver(adjustLayout)
   function restore(point:Place,report=false) {
     clearTimeout(timer)
     timer=0
@@ -126,7 +138,7 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,save
     timer=window.setTimeout(()=>{timer=0;save()},220)
   },{passive:true})
   window.addEventListener('beforeunload',save)
-  return {save,restore,ratio,sample,
+  return {save,restore,ratio,sample,beforeLayout,
     hold(place?:Place){original=place}
   }
 }

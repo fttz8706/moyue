@@ -51,6 +51,10 @@ try {
   await p.click('header [data-action=star]')
   await p.click('header .aa')
   await p.click('[data-theme-name=paper]')
+  await p.click('[data-font-name=serif]')
+  await p.click('[data-size-delta="1"]')
+  await p.click('[data-space="1.6"]')
+  await p.click('[data-width="660"]')
   await p.keyboard.press('Escape')
   await p.locator('main').evaluate(e=>e.scrollTop=(e.scrollHeight-e.clientHeight)*.53)
   await p.waitForFunction(path=>Math.abs((JSON.parse(localStorage.getItem('moyue.places')||'{}')[path]?.ratio ||
@@ -66,8 +70,24 @@ try {
   await p.waitForSelector('header [data-action=star][aria-pressed=true]')
   await p.waitForSelector('.tree-file[aria-current]')
   assert.equal(await p.evaluate(()=>document.documentElement.dataset.theme),'paper')
+  const typography=()=>p.evaluate(()=>{
+    const root=document.documentElement
+    return [root.dataset.font,...['--size','--leading','--measure'].map(k=>root.style.getPropertyValue(k))]
+  })
+  const custom=['serif','18px','1.6','660px']
+  assert.deepEqual(await typography(),custom)
   const ratio=await p.locator('main').evaluate(e=>e.scrollTop/(e.scrollHeight-e.clientHeight))
   assert.ok(Math.abs(ratio-.53)<.005,'position changed '+ratio)
+  await shortcut('t')
+  await p.waitForSelector('[data-preset=custom][aria-pressed=true]')
+  assert.equal(await p.isChecked('#paragraph-focus'),false)
+  await p.click('[data-preset=technical]')
+  await p.click('[data-preset=report]')
+  await p.click('[data-preset=custom]')
+  await p.keyboard.press('Escape')
+  assert.deepEqual(await typography(),custom)
+  assert.equal(await p.evaluate(()=>document.documentElement.dataset.theme),'paper')
+  log('an existing custom layout is preserved through upgrade and preset trials')
   assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('moyue.annotations'))[0]),old)
   await shortcut('Shift+m')
   if(!old.updated) await p.selectOption('#mark-date','undated')

@@ -1,6 +1,7 @@
 import { $,el,control,pop } from './ui'
 import {reveal} from './motion'
 import {prefs} from './appearance'
+import {readingLayout} from './fonts'
 import {sectionAt} from './outline'
 import type {DocumentView, Heading} from './render'
 
@@ -227,8 +228,8 @@ export function minimap(main:HTMLElement) {
     const height=main.scrollHeight
     map.hidden=!prefs.map || height<main.clientHeight*2.35 || main.clientWidth<770
     if(map.hidden || !map.clientHeight) return
-    const key=[height,article.clientWidth,map.clientHeight,document.documentElement.dataset.theme,
-      prefs.size,prefs.font,prefs.spacing].join('/')
+    const {size,font,spacing}=readingLayout(prefs)
+    const key=[height,article.clientWidth,map.clientHeight,document.documentElement.dataset.theme,size,font,spacing].join('/')
     let preview=cache.get(article)
     if(preview?.key!==key) {
       const top=main.getBoundingClientRect().top-main.scrollTop
@@ -242,10 +243,10 @@ export function minimap(main:HTMLElement) {
       // Dense documents can have more headings than vertical pixels.
       // Preserve every jump target while keeping the map readable.
       let lastLine=-1,lastHeading=-Infinity
-      const stride=Math.max(1,Math.floor(article.childElementCount/(canvas.height*2)))
+      const stride=Math.max(1,Math.ceil(article.childElementCount/canvas.height))
       let index=0
-      for(const node of article.children) {
-        const heading=/^H\d/.test(node.tagName)
+      for(let node=article.firstElementChild;node;node=node.nextElementSibling) {
+        const heading=node instanceof HTMLHeadingElement
         if(index++%stride && !heading) continue
         const b=node.getBoundingClientRect()
         if(!b.height) continue
@@ -293,7 +294,6 @@ export function minimap(main:HTMLElement) {
       observer.observe(article)
       observer.observe(main)
       observer.observe(map)
-      draw()
     },
     redraw(){cache.delete(article);draw()}
   }

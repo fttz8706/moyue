@@ -6,7 +6,7 @@ import type { Command, DocumentData } from '../native/shared'
 export function panels(actions:{
   command:(cmd:Command)=>void, open:(path:string)=>void,
   remove:(path?:string)=>Promise<void>, file:()=>DocumentData,
-  recent:()=>string[], source:()=>boolean, later:(path:string)=>boolean,changed:()=>void
+  recent:()=>string[], source:()=>boolean, later:(path:string)=>boolean,changed:()=>void,beforeLayout:()=>void
 }) {
   const menu = document.querySelector<HTMLElement>('#menu')!
   let active = ''
@@ -15,7 +15,8 @@ export function panels(actions:{
     active = ''
     anchor?.classList.remove('pressed')
     if(anchor?.hasAttribute('aria-expanded')) anchor.ariaExpanded='false'
-    if(menu.contains(document.activeElement)) anchor?.focus({preventScroll:true})
+    if(menu.contains(document.activeElement))
+      (anchor?.offsetWidth?anchor:document.querySelector('main'))?.focus({preventScroll:true})
     menu.hidden = true
     menu.replaceChildren()
   }
@@ -50,7 +51,7 @@ export function panels(actions:{
     menu.className = 'floating '+type
     const doc = actions.file()
     const builtIn = !doc?.path
-    if (type==='appearance') appearance(menu)
+    if (type==='appearance') appearance(menu,actions.beforeLayout)
     if (type==='export') {
       item('导出 PDF…','FileDown','pdf','⇧⌘E')
       item('导出 HTML…','Globe','html')
@@ -191,6 +192,8 @@ export function panels(actions:{
     }
     menu.style.left = Math.min(innerWidth-menu.offsetWidth-12,Math.max(12,x))+'px'
     menu.style.top = Math.min(innerHeight-menu.offsetHeight-12,Math.max(12,y))+'px'
+    if(type==='appearance')
+      menu.querySelector<HTMLButtonElement>('[data-preset][aria-pressed=true]')?.focus({preventScroll:true})
     if(type==='more' || type==='editor' || type==='export')
       menu.querySelector<HTMLButtonElement>('.item:enabled')?.focus({preventScroll:true})
   }

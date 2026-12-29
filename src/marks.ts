@@ -10,7 +10,7 @@ import type {Heading} from './render'
 import {colors,labels} from './note-library'
 
 export type Mark = QuoteAnchor & {
-  id:string,path:string,color:string,note:string,bookmark:boolean,updated?:number,section?:string,feedback?:boolean
+  id:string,path:string,color:string,note:string,bookmark:boolean,updated?:number,feedback?:boolean
 }
 const key='moyue.annotations'
 export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=>TextIndex,toast:(s:string)=>void,onSave:()=>void,onRelease:()=>void) {
@@ -42,7 +42,7 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
   const anchored=new Map<string,Range>()
   let painted:TextIndex|undefined
   function attach(m:Mark,index:TextIndex) {
-    const r=index.find(m,node=>m.section!=='开头' && m.section===section(node))
+    const r=index.find(m)
     if(!r) return
     anchored.set(m.id,r)
     if(m.bookmark) return

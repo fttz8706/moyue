@@ -18,6 +18,16 @@ article h5,article h6{font-size:1em;margin:1.2em 0 .4em}
 article h6{color:var(--dim)}
 article > :first-child,article :is(li,blockquote,details) > :first-child{margin-top:0}
 article p{margin:.83em 0}
+@media screen{
+  main.tracking-passage>article>:is(p,blockquote):not([data-reading],[data-change],:focus-within),
+  main.tracking-passage>article>:is(ol,ul)>li:not([data-reading],[data-change],:focus-within){color:var(--dim)}
+  main.tracking-passage>article>p[data-reading]:not([data-change]){position:relative}
+  main.tracking-passage>article>p[data-reading]:not([data-change])::before{
+    content:'';position:absolute;left:-14px;top:.35em;width:2px;height:1.1em;border-radius:2px;background:var(--quote-line);pointer-events:none
+  }
+  main.tracking-passage ::selection,main.tracking-passage ::highlight(jade),main.tracking-passage ::highlight(honey),
+  main.tracking-passage ::highlight(rose),main.tracking-passage ::highlight(sky),main.tracking-passage ::highlight(pulse){color:var(--ink)}
+}
 article a{color:var(--accent);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 45%,transparent);text-underline-offset:4px}
 article a:hover{text-decoration-color:currentColor}
 article strong{color:var(--ink);font-weight:630}

@@ -13,16 +13,59 @@ export function sectionAt<T extends {at:number}>(sections:T[],at:number) {
 }
 
 type Row={heading:Heading,depth:number,branch:boolean,closed:boolean,visible:number,changes?:number[],parent?:Row}
+type Section={at:number,item:Row,index:number}
+const readingLine=66
+const atEnd=(top:number,max:number)=>max>0 && max-top<2
+
+function readingTime(refresh:()=>void) {
+  const button=document.querySelector<HTMLButtonElement>('#reading-time')!
+  const title=document.querySelector<HTMLElement>('#section-name')!
+  const progress=document.querySelector<HTMLElement>('#section-percent')!
+  const time=document.querySelector<HTMLElement>('#time')!
+  let expanded=false
+  button.onclick=()=>{expanded=!expanded;refresh()}
+  return (words:number,sections:Section[],section:Section|undefined,top:number,max:number)=>{
+    const disabled=sections.length<2 || max<=0 || !section
+    const collapsed=disabled || !expanded
+    if(button.disabled!==disabled) button.disabled=disabled
+    if(title.hidden!==collapsed) {
+      title.hidden=progress.hidden=collapsed
+      if(collapsed) title.textContent=progress.textContent=''
+    }
+    const pressed=disabled?null:String(expanded)
+    if(button.ariaPressed!==pressed) button.ariaPressed=pressed
+    let label='约 '+Math.max(1,Math.ceil(words/350))+' 分钟'
+    let hint=disabled?'':'显示章节进度与预计剩余时间'
+    if(!collapsed) {
+      const from=Math.max(0,section.at-readingLine)
+      const next=sections[section.index+1]
+      const to=next?next.at-readingLine:max
+      const end=atEnd(top,max)
+      const percent=end?100:Math.min(99,Math.max(0,Math.floor(100*(top-from)/Math.max(1,to-from))))
+      const name=section.item.heading.title,part='本节 '+percent+'%'
+      if(title.textContent!==name) title.textContent=name
+      if(progress.textContent!==part) progress.textContent=part
+      const left=Math.max(1,Math.ceil(words*(1-top/max)/350))
+      label=end?'已到文末':'还需约 '+left+' 分钟'
+      hint=name+' · '+part+' · 点击显示全文阅读时间'
+    }
+    if(time.textContent!==label) time.textContent=label
+    if(button.title!==hint) button.title=hint
+  }
+}
+
 export function outline(main:HTMLElement) {
   const nav=document.querySelector<HTMLElement>('#outline')!
+  const panel=document.querySelector<HTMLElement>('#outline-panel')!
   const collapse=document.querySelector<HTMLButtonElement>('#collapse')!
   const progress=document.querySelector<HTMLElement>('.progress div')!
   const percent=document.querySelector<HTMLElement>('#percent')!
   const viewport=rowWindow(nav,i=>makeRow(visible[i]),{threshold:384,height:37,compactHeight:32})
   let selected:Row|undefined
   let rows:Row[]=[],visible:Row[]=[]
-  let offsets:{at:number,item:Row}[]=[]
-  let previous=-1,dirty=true,ticket=0
+  let offsets:Section[]=[],words=0
+  const showTime=readingTime(sync)
+  let previous=-1,dirty=true,ticket=0,deferred=false
   let jump:(element:HTMLElement)=>void
   let markers=new Map<HTMLElement,number[]>()
   let inspect:(index:number)=>void
@@ -37,21 +80,23 @@ export function outline(main:HTMLElement) {
       progress.style.transform='scaleX('+rate/100+')'
       previous=rate
     }
-    if(!rows.length) return
     if(dirty) {
       const origin=main.getBoundingClientRect().top-top
       offsets=[]
       for(const item of rows) {
         const rect=item.heading.element.getBoundingClientRect()
-        if(rect.height) offsets.push({at:rect.top-origin,item})
+        if(rect.height) offsets.push({at:rect.top-origin,item,index:offsets.length})
       }
       dirty=false
     }
-    const y=max>0 && max-top<2 ? Infinity : top+66
+    const y=atEnd(top,max)?Infinity:top+readingLine
+    const section=sectionAt(offsets,y)??offsets[0]
+    showTime(words,offsets,section,top,max)
+    if(!rows.length) return
     // The last few sections can share the same maximum scroll offset.
     // Keep the chosen change selected until the reader scrolls away.
     if(chosen && Math.abs(chosen.at-top)>main.clientHeight*.35) chosen=undefined
-    const candidate=(chosen && markedRows.get(chosen.index))??sectionAt(offsets,y)?.item??rows[0]
+    const candidate=(chosen && markedRows.get(chosen.index))??section?.item??rows[0]
     const next=candidate.parent??candidate
     if(next===selected) return
     const old=nav.querySelector<HTMLElement>('[aria-current]')
@@ -71,7 +116,13 @@ export function outline(main:HTMLElement) {
   function resize() {dirty=true;schedule()}
   const observer=new ResizeObserver(resize)
   const onShow=new ResizeObserver(()=>{
-    if(selected && nav.offsetHeight && !nav.querySelector('[aria-current]')) {
+    if(!nav.offsetHeight) return
+    const mount=deferred
+    if(mount) {
+      deferred=false
+      viewport.reset(visible.length)
+    }
+    if(selected && (mount || !nav.querySelector('[aria-current]'))) {
       viewport.reveal(selected.visible)?.setAttribute('aria-current','location')
     }
   })
@@ -133,7 +184,10 @@ export function outline(main:HTMLElement) {
       visible.push(item)
       depth=item.closed?item.depth:Infinity
     }
-    viewport.reset(visible.length)
+    // The reading view starts with the outline closed. Its offsets and
+    // selection are useful immediately, hundreds of hidden buttons are not.
+    deferred=visible.length>64 && panel.hidden
+    viewport.reset(deferred?0:visible.length)
     const closed=rows.every(item=>!item.branch || item.closed)
     collapse.replaceChildren(icon(closed?'ChevronsUpDown':'ChevronsDownUp',16))
     collapse.title=closed?'展开全部':'折叠全部'
@@ -147,11 +201,12 @@ export function outline(main:HTMLElement) {
     // Expanding a long outline may leave the current heading outside the mounted rows.
     if(!close && selected) viewport.reveal(selected.visible)
   }
-  function set(article:HTMLElement,headings:Heading[],raw:boolean,navigate:(element:HTMLElement)=>void,preserve=false) {
+  function set(article:HTMLElement,headings:Heading[],raw:boolean,navigate:(element:HTMLElement)=>void,preserve=false,wordCount=0) {
     observer.disconnect()
     observer.observe(article)
     observer.observe(main)
     jump=navigate
+    words=wordCount
     markers=new Map()
     chosen=undefined
     selected=undefined

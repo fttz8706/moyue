@@ -89,7 +89,11 @@
     </div>
     <footer>
       <span><i data-icon="BookOpen" data-size="14"></i><span id="count"></span></span>
-      <span><i data-icon="Clock3" data-size="13"></i><span id="time"></span></span>
+      <span class="reading-duration"><button id="reading-time" disabled>
+        <i data-icon="Clock3" data-size="13"></i>
+        <bdi id="section-name" hidden></bdi><span id="section-percent" hidden></span>
+        <span id="time"></span><i data-icon="ChevronsUpDown" data-size="12"></i>
+      </button></span>
       <button data-action="bookmark" title="在此添加书签  ⌘D" aria-label="添加书签"><i data-icon="Bookmark" data-size="14"></i></button>
       <div class="progress"><div></div></div><span id="percent">0%</span>
       <button data-action="top" title="回到顶部  ⌘↑" aria-label="回到顶部"><i data-icon="ArrowUp" data-size="15"></i></button>

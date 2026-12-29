@@ -17,8 +17,7 @@ export function documentBlocks(fragment:DocumentFragment,source:string):Blocks {
   if(fragment.childElementCount>blockLimit) return broad()
   let budget=64000,slot=-1
   function add(element:HTMLElement,prefix='') {
-    const heading=/^H[1-6]$/.test(element.tagName)
-    keys.push(blockKey(prefix+element.outerHTML,heading))
+    keys.push(blockKey(prefix+element.outerHTML,element instanceof HTMLHeadingElement))
     targets.push(element)
     slots.push(slot)
     if(budget>0) {
@@ -30,13 +29,15 @@ export function documentBlocks(fragment:DocumentFragment,source:string):Blocks {
       budget-=sample.length
     }
   }
-  for(const node of fragment.childNodes) {
+  // Avoid materializing a live NodeList and a DOMTokenList for every
+  // paragraph. Keep serializing the sanitized HTML for the existing keys.
+  for(let node=fragment.firstChild;node;node=node.nextSibling) {
     if(!(node instanceof HTMLElement)) {
       if(node.textContent?.trim()) return broad()
       continue
     }
     slot++
-    if(node.classList.contains('empty-doc')) continue
+    if(node.className==='empty-doc') continue
     if(node instanceof HTMLTableElement && node.rows.length) {
       if(node.caption) add(node.caption)
       for(const row of node.rows) {
