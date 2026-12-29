@@ -245,6 +245,36 @@ try {
     })
     await key('Escape')
   })
+  await check('body text, footer labels and selected controls have sufficient contrast in every theme',async()=>{
+    for(const theme of ['light','paper','dark']) {
+      await click('header .aa')
+      await click('[data-theme-name='+theme+']')
+      await key('Escape')
+      const ratios=await p.evaluate(()=>{
+        // Have Chromium resolve the actual theme colors. Check both the
+        // normal surfaces and the tinted background used for small buttons.
+        const swatch=document.createElement('span')
+        document.body.append(swatch)
+        function luminance(name) {
+          swatch.style.color='var(--'+name+')'
+          const [r,g,b]=getComputedStyle(swatch).color.match(/\d+/g).map(Number).map(n=>{
+            const v=n/255
+            return v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+          })
+          return .2126*r+.7152*g+.0722*b
+        }
+        const ratio=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05)
+        const body=ratio(luminance('text'),luminance('paper'))
+        const colors=['accent','dim','secondary'].map(luminance)
+        const surfaces=['paper','side','panel','soft','selected'].map(luminance)
+        const labels=Math.min(...colors.flatMap(a=>surfaces.map(b=>ratio(a,b))))
+        swatch.remove()
+        return {body,labels,theme:document.documentElement.dataset.theme}
+      })
+      assert.equal(ratios.theme,theme)
+      assert.ok(ratios.body>=7 && ratios.labels>=4.5,JSON.stringify(ratios))
+    }
+  })
   assert.equal(await readFile(article,'utf8'),doc)
   assert.deepEqual(errors,[])
   assert.deepEqual(requests,[])
