@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
-import {readFile,writeFile} from 'node:fs/promises'
+import {mkdir,readFile,writeFile,rename} from 'node:fs/promises'
 import {fixture} from './editor-fixture.mjs'
 
 const test=await fixture('tabs')
@@ -95,6 +95,47 @@ try {
     await launch()
     await checkTabs([])
     for(const [i,path] of files.entries()) assert.equal(await readFile(path,'utf8'),'# 文档 '+i)
+  })
+  await step('same-name tabs, the home cover and file details update on rename and close at minimum width',async()=>{
+    const east=join(dir,'东区','资料'),west=join(dir,'西区','资料')
+    await mkdir(east,{recursive:true})
+    await mkdir(west,{recursive:true})
+    const a=join(east,'方案.md'),b=join(west,'方案.md')
+    await writeFile(a,'# 东区安排')
+    await writeFile(b,'# 西区安排')
+    await resize(665,480)
+    await open(a)
+    await see('main h1:text-is("东区安排")')
+    await hide('#tabs')
+    await open(b)
+    await see('main h1:text-is("西区安排")')
+    const {p}=test
+    for(const parent of ['东区','西区']) {
+      const link=p.getByRole('button',{name:parent+'/资料 / 方案.md',exact:true}).and(p.locator('.tab button'))
+      assert.ok(await link.isVisible())
+      assert.ok(await link.locator('small').evaluate(el=>el.scrollWidth<=el.clientWidth && el.offsetHeight>0))
+    }
+    await screen('titles-compact')
+    await click('#filename')
+    assert.equal(await p.textContent('.file-info bdi'),b)
+    await key('Escape')
+    await shortcut('Shift+h')
+    await see('.cover-sub span:text-is("西区/资料")')
+    await see('#home-resume[aria-label*="西区/资料"]')
+    await screen('titles-home')
+    await click('#home-resume')
+    await hide('#home')
+    const moved=join(west,'调整.md')
+    await rename(b,moved)
+    await see('#filename[title="'+moved+'"]')
+    await hide('.tab .qualified')
+    await rename(moved,b)
+    await see('.tab .qualified')
+    await shortcut('w')
+    await hide('#tabs')
+    await see('#filename[title="'+a+'"]')
+    assert.equal(await p.locator('.tab .qualified').count(),0)
+    assert.equal(await p.getAttribute('#filename','aria-label'),null)
   })
   test.done()
   await stop()

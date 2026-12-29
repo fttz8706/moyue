@@ -12,6 +12,54 @@ function fingerprint(text:string,from:number,to:number) {
   return hash>>>0
 }
 const groups=new Set('h1 h2 h3 h4 h5 h6 p pre td th li summary div blockquote article'.split(' '))
+const blockSelector=Array.from(groups).join(',')
+
+// Reading aloud and image excerpts use only the visible part of the chosen
+// range. Keep the persistent search/annotation offsets independent of folds.
+type Fragment={node:Text,at:number}
+function passage(text:string,parts:Fragment[]) {
+  function range(start:number,end:number) {
+    const first=parts.findLast(part=>part.at<=start)!
+    const last=parts.findLast(part=>part.at<end)!
+    const r=new Range()
+    r.setStart(first.node,start-first.at)
+    r.setEnd(last.node,end-last.at)
+    return r
+  }
+  return {text,range}
+}
+
+export function* visiblePassages(article:HTMLElement,selection?:Range) {
+  if(selection && (selection.collapsed || !article.contains(selection.commonAncestorContainer))) return
+  const walk=document.createTreeWalker(article,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{
+    acceptNode(node) {
+      if(selection && !selection.intersectsNode(node)) return NodeFilter.FILTER_REJECT
+      if(node instanceof Text) return NodeFilter.FILTER_ACCEPT
+      const el=node as Element
+      if(el.matches('button,.code-head,.katex-mathml,[hidden],[aria-hidden=true],.folded,pre.closed code,details:not([open]) > :not(summary)'))
+        return NodeFilter.FILTER_REJECT
+      return el.localName==='br'?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP
+    }
+  })
+  let active:Element|null=null,text='',parts:Fragment[]=[]
+  for(let node=walk.nextNode();node;node=walk.nextNode()) {
+    const parent=node.parentElement!
+    const block=parent.closest(blockSelector)
+    if(block!==active || !(node instanceof Text)) {
+      if(text.trim()) yield passage(text,parts)
+      active=block
+      text=''
+      parts=[]
+    }
+    if(!(node instanceof Text) || !parent.checkVisibility() || parent.matches('details:not([open])')) continue
+    const from=selection?.startContainer===node?selection.startOffset:0
+    const to=selection?.endContainer===node?selection.endOffset:node.length
+    if(to<=from) continue
+    parts.push({node,at:text.length-from})
+    text+=node.data.slice(from,to)
+  }
+  if(text.trim()) yield passage(text,parts)
+}
 
 function indexText(article:HTMLElement) {
   const parts:Part[]=[]

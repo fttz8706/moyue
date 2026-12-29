@@ -175,7 +175,7 @@ export function previews(getView:()=>DocumentView|undefined) {
   let timer=0,active:HTMLElement|undefined
   function hide(){card.hidden=true;active=undefined;clearTimeout(timer)}
   document.addEventListener('pointerover',e=>{
-    const node=(e.target as Element).closest<HTMLElement>('.tree-file,main a,.tab')
+    const node=(e.target as Element).closest<HTMLElement>('.tree-file,main a,.tab,#adjacent button')
     if(active===node) return
     hide()
     if(!node || !prefs.previews) return
@@ -196,7 +196,7 @@ export function previews(getView:()=>DocumentView|undefined) {
       } else {
         if(!path && !href) return
         const file=await window.reader.excerpt((path||href)!,!!href)
-        if(!file || active!==node || !node.isConnected) return
+        if(!file || active!==node || !node.offsetWidth) return
         caption=file.name
         title=file.title || caption
         snippet=file.snippet

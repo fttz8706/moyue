@@ -1,7 +1,8 @@
 import {relocated} from '../native/paths'
 import { $,el,control,nameOf,read } from './ui'
 import {icon} from './icons'
-import {marker,placeSelection} from './selection'
+import {marker,placeSelection,excerptText} from './selection'
+import {quoteCard} from './quote-card'
 import {reveal} from './motion'
 import {unfold} from './reading'
 import type {TextIndex} from './text-index'
@@ -13,7 +14,8 @@ export type Mark = QuoteAnchor & {
   id:string,path:string,color:string,note:string,bookmark:boolean,updated?:number,feedback?:boolean
 }
 const key='moyue.annotations'
-export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=>TextIndex,toast:(s:string)=>void,onSave:()=>void,onRelease:()=>void) {
+export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=>TextIndex,toast:(s:string)=>void,
+  onSave:()=>void,onRelease:()=>void,readAloud:(range:Range)=>void) {
   const bar=$('#selection')
   const dialog=$<HTMLDialogElement>('#note')
   let marks=read<Mark[]>(key,[])
@@ -25,15 +27,16 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
   linkBar.id='relink'
   linkBar.hidden=true
   main.before(linkBar)
-  function section(node:Node) {
+  function chapter(node:Node) {
     let lo=0,hi=headings.length
     while(lo<hi) {
       const mid=(lo+hi)>>>1
-      if(headings[mid].element.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING) lo=mid+1
+      if(headings[mid].element===node || headings[mid].element.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING) lo=mid+1
       else hi=mid
     }
-    return headings[lo-1]?.title.slice(0,180)||'开头'
+    return headings[lo-1]?.title||''
   }
+  const section=(node:Node)=>chapter(node).slice(0,180)||'开头'
   function location(m:Mark) {
     const r=anchored.get(m.id)
     if(enabled && m.path===path && r) return {start:indexed().startOf(r),section:section(r.startContainer)}
@@ -313,6 +316,21 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     write.className='annotate'
     bar.replaceChildren(pens,el('span','','divider'),write,
       control('BookmarkPlus','添加书签',bookmark,17),control('Languages','中英对照',()=>{const m=create();if(m)translate(m)},18),
+      control('Volume2','朗读选文',()=>{
+        if(!pending) return
+        bar.hidden=true
+        sel.removeAllRanges()
+        readAloud(pending)
+      },17),
+      control('ImageDown','摘录卡片',()=>{
+        if(!pending) return
+        const text=excerptText(article(),pending)
+        if(text===undefined) return toast('摘录过长，请缩短选文后重试')
+        const title=chapter(pending.startContainer)
+        bar.hidden=true
+        sel.removeAllRanges()
+        quoteCard(text,nameOf(path),title,toast)
+      },17),
       control('Copy','复制选文',async()=>{
         const copied=await window.reader.write(sel.toString())
         if(copied) bar.hidden=true

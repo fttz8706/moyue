@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { installedFonts } from './fonts'
 import { SearchClient } from './search-client'
 import { summary } from './search-summary'
-import { windowBounds,exportPage,exportNotes,translate } from './services'
+import { windowBounds,exportPage,exportNotes,exportCard,translate } from './services'
 import { app, ShareMenu, BrowserWindow, dialog, ipcMain, Menu, shell, clipboard, session, nativeTheme, type MenuItemConstructorOptions } from 'electron'
 import { watchFile, unwatchFile, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { writeFile, stat, realpath } from 'node:fs/promises'
@@ -263,6 +263,7 @@ function registerBridge() {
     if (current && win && process.platform==='darwin') new ShareMenu({filePaths:[current]}).popup({window:win})
   })
   ipcMain.handle('export-page',(_,format,html)=>win && exportPage(win,current,format,html))
+  ipcMain.handle('export-card',(_,png)=>win ? exportCard(win,png) : {saved:false})
   ipcMain.handle('export-notes',(_,markdown)=>win ? exportNotes(win,markdown) : '')
   ipcMain.handle('translate',(_,text,lang,local)=>translate(text,lang,local))
 

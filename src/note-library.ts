@@ -30,18 +30,34 @@ export function filterMarks(marks:Mark[],query:string,filters:Filters,today=new 
 
 const shortName=(path:string)=>path.split('/').at(-1)||'快速入门.md'
 // Show just enough parent folders to disambiguate files with the same name.
-export function fileLabels(paths:string[]) {
+export function fileFolders(paths:string[]) {
   const byName=Map.groupBy(new Set(paths),shortName)
   const result=new Map<string,string>()
-  for(const [name,group] of byName) {
-    if(group.length===1) {result.set(group[0],name);continue}
+  for(const group of byName.values()) {
+    if(group.length===1) continue
     const parents=group.map(path=>path.split('/').slice(0,-1))
-    let depth=1
-    const limit=Math.max(...parents.map(p=>p.length))
-    while(depth<limit && new Set(parents.map(p=>p.slice(-depth).join('/'))).size<group.length) depth++
-    group.forEach((path,i)=>result.set(path,(parents[i].slice(-depth).join('/')||'/')+' / '+name))
+    // A third file in an unrelated folder may already be unique at depth 1.
+    let unresolved=group.map((_,i)=>i)
+    for(let depth=1;unresolved.length;depth++) {
+      const buckets=Map.groupBy(unresolved,i=>parents[i].slice(-depth).join('/')||'/')
+      unresolved=[]
+      for(const [folder,indices] of buckets) {
+        if(indices.length===1) result.set(group[indices[0]],folder)
+        else for(const i of indices) {
+          if(depth>=parents[i].length) result.set(group[i],folder)
+          else unresolved.push(i)
+        }
+      }
+    }
   }
   return result
+}
+export function fileLabels(paths:string[]) {
+  const folders=fileFolders(paths)
+  return new Map(paths.map(path=>{
+    const folder=folders.get(path)
+    return [path,(folder?folder+' / ':'')+shortName(path)]
+  }))
 }
 
 // Treat selections and user notes as text. A literal image or HTML tag

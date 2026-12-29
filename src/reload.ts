@@ -17,7 +17,7 @@ export function externalUpdates(actions:{
   status.role='status'
   const button=el('button')
   bar.append(icon('RefreshCw',13),status,button)
-  document.querySelector('footer .progress')!.before(bar)
+  document.querySelector('#progress-nav')!.before(bar)
   let serial=0,timer=0,streaming=0,pressed=false
   let waiting=false,empty=false
   function show(message:string,label='') {

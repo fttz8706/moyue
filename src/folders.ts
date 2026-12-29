@@ -25,6 +25,7 @@ const fileName = (path:string) => path.split('/').at(-1) || '/'
 export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise<void>,star:(path:string)=>void,isStar:(path:string)=>boolean,create:(folder:string)=>void,onFile:FileChanged,edit:(path:string)=>void) {
   const panel = document.querySelector<HTMLElement>('#folder-panel')!
   const tree = document.querySelector<HTMLElement>('#folders')!
+  const adjacent = document.querySelector<HTMLElement>('#adjacent')!
   const fold = document.querySelector<HTMLButtonElement>('#fold-folders')!
   const refresh = document.querySelector<HTMLButtonElement>('#refresh-folders')!
   const groups = new Map<string,Group>()
@@ -32,6 +33,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   const ordered = new Map<string,FolderEntry[]>()
   const pending = new Map<string,Promise<void>>()
   let visible = new Set<string>()
+  let watched = new Set<string>(),readingFolder=''
   let current = '',drag='',expand='',created=''
   let counts=new Map<string,number>(),generation=0,scheduled=0
   const preview=quickLook(openDocument)
@@ -40,10 +42,10 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     if(previous.sort!==options.sort || previous.descending!==options.descending) {
       ordered.clear()
       if(!details(previous.sort) && details(options.sort))
-        for(const path of visible) void read(path)
+        for(const path of watched) void read(path)
       if(!details(options.sort)) {
         // Invalidate metadata requests still in progress when switching back.
-        for(const path of pending.keys()) if(visible.has(path)) void read(path)
+        for(const path of pending.keys()) if(watched.has(path)) void read(path)
       }
     }
     if((previous.counts || previous.hideEmpty)!==(options.counts || options.hideEmpty)) recount()
@@ -84,7 +86,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     manual()
   },async(path,next,recent)=>{
     const folder=path.slice(0,path.lastIndexOf('/'))||'/'
-    if(visible.has(folder)) void read(folder)
+    if(watched.has(folder)) void read(folder)
     await onFile(path,next,recent)
   },edit,create)
   function previewFile(group:Group,path:string) {
@@ -147,8 +149,8 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     const job = window.reader.listFolder(path,details(options.sort)).then(result=>{
       if (pending.get(path) !== job) return
       pending.delete(path)
-      if (!visible.has(path)) {
-        window.reader.watchVisible([...visible])
+      if (!watched.has(path)) {
+        window.reader.watchVisible([...watched])
         return
       }
       const before = listings.get(path)
@@ -159,9 +161,52 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     return job
   }
 
+  let previous:FolderEntry|undefined,following:FolderEntry|undefined
+  function neighbors() {
+    const entries=readingFolder?list(readingFolder):[]
+    const i=entries.findIndex(entry=>!entry.directory && entry.path===current)
+    // arranged() puts directories before all documents, in every sort mode.
+    const before=i>0 && !entries[i-1].directory?entries[i-1]:undefined
+    const after=i<0?undefined:entries[i+1]
+    if(previous===before && following===after) return
+    previous=before
+    following=after
+    adjacent.replaceChildren()
+    for(const entry of [before,after]) {
+      if(!entry) continue
+      const back=entry===before,label=back?'上一篇':'下一篇'
+      const button=el('button')
+      button.dataset.path=entry.path
+      button.dataset.direction=back?'previous':'next'
+      button.ariaLabel=label+'，'+entry.name
+      button.title=entry.name
+      const caption=el('span')
+      caption.append(el('small',label),el('bdi',entry.name))
+      button.append(icon(back?'ChevronLeft':'ChevronRight',16),caption)
+      button.onclick=()=>void openDocument(entry.path)
+      adjacent.append(button)
+    }
+  }
+
+  // A collapsed tree still owns the current document. Keep only its immediate
+  // folder up to date alongside the expanded branches, without expanding them.
+  function watch(redraw=false) {
+    const folder=current && [...groups.keys()].some(r=>current.startsWith(r==='/'?'/':r+'/'))
+      ? current.slice(0,current.lastIndexOf('/'))||'/':''
+    if(redraw || folder!==readingFolder) {
+      readingFolder=folder
+      watched=new Set(visible)
+      if(folder) watched.add(folder)
+      window.reader.watchVisible([...watched])
+      for(const path of listings.keys()) if(!watched.has(path)) {listings.delete(path);ordered.delete(path)}
+      for(const path of watched) if(!listings.has(path) && !pending.has(path)) void read(path)
+    }
+    neighbors()
+  }
   function markCurrent(path:string) {
     if(created!==path) created=''
     current = path
+    watch()
     viewport.reveal(rows.findIndex(r=>!r.entry.directory && r.entry.path===path))
     for (const row of tree.querySelectorAll<HTMLButtonElement>('.tree-file')) {
       if (row.dataset.path === path) row.setAttribute('aria-current','page')
@@ -326,9 +371,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     fold.title = anyOpen ? '折叠所有文件夹':'展开所有根文件夹'
     fold.ariaLabel = fold.title
     fold.replaceChildren(icon(anyOpen?'ChevronsDownUp':'ChevronsUpDown',16))
-    window.reader.watchVisible([...visible])
-    for (const path of listings.keys()) if (!visible.has(path)) {listings.delete(path);ordered.delete(path)}
-    for (const path of visible) if (!listings.has(path) && !pending.has(path)) void read(path)
+    watch(true)
   }
 
   tree.onkeydown = event => {
@@ -383,7 +426,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     window.reader.clearSearch()
     recount()
     reveal(refresh.firstElementChild!,[{rotate:'0deg'},{rotate:'360deg'}],390)
-    await Promise.all([...visible].map(read))
+    await Promise.all([...watched].map(read))
   }
   function add(paths:string[]) {
     for (const root of paths) {
@@ -423,7 +466,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
     current=move(current)
     created=move(created)
     const parent=path.slice(0,path.lastIndexOf('/'))||'/'
-    for(const dir of visible) if(dir===parent || move(dir)!==dir) {
+    for(const dir of watched) if(dir===parent || move(dir)!==dir) {
       pending.delete(dir)
       listings.delete(dir)
       ordered.delete(dir)
@@ -434,7 +477,7 @@ export function folderPanel(openDocument:(path:string,compare?:boolean)=>Promise
   }
   function changed(path:string,structure:boolean) {
     // A content-only edit cannot change the count or the natural name order.
-    if(visible.has(path) && (structure || details(options.sort))) void read(path)
+    if(watched.has(path) && (structure || details(options.sort))) void read(path)
     if(structure && (options.hideEmpty || options.counts)) recount(120)
   }
   function scopes() {

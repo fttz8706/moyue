@@ -4,6 +4,7 @@ import { join,resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtemp, mkdir, writeFile, readFile, stat, copyFile, rm, rename } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
+import sharp from 'sharp'
 const dir = await mkdtemp(join(tmpdir(),'moyue-desktop-'))
 const output = resolve('test-results')
 await mkdir(output,{recursive:true})
@@ -432,6 +433,104 @@ try {
     await stop()
     await start(first)
     await expectText('article h1','观山')
+  })
+  const cards=join(dir,'河岸手记.md'),image=join(dir,'选段.png')
+  const quotes='未选开头。春水**漫过**石阶。<br>We waited by the shore.\n\n天色慢慢亮了。未选结尾。'
+  const sample='春水漫过石阶。\nWe waited by the shore.\n天色慢慢亮了。'
+  const long='The river bends. 晚风轻拂。'.repeat(70)+'最后一字。'
+  const original='# 河岸手记\n\n## 临水时分\n\n'+quotes+'\n\n'+long+'\n\n'+'长'.repeat(6600)
+  const choose=async(i=0)=>{
+    const blocks=p.locator('main article:not([aria-hidden]) > p')
+    await blocks.nth(i).evaluate(n=>n.scrollIntoView({block:'start'}))
+    await p.waitForTimeout(250)
+    await blocks.evaluateAll((ps,i)=>{
+      const r=new Range()
+      if(i) r.selectNodeContents(ps[i])
+      else {
+        r.setStart(ps[0].firstChild,'未选开头。'.length)
+        r.setEnd(ps[1].lastChild,'天色慢慢亮了。'.length)
+      }
+      getSelection().removeAllRanges()
+      getSelection().addRange(r)
+      ps[i].dispatchEvent(new PointerEvent('pointerup',{bubbles:true}))
+    },i)
+    await shows('#selection')
+  }
+  const showCard=async()=>{
+    await click('#selection [title=摘录卡片]')
+    await shows('#quote-card')
+  }
+  const saveCard=async(filePath)=>{
+    await app.evaluate(({dialog},filePath)=>{
+      dialog.showSaveDialog=async(_win,options)=>{
+        globalThis.cardTarget=options.defaultPath
+        return {filePath,canceled:!filePath}
+      }
+    },filePath)
+    await click('#quote-card .primary')
+    await wait(()=>!document.querySelector('#quote-card .primary:disabled'))
+    assert.equal(await app.evaluate(()=>globalThis.cardTarget),'墨阅摘录.png')
+  }
+  const preview=async()=>Buffer.from(await p.locator('#quote-card canvas').evaluate(c=>c.toDataURL().split(',')[1]),'base64')
+  const caption=()=>p.getAttribute('#quote-card canvas','aria-label')
+  await check('excerpt preview contains exactly the selected lines, excludes private notes and paths, cancel writes nothing',async()=>{
+    await writeFile(cards,original)
+    await open(cards)
+    await shows('main h2:text-is("临水时分")')
+    await resize(665,480)
+    await choose()
+    await click('#selection .annotate')
+    await p.fill('#note textarea','私密提醒，不要分享')
+    await key(ctrl+'+Enter')
+    await hides('#note')
+    await choose()
+    await showCard()
+    assert.equal(await caption(),sample+'\n河岸手记.md  ·  临水时分')
+    await screen('reader-card')
+    await click('#quote-card .cancel')
+    await hides('#quote-card')
+    assert.equal(await app.evaluate(()=>globalThis.cardTarget),undefined)
+    await choose()
+    await showCard()
+    const before=await preview()
+    await click('#quote-card input')
+    assert.equal(await caption(),sample)
+    const png=await preview()
+    assert.notDeepEqual(png,before)
+    await saveCard(null)
+    await shows('#quote-card')
+    await assert.rejects(stat(image),{code:'ENOENT'})
+    await saveCard(cards)
+    await expectText('#quote-card p','.png')
+    await saveCard(image)
+    await hides('#quote-card')
+    assert.deepEqual(await readFile(image),png)
+    assert.equal((await sharp(image).metadata()).width,1080)
+    assert.equal(await readFile(cards,'utf8'),original)
+  })
+  await check('long Chinese and English extracts keep their ending, prevent overwrites and report oversized selections',async()=>{
+    const saved=await readFile(image)
+    await choose(2)
+    await showCard()
+    assert.equal(await caption(),long+'\n河岸手记.md  ·  临水时分')
+    const png=await preview()
+    assert.ok((await sharp(png).metadata()).height>2000)
+    await saveCard(image)
+    await expectText('#quote-card p','文件已存在')
+    assert.deepEqual(await readFile(image),saved)
+    const next=join(dir,'长引文.png')
+    await saveCard(next)
+    await hides('#quote-card')
+    assert.deepEqual(await readFile(next),png)
+    await choose(3)
+    await showCard()
+    await expectText('#quote-card p','摘录过长')
+    await shows('#quote-card .primary:disabled')
+    await hides('#quote-card canvas')
+    await key('Escape')
+    await hides('#quote-card')
+    assert.equal(await readFile(cards,'utf8'),original)
+    assert.equal((await p.evaluate(()=>window.reader.exportCard(new Uint8Array(60)))).saved,false)
   })
   await check('no unexpected page errors, remote requests or writes',async()=>{
     assert.deepEqual(errors,[])

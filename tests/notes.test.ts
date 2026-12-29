@@ -39,6 +39,14 @@ test('disambiguate identically named files without including unrelated private d
   assert.ok(md.includes('书签') && md.includes('天蓝') && md.includes('2025-12-29'))
   assert.ok(!md.includes('账号'))
 })
+test('each name only exposes as much of its directory as needed, including a shallow third file',()=>{
+  const a='/用户/甲/东区/资料/方案.md',b='/用户/甲/西区/资料/方案.md',c='/用户/档案/方案.md'
+  const names=fileLabels([a,b,a,c])
+  assert.deepEqual([...names.values()],['东区/资料 / 方案.md','西区/资料 / 方案.md','档案 / 方案.md'])
+  assert.equal(fileLabels([a,a]).get(a),'方案.md')
+  assert.equal(fileLabels([a,c]).get(a),'资料 / 方案.md')
+  assert.equal(fileLabels(['/资料/方案.md',a]).get('/资料/方案.md'),'/资料 / 方案.md')
+})
 test('Markdown export escapes active syntax in quotes, notes and file names and never mutates the records',()=>{
   const item={...blue,path:'/资料/自选#章节.md',note:'<style>正文</style>\n# 标题',quote:'第一行\r\n![图片](https://example.invalid/p.png)\n# 第二行'}
   const copy=structuredClone(item)

@@ -405,6 +405,33 @@ try {
     assert.equal(await readFile(file,'utf8'),source)
     assert.deepEqual(errors,[])
   })
+  await check('split captions stay distinct after closing the reference tab, including keyboard labels',async()=>{
+    const a=join(shelf,'行程.md'),b=join(root,'行程.md')
+    for(const [path,text] of [[a,'东岸'],[b,'西岸']]) {
+      await writeFile(path,'# '+text)
+      await app.evaluate(({app},path)=>app.emit('open-file',{preventDefault(){}},path),path)
+      await shows('main h1',text)
+    }
+    const east='.tab:has(small:text-is("山水游记"))'
+    await p.locator(east+' button:nth-child(2)').click({modifiers:['Alt']})
+    await shows('#secondary h1','东岸')
+    await click(east+' button[title=关闭标签页]')
+    await hidden(east)
+    await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(665,480))
+    await visible('.tab[aria-current] small:text-is("读书笔记")')
+    await visible('#compare-name small:text-is("山水游记")')
+    await wait(()=>{
+      const rect=document.querySelector('.tab[aria-current] small').getBoundingClientRect()
+      const tabs=document.querySelector('#tabs').getBoundingClientRect()
+      return innerWidth===665 && rect.left>=tabs.left && rect.right<=tabs.right
+    })
+    assert.equal(await p.getAttribute('#compare-name','aria-label'),'山水游记 / 行程.md')
+    await screen('titles-split')
+    await click('#compare [data-action=split]')
+    await hidden('.tab[aria-current] small')
+    await shows('main h1','西岸')
+    assert.deepEqual(errors,[])
+  })
   console.log(passed+' workspace scenarios passed')
 } catch(error) {
   await screen('failed-v2').catch(()=>{})

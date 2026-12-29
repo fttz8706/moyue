@@ -10,7 +10,7 @@ export type FolderSort = 'manual'|'name'|'size'|'modified'
 export type FolderCounts = {counts:[string,number][],partial:boolean}
 export type Command = 'quick' | 'global' | 'star' | 'stars' | 'notes' | 'bookmark' | 'split' | 'closeTab' |
   'new' | 'edit' | 'save' | 'saveAs' | 'replace' | 'closeWindow' | 'quit' | 'undo' | 'redo' |
-  'home' | 'later' | 'reopen' |
+  'home' | 'later' | 'reopen' | 'readAloud' |
   'export' | 'html' | 'png' | 'share' | 'editor' | 'VSCode' | 'Cursor' | 'Typora' | 'TextEdit' |
   'open' | 'folder' | 'recent' | 'guide' | 'reload' | 'find' | 'next' | 'prev' | 'source' |
   'settings' | 'appearance' | 'back' | 'forward' | 'sidebar' | 'focus' | 'print' | 'pdf' |
@@ -27,6 +27,7 @@ export interface DocumentData {
 }
 export interface FolderEntry {path:string, name:string, directory:boolean, size?:number, modified?:number}
 export type DirectoryResult = {entries:FolderEntry[]} | {error:string}
+export type CardResult={saved:true}|{saved:false,error?:string}
 export type OpenResult = {folders:string[]} | {file: DocumentData, recent: string[]} | {error: string} | null
 export type EditRequest = {kind:'new',folder?:string} | {kind:'edit',path:string} | {kind:'recover'}
 export type EditFile = {
@@ -57,6 +58,7 @@ export interface ReaderBridge {
   editor(app:string):Promise<boolean>
   share():void
   exportPage(format:'png'|'html',html:string):Promise<string>
+  exportCard(png:Uint8Array):Promise<CardResult>
   exportNotes(markdown:string):Promise<string>
   translate(text:string,lang:'zh'|'en',local:boolean):Promise<string>
   start(restore:boolean): Promise<{path:string|null,explicit:boolean,recent:string[],recovery?:boolean}>

@@ -19,6 +19,7 @@ const reader: ReaderBridge = {
   editor: app=>ipcRenderer.invoke('editor',app),
   share: ()=>ipcRenderer.send('share'),
   exportPage: (format,html)=>ipcRenderer.invoke('export-page',format,html),
+  exportCard: png=>ipcRenderer.invoke('export-card',png),
   exportNotes: markdown=>ipcRenderer.invoke('export-notes',markdown),
   translate: (text,lang,local)=>ipcRenderer.invoke('translate',text,lang,local),
   roots: () => ipcRenderer.invoke('roots'),

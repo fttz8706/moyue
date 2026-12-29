@@ -24,8 +24,7 @@ footer{container-type:inline-size}
   footer:has(#external-update:not([hidden])) > span:has(#time){display:none}
 }
 @container (max-width:590px){
-  footer:has(#external-update:not([hidden])) > :is(span:has(#count),.progress){display:none}
-  footer:has(#external-update:not([hidden])) > #percent{margin-left:auto}
+  footer:has(#external-update:not([hidden])) :is(span:has(#count),.progress){display:none}
   footer:has(#external-update:not([hidden])) > [data-action=bookmark]{margin:0}
 }
 
@@ -73,9 +72,8 @@ footer{container-type:inline-size}
 @media print{#change-details{display:none!important}}
 footer:has(#changes[data-reviewing=true])>:is(span:has(#time,#count),[data-action=bookmark]){display:none}
 footer:has(#changes[data-reviewing=true]) #external-update{order:1;margin-left:auto}
-footer:has(#changes[data-reviewing=true]) #percent{order:2}
+footer:has(#changes[data-reviewing=true]) #progress-nav{order:2}
 footer:has(#changes[data-reviewing=true]) .progress{display:none}
-footer:has(#changes[data-reviewing=true]) #percent{margin-left:auto}
 @container (max-width:765px){
   footer:has(#changes:not([hidden]))>span:has(#time){display:none}
   footer:has(#changes[data-reviewing=true]) #external-update :is(svg,span){display:none}
@@ -90,7 +88,6 @@ footer:has(#changes[data-reviewing=true]) #percent{margin-left:auto}
 @container (max-width:535px){
   #changes .change-resume{display:none}
   footer:has(#changes:not([hidden])) :is(.progress,[data-action=bookmark]){display:none}
-  footer:has(#changes:not([hidden])) #percent{margin-left:auto}
   #changes{gap:1px}
   #changes button{padding:0 4px}
   #changes .change-back svg{display:none}

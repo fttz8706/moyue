@@ -8,6 +8,9 @@ import './shelf.css'
 import './home.css'
 import './columns.css'
 import './updates.css'
+import './reading-tools.css'
+import {sectionPicker} from './section-picker'
+import {readAloud} from './speech'
 import {externalUpdates} from './reload'
 import {changeReview} from './changes'
 import type {OwnEdit} from './change-history'
@@ -73,11 +76,18 @@ const position=readingPosition(main,()=>page,place=>{
 },toast)
 
 const map = minimap(main)
-const marks = annotations(main,()=>article,()=>page!.indexed(),toast,()=>{workspace.save();home.refresh()},()=>updates.resume())
+const speech=readAloud(main,()=>article,toast)
+const marks = annotations(main,()=>article,()=>page!.indexed(),toast,()=>{workspace.save();home.refresh()},()=>updates.resume(),speech.start)
 const review=changeReview(main,position,toc,()=>{
   if(find.visible()) find.close()
   marks.endLink()
 },()=>recent,toast)
+const picker=sectionPicker(main,()=>view && {article,headings:view.headings,current:toc.current()},(target,at)=>{
+  review.stop()
+  if(find.visible()) find.close()
+  jump(target,true,{at})
+  main.focus({preventScroll:true})
+})
 function markUpdatesStale(stale:boolean) {
   if(file?.path) review.stale(file.path,stale)
   home.refresh()
@@ -101,6 +111,7 @@ const feedback=feedbackPanel({
   marks:marks.all,locate:marks.location,relink:marks.relink,edit:marks.edit
 })
 const workspace = library({
+  reference:()=>other,
   feedback:feedback.show,missing:marks.missing,leaveFocus,
   open:path=>navigate(path),compare,toast,forget:deck.forget,marks:marks.all,jump:marks.jump,edit:marks.edit,
   scopes:()=>folders.scopes(),onChange:()=>home.refresh(),empty:closeReader,
@@ -181,6 +192,8 @@ function updateFilename() {
   focusTitle.title=$('#filename').title=file.path || (file.name ? '快速入门' : '')
 }
 function closeReader() {
+  speech.stop()
+  picker.close()
   opening++
   review.stop()
   position.save()
@@ -208,6 +221,8 @@ function closeReader() {
   showHome()
 }
 function showHome() {
+  speech.stop()
+  picker.close()
   if(home.visible()) return
   review.stop()
   marks.endLink()
@@ -242,6 +257,7 @@ function beforeLayout() {
 }
 function endSplit(){
   pairId++
+  const hadReference=!!other
   position.beforeLayout()
   referencePosition.save()
   paired?.dispose()
@@ -253,6 +269,7 @@ function endSplit(){
   document.body.classList.remove('split')
   $('header [data-action=split]').ariaPressed='false'
   localStorage.removeItem('compare')
+  if(hadReference) workspace.referenceChanged()
 }
 function referenceAnchor(href:string) {
   const target=anchorTarget(paired,href)
@@ -276,9 +293,7 @@ async function compare(path:string,link?:string,place?:Place) {
   other=path=data.path
   referenceCleared=false
   localStorage.setItem('compare',path)
-  workspace.save()
-  $('#compare-name').textContent=data.name
-  $('#compare-name').title=path
+  workspace.referenceChanged()
   position.beforeLayout()
   if(right.hidden) relayout(article,()=>{right.hidden=false;document.body.classList.add('split')})
   $('header [data-action=split]').ariaPressed='true'
@@ -361,10 +376,11 @@ function expandTarget(el:HTMLElement) {
   unfold(el)
   for (let p = el.parentElement?.closest('details'); p; p=p.parentElement?.closest('details')) p.open=true
 }
-function jump(el:HTMLElement, smooth = true) {
+function jump(el:HTMLElement,smooth=true,section?:{at?:Range}) {
   if(smooth) visit(file.path,position.save())
   expandTarget(el)
-  const top = el.getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop
+  if(section) el.querySelector<HTMLButtonElement>(':scope > .section-toggle[aria-expanded=false]')?.click()
+  const top = (section?.at??el).getBoundingClientRect().top-main.getBoundingClientRect().top+main.scrollTop
   main.scrollTo({top:el===view?.headings[0]?.element && top < 90 ? 0 : Math.max(0,top-30),
     behavior:smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth':'instant'})
 }
@@ -382,6 +398,8 @@ function anchor(href:string, smooth = true) {
   else toast('未找到链接指向的章节')
 }
 function draw(place:Place|number,hash='',refresh=false,edit?:OwnEdit) {
+  speech.stop()
+  picker.close()
   const point=typeof place==='number'?{ratio:place}:place
   const folds=refresh && view?rememberFolds(article,view.headings):undefined
   if(!refresh) document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
@@ -481,6 +499,8 @@ async function navigate(target:string | OpenRequest | File,{index,refresh=false,
 
 async function write(request:EditRequest) {
   if(startingEditor || composer || document.querySelector('dialog[open]')) return
+  speech.stop()
+  picker.close()
   startingEditor=true
   review.stop()
   marks.endLink()
@@ -585,6 +605,7 @@ async function command(cmd:Command) {
     case 'later': if(file.path)workspace.toggleLater(file.path);else toast('请先打开本地文档');break
     case 'reopen': await workspace.reopen();break
     case 'bookmark':marks.bookmark();break
+    case 'readAloud':speech.start();break
     case 'split':
       leaveFocus()
       if(right.hidden) workspace.show('quick',true)
@@ -697,6 +718,7 @@ document.addEventListener('keydown',e => {
     if (menu.visible()) menu.close()
     else if (find.visible()) find.close()
     else if(marks.linking()) marks.endLink()
+    else if(speech.active()) speech.stop()
     else if(review.active()) review.stop()
     else if(home.visible()) closeHome()
     else if(document.body.classList.contains('focused')) focus(false)
@@ -782,11 +804,7 @@ function renamed(path:string,next:string,history:string[]) {
     file.name=nameOf(file.path)
     updateFilename()
   }
-  if(other && move(other)!==other) {
-    other=move(other)
-    $('#compare-name').textContent=nameOf(other)
-    $('#compare-name').title=other
-  }
+  if(other) other=move(other)
   const pair=localStorage.getItem('compare')
   if(pair) localStorage.setItem('compare',move(pair))
   composer?.relocate(move)
@@ -805,7 +823,10 @@ bridge.onAction(action => {
       if(file?.path===action.changed) readerChanged=true
       void composer.changed(action.changed)
     }
-    else if (file?.path === action.changed) updates.changed()
+    else if (file?.path === action.changed) {
+      speech.stop()
+      updates.changed()
+    }
   } else if (file || home.visible()) void command(action.command)
   else queued = action.command
 })

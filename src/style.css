@@ -86,9 +86,11 @@ main:hover{scrollbar-color:color-mix(in srgb,var(--dim) 34%,transparent) transpa
 footer{height:36px;flex:none;display:flex;align-items:center;gap:19px;padding:0 20px 0 26px;font-size:12px;color:var(--dim);border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 footer span{display:flex;align-items:center;gap:6px}
 footer button{width:24px;height:24px;margin-left:-8px}
-.progress{background:var(--hair);border-radius:3px;width:88px;height:4px;margin-left:auto}
-.progress>div{height:100%;transform-origin:left;border-radius:inherit;background:var(--quote-line)}
-#percent{width:32px;justify-content:end;margin-left:-9px}
+#progress-nav{width:auto;margin-left:auto;height:28px;gap:10px;font-variant-numeric:tabular-nums}
+.progress{background:var(--hair);border-radius:3px;width:88px;height:4px}
+.progress>i{height:100%;width:100%;transform-origin:left;border-radius:inherit;background:var(--quote-line)}
+#progress-nav:hover .progress>i{background:var(--accent)}
+#percent{width:32px;justify-content:end}
 #show-side,#focus-tools,.collapsed #sidebar,.focused #sidebar,.focused header,.focused footer{display:none}
 .collapsed #show-side{display:flex;margin-right:10px}
 .collapsed header{padding-left:87px}
@@ -114,6 +116,7 @@ footer button{width:24px;height:24px;margin-left:-8px}
 #menu.file{width:263px}
 .file-info{padding:8px 10px;color:var(--dim);font-size:12px}
 .file-info strong{display:block;color:var(--ink);overflow-wrap:anywhere;margin-bottom:6px;font-size:14px}
+.file-info bdi{display:block;margin-bottom:6px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:24vh;overflow:auto;user-select:text;color:var(--secondary)}
 #menu.recent{width:317px;padding:8px}
 .recent .menu-title{padding:5px 8px}
 .recent-row{display:flex;align-items:center;border-radius:7px;padding-right:7px}

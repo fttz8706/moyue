@@ -58,10 +58,13 @@ export function outline(main:HTMLElement) {
   const nav=document.querySelector<HTMLElement>('#outline')!
   const panel=document.querySelector<HTMLElement>('#outline-panel')!
   const collapse=document.querySelector<HTMLButtonElement>('#collapse')!
-  const progress=document.querySelector<HTMLElement>('.progress div')!
+  const progress=document.querySelector<HTMLElement>('.progress i')!
+  const picker=document.querySelector<HTMLElement>('#progress-nav')!
+  const adjacent=document.querySelector<HTMLElement>('#adjacent')!
   const percent=document.querySelector<HTMLElement>('#percent')!
   const viewport=rowWindow(nav,i=>makeRow(visible[i]),{threshold:384,height:37,compactHeight:32})
   let selected:Row|undefined
+  let current:Heading|undefined
   let rows:Row[]=[],visible:Row[]=[]
   let offsets:Section[]=[],words=0
   const showTime=readingTime(sync)
@@ -74,9 +77,12 @@ export function outline(main:HTMLElement) {
 
   function sync() {
     const top=main.scrollTop,max=main.scrollHeight-main.clientHeight
+    const away=max>0 && !atEnd(top,max)
+    if(adjacent.hidden!==away) adjacent.hidden=away
     const rate=max>0 ? Math.min(100,Math.max(0,Math.round(top*100/max))) : 100
     if(rate!==previous) {
       percent.textContent=rate+'%'
+      picker.ariaLabel='阅读导航 · 全文 '+rate+'%'
       progress.style.transform='scaleX('+rate/100+')'
       previous=rate
     }
@@ -91,6 +97,7 @@ export function outline(main:HTMLElement) {
     }
     const y=atEnd(top,max)?Infinity:top+readingLine
     const section=sectionAt(offsets,y)??offsets[0]
+    current=section?.item.heading
     showTime(words,offsets,section,top,max)
     if(!rows.length) return
     // The last few sections can share the same maximum scroll offset.
@@ -241,5 +248,5 @@ export function outline(main:HTMLElement) {
     chosen=index===undefined?undefined:{index,at:main.scrollTop}
     resize()
   }
-  return {set,resize,mark,review}
+  return {set,resize,mark,review,current:()=>{sync();return current}}
 }

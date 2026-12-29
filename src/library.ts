@@ -6,7 +6,7 @@ import { icon,type Icon } from './icons'
 import type {Hit} from '../native/shared'
 import type {Mark} from './marks'
 import {refine} from './refine'
-import {localDate,isFeedback} from './note-library'
+import {localDate,isFeedback,fileFolders} from './note-library'
 
 type Mode='quick'|'global'|'stars'|'notes'
 type Row=Hit & {directory?:boolean,mark?:Mark}
@@ -16,7 +16,7 @@ export function library(actions:{
   locate:(term:string,nth:number)=>void, marks:()=>Mark[], jump:(mark:Mark)=>void,
   edit:(mark:Mark)=>void, forget:(path:string)=>void, toast:(s:string)=>void,
   feedback:()=>void,missing:(m:Mark)=>boolean,leaveFocus:()=>void,
-  scopes:()=>string[],onChange:()=>void,empty:()=>void
+  scopes:()=>string[],onChange:()=>void,empty:()=>void,reference:()=>string
 }) {
   const bar=$('#tabs')
   const menu=$('#tab-actions')
@@ -33,6 +33,7 @@ export function library(actions:{
   const closed:{tab:Tab,index:number}[]=[]
   const filters=refine({scopes:actions.scopes,marks:actions.marks,refresh},input)
   let current='',drag=''
+  let folders=new Map<string,string>()
   let lastSession=''
   function save(){
     localStorage.setItem('tabs',JSON.stringify(tabs))
@@ -118,6 +119,8 @@ export function library(actions:{
     paint()
   }
   function positionActive(old?:DOMRect) {
+    const folder=folders.get(current)
+    filename.ariaLabel=folder?folder+' / '+nameOf(current):null
     const active=bar.querySelector<HTMLElement>('[aria-current]')
     if(active && !bar.hidden) {
       active.scrollIntoView({block:'nearest',inline:'nearest'})
@@ -127,6 +130,12 @@ export function library(actions:{
       if(old?.width) reveal(line,[{translate:old.x-rect.x+'px',scale:old.width/rect.width+' 1'},{translate:'none',scale:'1'}],320)
     }
   }
+  // A split, sidebar, or window resize can push the active filename outside
+  // the scrollport without actually changing tabs.
+  new ResizeObserver(()=>{
+    if(bar.clientWidth && !bar.hidden)
+      bar.querySelector('.tab[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'})
+  }).observe(bar)
   function tabMenu(e:MouseEvent,tab:Tab,link:HTMLButtonElement) {
     e.preventDefault()
     const index=tabs.indexOf(tab)
@@ -172,12 +181,26 @@ export function library(actions:{
     tab.pin=!tab.pin
     paint()
   }
+  function caption(button:HTMLElement,path:string) {
+    const name=nameOf(path),folder=folders.get(path)
+    button.classList.toggle('qualified',!!folder)
+    button.ariaLabel=folder?folder+' / '+name:null
+    if(folder) button.replaceChildren(el('span',name),el('small',folder))
+    else button.textContent=name
+  }
   function paint() {
     popup.dismiss()
     const old=bar.querySelector('.tab[aria-current]')?.getBoundingClientRect()
-    bar.hidden=tabs.length<2
+    const pair=actions.reference()
+    bar.hidden=tabs.length<2 && !pair
     bar.replaceChildren()
     tabs.sort((a,b)=>Number(b.pin)-Number(a.pin))
+    folders=fileFolders([...tabs.map(t=>t.path),pair].filter(Boolean))
+    if(pair) {
+      const name=$('#compare-name')
+      name.title=pair
+      caption(name,pair)
+    }
     for(const tab of tabs) {
       const {path,pin}=tab
       const cell=el('div','','tab')
@@ -185,7 +208,8 @@ export function library(actions:{
       cell.dataset.path=path
       cell.title=path
       if (current===path) cell.setAttribute('aria-current','page')
-      const link=el('button',nameOf(path))
+      const link=el('button')
+      caption(link,path)
       link.ariaHasPopup='menu'
       cell.oncontextmenu=e=>tabMenu(e,tab,link)
       link.onclick=e=>void (e.altKey ? actions.compare(path):actions.open(path))
@@ -195,7 +219,12 @@ export function library(actions:{
         pinBtn.onpointerenter=()=>pinBtn.replaceChildren(icon('PinOff',13))
         pinBtn.onpointerleave=()=>pinBtn.replaceChildren(icon('Pin',13))
       }
-      cell.append(pinBtn,link,control('X','关闭标签页',()=>void closeTabs([tab]),14))
+      const close=control('X','关闭标签页',()=>void closeTabs([tab]),14)
+      if(link.ariaLabel) {
+        pinBtn.ariaLabel=pinBtn.title+'，'+link.ariaLabel
+        close.ariaLabel=close.title+'，'+link.ariaLabel
+      }
+      cell.append(pinBtn,link,close)
       cell.onauxclick=e=>{if(e.button===1) void closeTabs([tab])}
       cell.ondragstart=e=>{drag=path;e.dataTransfer!.setData('application/x-moyue-tab',path)}
       cell.ondragover=e=>{if(drag && drag!==path){e.preventDefault();cell.classList.add('target')}}
@@ -406,7 +435,7 @@ export function library(actions:{
     if(dialog.open) {filters.show(mode);refresh()}
     return tabs[index]?.path??tabs.at(-1)?.path??''
   }
-  return {changePath,show,activate,star,isStar,save,reopen,toggleLater,later:()=>later,stars:()=>stars,close:()=>closeTabs(tabs.filter(t=>t.path===current)),cycle:(by:number)=>{
+  return {changePath,show,activate,star,isStar,save,referenceChanged:paint,reopen,toggleLater,later:()=>later,stars:()=>stars,close:()=>closeTabs(tabs.filter(t=>t.path===current)),cycle:(by:number)=>{
     if(tabs.length>1) void actions.open(tabs[(tabs.findIndex(t=>t.path===current)+by+tabs.length)%tabs.length].path)
   }}
 }

@@ -66,7 +66,13 @@ export function panels(actions:{
       info.className = 'file-info'
       const title = document.createElement('strong')
       title.textContent = doc.name
-      info.append(title,doc.encoding+'　·　'+(doc.modified?new Date(doc.modified).toLocaleString('zh-CN'):'内置指南'))
+      info.append(title)
+      if(doc.path) {
+        const path=document.createElement('bdi')
+        path.textContent=doc.path
+        info.append(path)
+      }
+      info.append(doc.encoding+'　·　'+(doc.modified?new Date(doc.modified).toLocaleString('zh-CN'):'内置指南'))
       menu.append(info)
       if (!builtIn) {
         menu.append(document.createElement('hr'))
@@ -80,6 +86,7 @@ export function panels(actions:{
       if(!builtIn && !/\.txt$/i.test(doc.path)) item('编辑文档','Pencil','edit','⌘E')
       if(!builtIn) item('用其他应用打开…','AppWindow','editor')
       item('书签与批注','BookMarked','notes','⇧⌘M')
+      item('从当前段落朗读','Volume2','readAloud')
       if(!builtIn) item(actions.later(doc.path)?'移出稍后阅读':'加入稍后阅读','ClockPlus','later','⇧⌘L')
       item('分栏对照','Columns2','split','⌥⌘S')
       if(!document.querySelector<HTMLElement>('header [data-menu=export]')?.offsetWidth) item('分享与导出…','Share','export')

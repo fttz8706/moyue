@@ -1,4 +1,16 @@
 import {el} from './ui'
+import {visiblePassages} from './text-index'
+
+export function excerptText(article:HTMLElement,range:Range) {
+  const lines:string[]=[]
+  let length=0
+  for(const {text} of visiblePassages(article,range)) {
+    length+=text.length
+    if(length>10000) return
+    lines.push(text)
+  }
+  return lines.join('\n').trim()
+}
 
 // Place the tools next to the line the reader sees. Multi-line selections can span
 // more than a viewport, so the union rectangle alone is not a useful anchor.

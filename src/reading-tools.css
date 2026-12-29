@@ -1,0 +1,57 @@
+#section-picker{inset:auto;margin:0;width:min(390px,88vw);padding:8px;overflow:hidden}
+.picker-head,.picker-foot{display:flex;align-items:center;gap:8px;padding:4px 7px;color:var(--secondary)}
+.picker-head{border-bottom:1px solid var(--line);padding-bottom:7px}
+.picker-head input{flex:1;color:var(--ink);padding:4px 0;min-width:0}
+.picker-head button{width:26px;height:26px}
+#section-options{margin:6px 0;max-height:min(32vh,265px);scrollbar-width:thin;overflow:auto;overscroll-behavior:contain;overflow-anchor:none}
+.picker-row{display:flex;align-items:center;gap:8px;padding:0 10px 0 6px;border-radius:7px;cursor:pointer;height:35px}
+.picker-row span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;flex:1}
+.picker-row small{color:var(--secondary);font-size:11px;font-variant-numeric:tabular-nums}
+.picker-row small:first-child{min-width:30px;text-align:right}
+.picker-row:hover{background:var(--hover)}
+.picker-row[aria-selected=true]{background:var(--selected);color:var(--accent);font-weight:550}
+.picker-sample{padding:9px 12px;border-radius:8px;background:var(--subtle);margin:5px 1px;color:var(--secondary)}
+#section-excerpt{margin:0;font-size:13px;line-height:21px;height:63px;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.picker-foot{justify-content:space-between;font-size:12px;font-variant-numeric:tabular-nums}
+.picker-foot button,.reading-action{padding:0 12px;height:30px;font-size:13px;color:var(--paper);background:var(--accent)}
+.picker-foot button:hover:enabled,.reading-action:hover:enabled{background:var(--accent);color:var(--paper);filter:brightness(1.1)}
+@media(max-height:680px){.picker-row{height:32px}}
+
+#speech{display:flex;align-items:center;gap:4px;position:absolute;left:50%;translate:-50% 0;bottom:12px;
+  padding:6px 7px 6px 14px;width:min(356px,94%);color:var(--accent);z-index:2}
+#speech button{width:31px;height:31px}
+#speech button:first-of-type{display:block;flex:1;text-align:left;min-width:0;font-size:13px;padding:0 6px;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--text)}
+#speech[data-paused=true] button:nth-of-type(2){background:var(--selected)}
+@media screen{
+  ::highlight(spoken){background-color:color-mix(in srgb,var(--accent) 24%,transparent);text-decoration:underline var(--accent)}
+}
+@media print{#speech,#section-picker{display:none!important}}
+
+dialog#quote-card[open]{display:flex;flex-direction:column;width:min(574px,91vw);padding:16px 18px;max-height:91vh}
+#quote-card .sheet-head{margin-bottom:13px}
+#quote-card small{color:var(--secondary);font-size:12px;font-variant-numeric:tabular-nums}
+#quote-card .card-preview{overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;border-radius:10px;min-height:0}
+#quote-card canvas{display:block;width:100%}
+#quote-card p{margin:10px 0 0;font-size:13px;color:var(--secondary)}
+#quote-card p:empty{display:none}
+#quote-card .sheet-actions{border:0}
+#quote-card label{display:flex;align-items:center;gap:6px;color:var(--secondary);font-size:13px;cursor:pointer}
+#quote-card input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+
+/* The reader already leaves 90px below the text. Stay inside that space so
+   a change in available siblings never changes the scroll range or history. */
+#adjacent{display:flex;position:absolute;bottom:16px;left:50%;translate:-50% 0;width:min(calc(100% - 38px),var(--measure));
+  gap:12px;pointer-events:none}
+#adjacent:empty{display:none}
+#adjacent button{pointer-events:auto;min-width:0;flex:0 1 auto;max-width:49%;height:52px;gap:8px;
+  border:1px solid var(--line);background:var(--paper);border-radius:11px;padding:5px 14px 5px 10px;
+  text-align:left;justify-content:flex-start;color:var(--accent);font-size:13px}
+#adjacent button[data-direction=next]{margin-left:auto;flex-direction:row-reverse;text-align:right;padding-inline:14px 10px}
+#adjacent button:hover{background:var(--subtle);border-color:var(--hair)}
+#adjacent span{min-width:0}
+#adjacent small{display:block;color:var(--secondary);font-size:11px;margin-bottom:2px}
+#adjacent bdi{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#primary:has(#adjacent:not([hidden],:empty)) #speech{bottom:78px}
+@media print{#adjacent{display:none!important}}

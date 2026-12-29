@@ -1,5 +1,14 @@
 import type {DocumentView} from './render'
 import {el} from './ui'
+
+// Encode the same pixels that the reader inspected, without rendering the
+// source document a second time or copying it to a temporary HTML file.
+export async function saveCard(canvas:HTMLCanvasElement) {
+  const png=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/png'))
+  if(!png) throw new Error('PNG encoding failed')
+  return window.reader.exportCard(new Uint8Array(await png.arrayBuffer()))
+}
+
 export async function standalone(article:HTMLElement,view:DocumentView,name:string) {
   const clone=article.cloneNode(true) as HTMLElement
   const nodes=article.querySelectorAll('*')

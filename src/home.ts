@@ -2,7 +2,7 @@ import {$,el,control,nameOf} from './ui'
 import {icon,type Icon} from './icons'
 import {savedPlaces,type Place} from './places'
 import {reveal} from './motion'
-import {fileLabels,localDate} from './note-library'
+import {fileFolders,localDate} from './note-library'
 import type {Mark} from './marks'
 import type {Command} from '../native/shared'
 
@@ -79,7 +79,9 @@ export function homeScreen(actions:{
     const sub=el('div','','cover-sub')
     const buttons=el('div','','cover-actions')
     if(path) {
-      const extra=el('span',parent(path))
+      const folder=fileFolders(actions.recent()).get(path)
+      const extra=el('span',folder||parent(path))
+      extra.title=path
       sub.append(extra)
       if(rate) {
         const track=el('span','','cover-track')
@@ -90,6 +92,7 @@ export function homeScreen(actions:{
       }
       const resume=el('button',rate===100?'回到文末':place?'继续阅读':'打开文档','cover-main')
       resume.id='home-resume'
+      if(folder) resume.ariaLabel=resume.textContent+'，'+folder+' / '+nameOf(path)
       resume.append(icon('ArrowRight',16))
       resume.onclick=()=>actions.open(path)
       buttons.append(resume)
@@ -181,10 +184,9 @@ export function homeScreen(actions:{
       if(shelf==='recent') blank.append(button('BookOpen','阅读快速入门',()=>actions.command('guide')))
       content.append(blank)
     } else {
-      const names=fileLabels(entries.map(entry=>entry.path))
+      const folders=fileFolders(entries.map(entry=>entry.path))
       for(const entry of entries.slice(0,limit)) {
-        const name=names.get(entry.path)!
-        const folder=name.includes(' / ')?name.slice(0,name.lastIndexOf(' / ')):parent(entry.path)
+        const folder=folders.get(entry.path)??parent(entry.path)
         content.append(row(entry,folder,places[entry.path]))
       }
       if(shelf==='notes') {

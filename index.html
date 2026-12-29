@@ -73,6 +73,7 @@
     <div id="panes"><div id="primary">
     <nav id="tabs" aria-label="已打开的标签页" hidden></nav>
     <main tabindex="0" aria-label="阅读区"><article></article></main>
+    <nav id="adjacent" aria-label="同文件夹阅读" hidden></nav>
     <div id="map" hidden><canvas></canvas><b></b><span></span></div>
     </div>
     <div id="compare" hidden>
@@ -95,7 +96,9 @@
         <span id="time"></span><i data-icon="ChevronsUpDown" data-size="12"></i>
       </button></span>
       <button data-action="bookmark" title="在此添加书签  ⌘D" aria-label="添加书签"><i data-icon="Bookmark" data-size="14"></i></button>
-      <div class="progress"><div></div></div><span id="percent">0%</span>
+      <button id="progress-nav" title="阅读导航" aria-haspopup="dialog" aria-controls="section-picker" aria-expanded="false">
+        <span class="progress"><i></i></span><span id="percent">0%</span>
+      </button>
       <button data-action="top" title="回到顶部  ⌘↑" aria-label="回到顶部"><i data-icon="ArrowUp" data-size="15"></i></button>
     </footer>
   </section>

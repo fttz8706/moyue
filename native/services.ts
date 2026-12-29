@@ -3,6 +3,7 @@ import {extname,parse,join} from 'node:path'
 import {readFileSync} from 'node:fs'
 import {mkdtemp,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
+import type {CardResult} from './shared'
 
 export function windowBounds(file:string) {
   try {
@@ -31,6 +32,25 @@ export async function exportNotes(win:BrowserWindow,markdown:string) {
     return '已导出 Markdown 摘录'
   } catch(error) {
     return (error as NodeJS.ErrnoException).code==='EEXIST' ? '文件已存在，请选一个新名称':'无法导出，请检查保存位置'
+  }
+}
+
+export async function exportCard(win:BrowserWindow,png:Uint8Array):Promise<CardResult> {
+  const invalid={saved:false as const,error:'图片生成失败，请缩短选文后重试'}
+  if(!(png instanceof Uint8Array) || png.byteLength<45 || png.byteLength>24*1024*1024) return invalid
+  const bytes=Buffer.from(png.buffer,png.byteOffset,png.byteLength)
+  if(bytes.toString('hex',0,16)!=='89504e470d0a1a0a0000000d49484452' ||
+    bytes.readUInt32BE(16)!==1080 || !bytes.readUInt32BE(20) || bytes.readUInt32BE(20)>16384) return invalid
+  try {
+    const {canceled,filePath}=await dialog.showSaveDialog(win,{
+      title:'保存摘录卡片',defaultPath:'墨阅摘录.png',filters:[{name:'PNG',extensions:['png']}]
+    })
+    if(canceled || !filePath) return {saved:false}
+    if(extname(filePath).toLowerCase()!=='.png') return {saved:false,error:'请使用 .png 扩展名'}
+    await writeFile(filePath,bytes,{flag:'wx',mode:0o600})
+    return {saved:true}
+  } catch(error) {
+    return {saved:false,error:(error as NodeJS.ErrnoException).code==='EEXIST'?'文件已存在，请选一个新名称':'无法保存，请检查保存位置'}
   }
 }
 

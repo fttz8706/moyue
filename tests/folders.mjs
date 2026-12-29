@@ -2,7 +2,7 @@ import { _electron } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 import { join,resolve } from 'node:path'
-import { mkdir,mkdtemp,realpath,writeFile,readFile,copyFile,rm,rename } from 'node:fs/promises'
+import { mkdir,mkdtemp,realpath,writeFile,readFile,copyFile,rm,rename,utimes } from 'node:fs/promises'
 const dir=await realpath(await mkdtemp(join(tmpdir(),'moyue-folder-ui-')))
 const root=join(dir,'山水游记')
 const sub=join(root,'江南行记')
@@ -439,6 +439,65 @@ try{
     await start(undefined,false)
     await visible('#home')
     assert.equal(await p.locator('#tabs .tab').count(),0)
+    assert.deepEqual(errors,[])
+  })
+  await step('end links follow the actual tree order, even when siblings change under a collapsed root',async()=>{
+    const folder=join(dir,'连读')
+    const [a,b,c,d]=['1.md','2.md','10.md','11.md'].map(name=>join(folder,name))
+    await mkdir(join(folder,'空文件夹'),{recursive:true})
+    for(const [path,text,stamp] of [[a,'甲',3000],[b,'中篇的长标题',1000],[c,'末篇',2000]]) {
+      await writeFile(path,'# '+text)
+      await utimes(path,stamp,stamp)
+    }
+    await app.evaluate(({app},path)=>app.emit('open-file',{preventDefault(){}},path),b)
+    await title('中篇的长标题')
+    await hidden('#adjacent')
+    await choose([folder])
+    await p.keyboard.press(ctrl+'+Alt+o')
+    await visible(row(b))
+    const sort=async value=>{
+      await click('#sort-folders')
+      await click('#folder-options [data-sort='+value+']')
+      await p.keyboard.press('Escape')
+    }
+    const links=async(previous,next)=>{
+      await p.waitForFunction(([previous,next])=>{
+        const get=direction=>document.querySelector('#adjacent [data-direction='+direction+']')?.dataset.path||null
+        return get('previous')===previous && get('next')===next
+      },[previous,next])
+      if(previous || next) await visible('#adjacent')
+      else await hidden('#adjacent')
+    }
+    await sort('name')
+    await links(a,c)
+    await sort('modified')
+    await links(c,null)
+    await click('#sort-folders')
+    await click('#folder-options [data-sort-direction]')
+    await p.keyboard.press('Escape')
+    await links(null,c)
+    await sort('size')
+    await links(null,c)
+    await sort('name')
+    await links(a,c)
+    await p.locator(row(b)).dragTo(p.locator(row(a)),{targetPosition:{x:24,y:4}})
+    await links(null,a)
+    assert.deepEqual(await p.locator('.tree-file').evaluateAll((els,folder)=>
+      els.filter(e=>e.dataset.root===folder).map(e=>e.dataset.path),folder),[b,a,c])
+    await click(row(folder))
+    await hidden(row(b))
+    await rm(a)
+    await links(null,c)
+    await rm(c)
+    await links(null,null)
+    await writeFile(d,'# 新篇')
+    await links(null,d)
+    await title('中篇的长标题')
+    await p.hover(row(folder))
+    await click('[aria-label="移除文件夹 连读"]')
+    await click('#remove-root')
+    await links(null,null)
+    await title('中篇的长标题')
     assert.deepEqual(errors,[])
   })
   console.log(n+' folder scenarios passed')

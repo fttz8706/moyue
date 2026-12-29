@@ -48,7 +48,7 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
   bar.role='group'
   bar.ariaLabel='文档更新'
   bar.hidden=true
-  document.querySelector('footer .progress')!.before(bar)
+  document.querySelector('#progress-nav')!.before(bar)
   const entry=el('button','','change-entry')
   entry.ariaLive='polite'
   entry.onclick=()=>go(0)
