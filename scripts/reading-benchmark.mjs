@@ -7,6 +7,7 @@ import {performance} from 'node:perf_hooks'
 import assert from 'node:assert/strict'
 
 const runs=Number(process.env.RUNS||30)
+assert.ok(Number.isInteger(runs) && runs>0)
 const reader=await fixture('reading-bench')
 const {root}=reader
 function documentOf(size) {
@@ -50,6 +51,23 @@ try {
     }
     details[size]=metric(times)
     console.log(size,details[size])
+    if(size===50*1024 && await p.locator('#changes').count() && process.env.SKIP_UPDATES!=='1') {
+      // Wait for each independent change before writing the next one. Count
+      // from completed disk write through quiet period and visible feedback.
+      const updates=[]
+      const path=paths[(runs+2)%3]
+      for(let i=1;i<=runs;i++) {
+        const title='市集方案 '+i
+        await writeFile(path,body.replace('市集方案',title))
+        const t=performance.now()
+        await p.waitForFunction(title=>
+          document.querySelector('main article:not([aria-hidden]) h1')?.textContent===title &&
+          !!document.querySelector('#changes .change-entry')?.offsetWidth,title)
+        updates.push(performance.now()-t)
+      }
+      details.refresh=metric(updates)
+      console.log('refresh',details.refresh)
+    }
   }
   assert.deepEqual(reader.errors,[])
   if(process.env.METRICS) await writeFile(process.env.METRICS,JSON.stringify(details,null,2)+'\n')
