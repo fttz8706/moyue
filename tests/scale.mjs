@@ -71,6 +71,9 @@ try {
   await title('ExportOnly')
   await step('windowed directory, distant keyboard targets, small-window resize and parent focus',async()=>{
     await app.evaluate(({dialog},path)=>{dialog.showOpenDialog=async()=>({filePaths:[path],canceled:false})},root)
+    await hidden('#sidebar')
+    await click('#show-side')
+    await visible('#sidebar')
     await click('[data-action=folder]')
     await visible('.tree-file')
     assert.ok(await p.locator('.tree-row').count()<100)
