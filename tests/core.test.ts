@@ -120,6 +120,24 @@ test('mixed CJK and Latin count',()=>{
   assert.equal(wordCount('春风又绿江南岸。'.repeat(50000)),350000)
 })
 
+test('word counting preserves Unicode script and word boundaries across repeated calls',()=>{
+  const reference=(text:string)=>{
+    const groups=/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+)|[[\p{L}\p{N}]&&[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]]+/gv
+    let total=0
+    for(const part of text.matchAll(groups)) total+=part[1]?Array.from(part[1]).length:1
+    return total
+  }
+  const check=(text:string)=>assert.equal(wordCount(text),reference(text))
+  // Include isolated surrogates as well as valid pairs and mixed scripts.
+  for(let base=0;base<65536;base+=256)
+    check(String.fromCharCode(...Array.from({length:256},(_,i)=>base+i)))
+  const pieces=['中','々','。','a','3','β','📖','𠀀','𠮷','✨','𝔸','𐐨','あ','ア','３','\u0301',
+    'ب','\u200d','–','\r\n','\u200b','\ud900','\udc41','©','²','Ⅰ','𑁦','\u{10ffff}']
+  let state=13
+  const next=()=>pieces[(state=(Math.imul(state,1664525)+1013904223)>>>0)%pieces.length]
+  for(let i=0;i<450;i++) check(Array.from({length:100},next).join(''))
+})
+
 test('large hover preview reads a bounded prefix with an incomplete UTF-8 character at the cutoff',async()=>{
   const preview=join(root,'preview.md')
   const data='# 标题\n\n'+'山'.repeat(20000)

@@ -40,15 +40,28 @@ export function parseMarkdown(source:string,editLines?:number[]) {
   return header+md.renderer.render(tokens,md.options,env)
 }
 
+// Assign the Unicode category once per code point, without keeping any
+// words or text. Allocate one small table per Unicode plane actually used.
+const classes:Uint8Array[]=[]
+const individual=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
+const alphanumeric=/[\p{L}\p{N}]/u
+const single=1,word=2,separator=3
+function wordClass(code:number) {
+  const plane=classes[code>>>16]??=new Uint8Array(65536)
+  const offset=code&65535
+  if(plane[offset]) return plane[offset]
+  const char=String.fromCodePoint(code)
+  return plane[offset]=individual.test(char)?single:alphanumeric.test(char)?word:separator
+}
+
 export function wordCount(text:string) {
-  // Count runs instead of allocating one match entry per CJK character.
-  const words=/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+)|[[\p{L}\p{N}]&&[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]]+/gv
-  let count=0,hit:RegExpExecArray|null
-  while((hit=words.exec(text))) {
-    const cjk=hit[1]
-    if(!cjk) {count++;continue}
-    // Supplementary-plane ideographs occupy two UTF-16 code units but count once.
-    for(let i=0;i<cjk.length;i++) if((cjk.charCodeAt(i)&0xfc00)!==0xdc00) count++
+  let count=0,previous=separator
+  for(let i=0;i<text.length;i++) {
+    const code=text.codePointAt(i)!
+    const type=wordClass(code)
+    if(type===single || (type===word && previous!==word)) count++
+    previous=type
+    if(code>0xffff) i++
   }
   return count
 }
