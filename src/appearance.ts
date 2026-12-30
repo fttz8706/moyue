@@ -45,7 +45,7 @@ export function changeSize(delta:number) {
 export function appearance(menu:HTMLElement,beforeLayout:()=>void=()=>{}) {
   menu.innerHTML = `
     <div class="menu-title">阅读样式<button id="reset">恢复默认</button></div>
-    <div class="themes">
+    <div class="themes" role="group" aria-label="主题">
       <button data-theme-name="system"><i data-icon="Monitor"></i>自动</button>
       <button data-theme-name="light"><i data-icon="Sun"></i>明亮</button>
       <button data-theme-name="paper"><i data-icon="NotebookText"></i>暖纸</button>
@@ -57,18 +57,18 @@ export function appearance(menu:HTMLElement,beforeLayout:()=>void=()=>{}) {
       <button data-preset="article">长篇文章</button>
       <button data-preset="report">方案报告</button>
     </div>
-    <div class="font-row">字体<span class="segments">
+    <div class="font-row" role="group" aria-label="字体">字体<span class="segments">
       <button data-font-name="sans">黑体</button><button data-font-name="serif">宋体</button>
       <button id="more-fonts" title="选择本机字体"><span>更多</span><i data-icon="ChevronDown" data-size="12"></i></button>
     </span></div>
-    <label>字号<span class="sizes"><button data-size-delta="-1" aria-label="缩小文字"><i data-icon="Minus" data-size="15"></i></button>
-    <button data-size-delta="0" title="默认字号"></button><button data-size-delta="1" aria-label="放大文字"><i data-icon="Plus" data-size="15"></i></button></span></label>
-    <label>行距<span class="segments">
+    <div class="style-row" role="group" aria-label="字号">字号<span class="sizes"><button data-size-delta="-1" aria-label="缩小文字"><i data-icon="Minus" data-size="15"></i></button>
+    <button data-size-delta="0" title="默认字号"></button><button data-size-delta="1" aria-label="放大文字"><i data-icon="Plus" data-size="15"></i></button></span></div>
+    <div class="style-row" role="group" aria-label="行距">行距<span class="segments">
       <button data-space="1.6">紧凑</button><button data-space="1.9">适中</button><button data-space="2.2">宽松</button>
-    </span></label>
-    <label>页宽<span class="segments">
+    </span></div>
+    <div class="style-row" role="group" aria-label="页宽">页宽<span class="segments">
       <button data-width="660">窄</button><button data-width="720">适中</button><button data-width="800">标准</button><button data-width="980">宽</button>
-    </span></label>
+    </span></div>
     <label class="focus-option">段落聚焦<input type="checkbox" id="paragraph-focus" role="switch"></label>`
   const focus=menu.querySelector<HTMLInputElement>('#paragraph-focus')!
   focus.onchange=()=>{prefs.paragraphFocus=focus.checked;style()}
@@ -90,6 +90,8 @@ export function appearance(menu:HTMLElement,beforeLayout:()=>void=()=>{}) {
     })
     for (const btn of menu.querySelectorAll<HTMLButtonElement>('button:not(#more-fonts)')) {
       const {themeName,fontName,space,width,sizeDelta,preset} = btn.dataset
+      if(width || space) btn.title=btn.ariaLabel=btn.textContent+'，'+(width?width+' 像素':'行高 '+space)
+      if(sizeDelta==='0') btn.ariaLabel='当前字号 '+layout.size+' 像素，恢复默认字号'
       if (themeName || fontName || space || width || preset)
         btn.ariaPressed = String(themeName === prefs.theme || fontName === layout.font ||
           Number(space) === layout.spacing || Number(width) === layout.width || preset===prefs.preset)

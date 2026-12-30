@@ -87,13 +87,66 @@ function lines(code:HTMLElement) {
   code.replaceChildren(out)
 }
 
-// The horizontal scroller would trap position:sticky. Use its progress through
-// the reading pane to move the real header, keeping cell widths and selection.
-function pinTableHead(wrap:HTMLElement) {
+// A clipped 45 at the edge of a scroller can look like 5. Use the actual
+// column boundaries and clip the table once, without changing cell contents
+// or attaching an observer or animation to every row.
+function tableEdges(wrap:HTMLElement,table:HTMLTableElement,cells:HTMLTableCellElement[],width:number,label:number) {
+  const origin=table.getBoundingClientRect().left
+  const columns=cells.slice(1).map(cell=>{
+    const rect=cell.getBoundingClientRect()
+    return {left:rect.left-origin,right:rect.right-origin}
+  })
+  // Keep a column visible while only the empty cell padding is cut off.
+  const padding=parseFloat(getComputedStyle(cells[1]).paddingLeft)-1
+  let last=-1
+  function update() {
+    if(last===wrap.scrollLeft) return
+    last=wrap.scrollLeft
+    const start=last+label,end=last+width
+    const left=columns.find(c=>c.right>start)
+    const right=columns.findLast(c=>c.left<end)
+    const from=left && start-left.left>padding?left.right:start
+    const to=right && right.right-end>padding?right.left:end
+    // Show the whole viewport between two very wide columns. Otherwise keep
+    // the label and the run of readable columns as two separate rectangles.
+    table.style.setProperty('--visible-columns',to<=from+1 || from===start && to===end?'none':
+      `polygon(0 0,${start}px 0,${start}px 100%,${from}px 100%,${from}px 0,${to}px 0,${to}px 100%,0 100%)`)
+  }
+  wrap.onscroll=update
+  update()
+}
+
+// Keep short row labels next to distant values. A frozen cell must leave
+// enough room for every other column, including after a zoom or split.
+function pinTable(wrap:HTMLElement,expanded=false) {
   const table=wrap.querySelector<HTMLTableElement>(':scope > table')
   if(!table?.tHead) return
   const head=table.tHead
+  const cells=head.rows[0]?.cells
+  const simple=cells?.length>=3 && head.rows.length===1 && !table.querySelector('[colspan],[rowspan],table')
   const size=new ResizeObserver(()=>{
+    if(simple) {
+      const width=wrap.clientWidth,label=cells[0].getBoundingClientRect().width
+      const row=Array.from(cells)
+      const pin=width>0 && table.offsetWidth>width && label*3<=width &&
+        row.every(cell=>cell.offsetWidth+label<=width)
+      wrap.classList.toggle('pin-label',pin)
+      wrap.style.setProperty('--label-width',pin?label+'px':'0px')
+      if(pin) {
+        wrap.style.setProperty('--table-height',table.offsetHeight+'px')
+        tableEdges(wrap,table,row,width,label)
+      } else {
+        wrap.style.removeProperty('--table-height')
+        wrap.onscroll=null
+        table.style.removeProperty('--visible-columns')
+      }
+    }
+    // The inline scroller traps vertical sticky positioning. Use its progress
+    // through the reading pane to translate the real header instead.
+    if(expanded) {
+      wrap.style.scrollPaddingTop=head.offsetHeight+'px'
+      return
+    }
     const caption=table.caption?.getBoundingClientRect().height ?? 0
     const travel=table.getBoundingClientRect().height-caption-head.getBoundingClientRect().height
     wrap.style.setProperty('--head-start',wrap.clientTop+caption+'px')
@@ -101,6 +154,11 @@ function pinTableHead(wrap:HTMLElement) {
   })
   size.observe(table)
   size.observe(head)
+  if(simple) {
+    size.observe(wrap)
+    size.observe(cells[0])
+  }
+  return size
 }
 
 export function enhance(article:HTMLElement,refresh:()=>void) {
@@ -134,39 +192,97 @@ export function enhance(article:HTMLElement,refresh:()=>void) {
     const fold=control('ChevronDown','折叠或展开代码',()=>fold.ariaPressed=String(pre.classList.toggle('closed')))
     tool('numbered',numbers);tool('wrapped',wrap);tool('contrast',theme);tool('fold-code',fold)
   }
+  for(const wrap of article.querySelectorAll<HTMLElement>('.table-scroll')) {
+    pinTable(wrap)
+    wrap.addEventListener('focusin',e=>{
+      if(wrap.classList.contains('pin-label'))
+        (e.target as Element).closest('td,th')?.scrollIntoView({block:'nearest',inline:'nearest'})
+    })
+    const box=el('div','','table-box')
+    wrap.replaceWith(box)
+    box.append(wrap,control('Maximize','放大表格',()=>showTable(wrap)))
+  }
+}
+
+// The expanded table has one tab stop, even on a long sheet. Navigation
+// uses the cloned cells so that the original selection and scroll stay put.
+function showTable(wrap:HTMLElement) {
   const wide=$<HTMLDialogElement>('#wide')
   const target=wide.querySelector('article')!
   wide.querySelector('button')!.onclick=()=>wide.close()
-  const hint=wide.querySelector('span')!
+  const hint=wide.querySelector('span')!,help=hint.textContent
+  const table=wrap.firstElementChild!.cloneNode(true) as HTMLTableElement
+  table.style.removeProperty('--visible-columns')
+  // The dialog copies cell text. Only the original table opens its links.
+  for(const link of table.querySelectorAll('a')) link.tabIndex=-1
+  const simple=!table.querySelector('[colspan],[rowspan],table')
+  target.replaceChildren(table)
+  wide.showModal()
+  target.scrollTo(0,0)
+  const size=pinTable(target,true)
   let copiedCell=0,resetHint=0
+  let selected:HTMLTableCellElement|undefined
+  function select(cell:HTMLTableCellElement) {
+    if(selected) selected.removeAttribute('tabindex')
+    selected=cell
+    cell.tabIndex=0
+    const row=cell.parentElement as HTMLTableRowElement
+    const names=simple && cell.tagName==='TD'?[row.cells[0],table.tHead?.rows[0]?.cells[cell.cellIndex]]
+      .filter(other=>other && other!==cell).map(other=>other!.textContent):[]
+    cell.ariaDescription=[...names,'第 '+(row.rowIndex+1)+' 行','第 '+(cell.cellIndex+1)+' 列'].join('，')
+    cell.focus({preventScroll:true})
+    cell.scrollIntoView({block:'nearest',inline:'nearest'})
+  }
+  async function copy(cell:HTMLTableCellElement) {
+    const id=++copiedCell
+    clearTimeout(resetHint)
+    const copied=await window.reader.write(cell.textContent || '')
+    if(id!==copiedCell || !wide.open) return
+    if(copied) reveal(cell,[{backgroundColor:'var(--selected)'},{}],600)
+    hint.textContent=copied?'已复制单元格':'复制失败，请重试'
+    resetHint=window.setTimeout(()=>hint.textContent=help,1100)
+  }
+  const first=table.querySelector<HTMLTableCellElement>('th,td')
+  if(first) select(first)
+  target.onclick=e=>{
+    e.preventDefault()
+    const cell=(e.target as Element).closest<HTMLTableCellElement>('td,th')
+    if(cell) {select(cell);void copy(cell)}
+  }
+  target.onkeydown=e=>{
+    if(!selected || e.target!==selected || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+    const row=selected.parentElement as HTMLTableRowElement
+    const rows=selected.closest('table')!.rows
+    let index=row.rowIndex,column=selected.cellIndex
+    switch(e.key) {
+      case 'ArrowUp': index--;break
+      case 'ArrowDown': index++;break
+      case 'ArrowLeft': column--;break
+      case 'ArrowRight': column++;break
+      case 'Home': column=0;break
+      case 'End': column=row.cells.length-1;break
+      case 'Enter': case ' ':
+        e.preventDefault()
+        if(!e.repeat) void copy(selected)
+        return
+      default: return
+    }
+    e.preventDefault()
+    if(index===row.rowIndex && !row.cells[column]) return
+    const cells=rows[index]?.cells
+    if(cells?.length) select(cells[Math.min(column,cells.length-1)])
+  }
   wide.onclose=()=>{
+    size?.disconnect()
+    target.classList.remove('pin-label')
+    target.style.removeProperty('--label-width')
+    target.style.removeProperty('--table-height')
+    target.style.scrollPaddingTop=''
     copiedCell++
     clearTimeout(resetHint)
-    hint.textContent='点击单元格复制'
+    hint.textContent=help
     target.replaceChildren()
-  }
-  target.onclick=async e=>{
-    e.preventDefault()
-    const cell=(e.target as Element).closest('td,th')
-    if(cell) {
-      const id=++copiedCell
-      clearTimeout(resetHint)
-      const copied=await window.reader.write(cell.textContent || '')
-      if(id!==copiedCell || !wide.open) return
-      if(copied) reveal(cell,[{background:'var(--selected)'},{background:'transparent'}],600)
-      hint.textContent=copied?'已复制单元格':'复制失败，请重试'
-      resetHint=window.setTimeout(()=>hint.textContent='点击单元格复制',1100)
-    }
-  }
-  for(const wrap of article.querySelectorAll<HTMLElement>('.table-scroll')) {
-    pinTableHead(wrap)
-    const box=el('div','','table-box')
-    wrap.replaceWith(box)
-    box.append(wrap,control('Maximize','放大表格',()=>{
-      target.replaceChildren(wrap.firstElementChild!.cloneNode(true))
-      wide.showModal()
-      target.scrollTo(0,0)
-    }))
+    target.onscroll=target.onkeydown=target.onclick=wide.onclose=null
   }
 }
 

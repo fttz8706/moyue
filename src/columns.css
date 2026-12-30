@@ -9,6 +9,9 @@
 #outline-panel{position:relative;display:flex;flex-direction:column;flex:none;width:clamp(166px,18vw,266px);max-width:min(36vw,calc(100% - 300px));border-left:1px solid var(--hair);background:color-mix(in srgb,var(--side) 50%,var(--paper))}
 #outline-title{margin:14px 16px 10px 22px}
 #outline{min-height:0;flex:1}
+@media screen{
+  .region-focus :is(main,#secondary):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+}
 #toggle-outline[aria-expanded=true]{color:var(--accent);background:var(--selected)}
 #toggle-outline[aria-expanded=false] svg{transform:scaleX(-1)}
 .resize{position:absolute;inset:0 0 0 auto;width:7px;cursor:col-resize;touch-action:none;z-index:2}

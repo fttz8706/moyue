@@ -21,6 +21,13 @@ export async function standalone(article:HTMLElement,view:DocumentView,name:stri
   })
   clone.querySelectorAll('[data-change]').forEach(n=>n.removeAttribute('data-change'))
   clone.querySelectorAll('[data-reading]').forEach(n=>n.removeAttribute('data-reading'))
+  // A standalone document starts at its own width and scroll position.
+  clone.querySelectorAll<HTMLElement>('.table-scroll.pin-label').forEach(wrap=>{
+    wrap.classList.remove('pin-label')
+    wrap.style.removeProperty('--label-width')
+    wrap.style.removeProperty('--table-height')
+    wrap.querySelector('table')?.style.removeProperty('--visible-columns')
+  })
   clone.querySelectorAll('button,.code-head').forEach(b=>b.remove())
   clone.querySelectorAll('details').forEach(d=>d.open=true)
   clone.querySelectorAll('.folded,.closed,.contrast,.numbered').forEach(n=>n.classList.remove('folded','closed','contrast','numbered'))

@@ -56,6 +56,8 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
   resume.onclick=continueReview
   const status=el('span','','change-status')
   status.role='status'
+  status.id='change-position'
+  status.ariaAtomic='true'
   const earlier=control('ChevronLeft','上一处',()=>go(current-1))
   const later=control('ChevronRight','下一处',()=>go(current+1))
   const back=el('button','回到原处','change-back')
@@ -67,6 +69,7 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
   more.className='change-menu'
   more.ariaHasPopup='dialog'
   const old=el('button','','change-before')
+  for(const button of [earlier,later,back,old]) button.setAttribute('aria-describedby',status.id)
   old.ariaHasPopup='dialog'
   old.onclick=previous
   const revert=el('button','撤销')
@@ -202,10 +205,13 @@ export function changeReview(main:HTMLElement,position:ReturnType<typeof reading
     entry.title=entry.ariaLabel+(entry.ariaDescription?' · '+entry.ariaDescription:'')
     status.hidden=!active && (!undo || updated)
     status.title=reason()
+    status.ariaLabel=null
     if(undo && !active) status.textContent='本轮已看完'
     else if(active && change) {
       const type=typeOfChange(change)
       const label=type==='删除'?'此处删去 '+(change.oldEnd-change.oldStart)+' 段':type
+      const section=outline.changeSection(current)
+      status.ariaLabel=label+'，第 '+(current+1)+' 处，共 '+changes!.length+' 处'+(section?'，'+section:'')
       status.textContent=label+'　'+(current+1)+' / '+changes!.length
     } else status.textContent=active?'大幅更新，请按大纲核对':''
   }

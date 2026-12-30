@@ -130,7 +130,7 @@ footer button{width:24px;height:24px;margin-left:-8px}
 .empty{text-align:center;color:var(--dim);font-size:13px;padding:22px 0}
 #menu.appearance,#menu.settings{width:284px;padding:12px}
 #menu.settings{width:255px}
-#menu label,.font-row{display:flex;align-items:center;justify-content:space-between;padding:7px 6px;gap:6px}
+#menu label,.font-row,.style-row{display:flex;align-items:center;justify-content:space-between;padding:7px 6px;gap:6px}
 :is(.settings,.focus-option) input{appearance:none;width:31px;border-radius:15px;height:18px;background:var(--hair);cursor:pointer;position:relative}
 :is(.settings,.focus-option) input::after{content:'';display:block;position:absolute;left:2px;top:2px;width:14px;height:14px;background:white;box-shadow:0 1px 3px #2222;border-radius:50%}
 :is(.settings,.focus-option) input:checked{background:#328766}
@@ -155,7 +155,7 @@ footer button{width:24px;height:24px;margin-left:-8px}
 .appearance .presets{margin:0 5px 5px;width:auto}
 .appearance .presets button{padding:6px 4px}
 @media(max-height:530px){
-  #menu.appearance :is(label,.font-row){padding-block:4px}
+  #menu.appearance :is(label,.font-row,.style-row){padding-block:4px}
   .appearance .themes button{height:48px}
 }
 .font-picker{height:min(426px,calc(100vh - 106px));display:flex;flex-direction:column}

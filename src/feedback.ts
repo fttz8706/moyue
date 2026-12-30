@@ -35,9 +35,11 @@ export function feedbackPanel(actions:{
   const foot=el('div','','sheet-actions')
   const status=el('span')
   status.role='status'
+  status.id='feedback-status'
   const reload=el('button','重新核对')
   const copy=el('button','','primary')
   copy.id='copy-feedback'
+  copy.setAttribute('aria-describedby',status.id)
   foot.append(status,reload,copy)
   dialog.append(head,body,foot)
 
@@ -114,9 +116,14 @@ export function feedbackPanel(actions:{
       item.append(label)
       if(!section) {
         const link=el('button','重新关联')
+        link.ariaDescription='原句待确认，当前文档中无法可靠定位，未加入复制预览。'+mark.note
         link.onclick=()=>{dialog.close();actions.relink(mark)}
         item.append(link)
-      } else item.append(control('Pencil','编辑批注',()=>{dialog.close();actions.edit(mark)}))
+      } else {
+        const edit=control('Pencil','编辑批注',()=>{dialog.close();actions.edit(mark)})
+        edit.ariaDescription=section+'，'+mark.note
+        item.append(edit)
+      }
       return item
     }
     function render() {

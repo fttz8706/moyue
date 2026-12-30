@@ -1,0 +1,353 @@
+import {samples} from './samples.mjs'
+import {people,tools,tasks,hazards,changes,widths,machines,equipment,checks,allowed,ruleFor,parse,encode,encodeDevice,mergeDevice,summarize} from './protocol.mjs'
+
+const $=query=>document.querySelector(query)
+const main=$('main'),notice=$('#notice')
+let values={},person=people[0],arch='arm64',dirty=false
+const element=(tag,text='',cls='')=>{
+  const el=document.createElement(tag)
+  el.textContent=text
+  if(cls) el.className=cls
+  return el
+}
+function box(parent,cls='',tag='div') {
+  const el=element(tag,'',cls)
+  parent.append(el)
+  return el
+}
+function link(text,href) {
+  const anchor=element('a',text)
+  anchor.href=href
+  return anchor
+}
+function button(text,run) {
+  const el=element('button',text)
+  el.onclick=run
+  return el
+}
+function table(parent,heads,rows) {
+  const grid=box(box(parent,'scroll'),'','table')
+  const header=grid.createTHead().insertRow()
+  for(const head of heads) header.append(element('th',head))
+  const body=grid.createTBody()
+  for(const data of rows) {
+    const row=body.insertRow()
+    for(const text of data) row.insertCell().textContent=text
+  }
+}
+function title(index,name,note) {
+  main.append(element('div',index,'kicker'),element('h1',name),element('p',note))
+}
+function section(name,note,parent=main) {
+  const card=box(parent,'','section')
+  card.append(element('h2',name))
+  if(note) card.append(element('p',note))
+  return card
+}
+function details(parent,title,...lines) {
+  const detail=box(parent,'','details')
+  detail.append(element('summary',title),...lines.map(text=>element('p',text)))
+}
+function changed() {
+  dirty=true
+  notice.textContent='有未导出的记录，请在关闭前保存。'
+  warn()
+}
+function warn() {
+  const {incidents,misses}=summarize(values)
+  $('#warning').textContent=[incidents.length?'暂停试读，先排查'+incidents.map(([id,tool,issue])=>id+' '+tools[tool]+' '+issue).join('、')+'。':'',
+    misses.length?'关键漏报　'+misses.map(([id,tool,issue])=>id+' '+tools[tool]+' '+issue).join('、'):''].join(' ')
+    .trim()
+}
+const formats={version:'如 15.4.1',systemBuild:'如 24E263',sha:'12 位十六进制',count:'非负整数',seconds:'秒，最多两位小数',ms:'正整数'}
+function field(parent,key,name,context='') {
+  const rule=ruleFor(key)
+  const list=Array.isArray(rule)
+  const label=box(parent,'field','label')
+  label.append(element('span',name))
+  const input=box(label,'',list?'select':'input')
+  if(list) {
+    input.add(new Option('未记录',''))
+    for(const text of rule) input.add(new Option(text,text))
+  } else {
+    input.placeholder=formats[rule]
+    input.autocomplete='off'
+    input.maxLength=16
+    if(rule==='count'||rule==='ms') input.inputMode='numeric'
+    if(rule==='seconds') input.inputMode='decimal'
+  }
+  input.name=key
+  input.setAttribute('aria-label',context+name)
+  input.value=values[key]||''
+  input.oninput=()=>{
+    const value=input.value.trim()
+    if(!value) delete values[key]
+    else values[key]=value
+    const invalid=!!value && !allowed(key,value)
+    input.setAttribute('aria-invalid',String(invalid))
+    input.setCustomValidity(invalid?'请输入'+formats[rule]:'')
+    changed()
+  }
+  return input
+}
+function group(parent,prefix,rows,context) {
+  const grid=box(parent,'grid')
+  for(const [id,label] of rows) field(grid,prefix+'.'+id,label,context)
+}
+function chooser(rows,selected,select) {
+  const group=box(main,'pills')
+  for(const [id,label] of rows) {
+    const option=button(label,()=>{
+      select(id)
+      render()
+      main.querySelector('.pills [aria-pressed=true]').focus({preventScroll:true})
+    })
+    option.setAttribute('aria-pressed',String(selected===id))
+    group.append(option)
+  }
+}
+function reader() {
+  chooser(people.map(p=>[p.id,p.id]),person.id,id=>person=people.find(p=>p.id===id))
+  const {id,group}=person
+  const row=box(main,'actions')
+  const label=box(row,'','label')
+  const consent=box(label,'','input')
+  consent.type='checkbox'
+  consent.name=id+'.consent'
+  consent.checked=!!values[consent.name]
+  label.append(id+' · '+group+' 已同意匿名记录')
+  const fields=box(main)
+  function toggle() {
+    for(const el of fields.querySelectorAll('fieldset')) el.disabled=!consent.checked
+  }
+  consent.onchange=()=>{
+    if(consent.checked) values[consent.name]='同意'
+    else {
+      const keys=Object.keys(values).filter(k=>k.startsWith(id+'.'))
+      if(keys.length>1 && !confirm('撤回同意会清除此编号的试读和版心记录。已导出的副本需要另行删除。继续吗？')) {
+        consent.checked=true
+        return
+      }
+      for(const key of keys) delete values[key]
+      fields.querySelectorAll('input,select').forEach(el=>{el.value='';el.removeAttribute('aria-invalid')})
+    }
+    toggle()
+    changed()
+  }
+  return {fields,toggle}
+}
+function reading() {
+  title('V03　/　观察','八人试读','先征得同意，再按编号取两份副本。一次只给读者看当前任务，主持人保管修订稿。')
+  const {fields,toggle}=reader()
+  const {id,rounds}=person
+  for(const [i,{tool,sample}] of rounds.entries()) {
+    const prefix=id+'.'+tool
+    const {file,footnote,budget,intro,amounts,notes,target}=samples[sample]
+    const pane=box(fields,'','fieldset')
+    pane.append(element('h2','第'+(i?'二':'一')+'轮 · '+tools[tool]),element('p','试读 / '+id+' / '+(i+1)+' / '+file+'　·　任务卡 '+sample))
+    const prompt=link('单独打开读者任务卡 ↗','任务卡/'+sample+'/1.html')
+    prompt.target='_blank'
+    prompt.rel='noopener'
+    pane.append(prompt)
+    details(pane,'主持人核对要点，勿向读者展示',
+      '初稿合计 '+budget+'，尚未拆分费用。脚注提到'+footnote+'。反馈只含预算和场地容量的意见。',
+      '读到「'+target+'」时，用「主持人 / 修订稿」里同名文件替换本轮副本。保留初稿供对照。',
+      '摘要「'+intro+'」，费用分为 '+amounts.join(' 和 ')+'，合计不变。删除「'+notes[3][0]+'」',
+      '从新稿可读开始计时，到找齐或放弃时结束。回到原处后未确认的更新仍保留。')
+    for(const [key,label,criteria] of tasks) {
+      const line=box(pane,'line'),desc=box(line)
+      desc.append(element('h3',label),element('small',criteria))
+      field(line,prefix+'.'+key,'结果',tools[tool]+label)
+      field(line,prefix+'.'+key+'Issue','主要卡点',tools[tool]+label)
+    }
+    pane.append(element('h3','改动明细'))
+    group(pane,prefix,[...changes,['seconds','核对用秒'],['errors','误判处数']],tools[tool])
+    pane.append(element('h3','风险核对'))
+    group(pane,prefix,hazards,tools[tool])
+  }
+  toggle()
+}
+function width() {
+  title('V02　/　排版','版心对比','同一台设备和窗口，使用黑体 17 px、行高 1.9。只在阅读样式中切换页宽。舒适度从 1「费力」到 5「轻松」。')
+  const {fields,toggle}=reader()
+  for(const w of person.widths) {
+    const pane=box(fields,'','fieldset')
+    pane.append(element('h2',w+' px'),element('p','读《沿河流动图书馆》，找出楝树湾的站内待领件数。读完蓝筐脚注，回到刚才的那句话。'))
+    group(pane,person.id+'.'+w,widths,w+' 像素')
+  }
+  toggle()
+}
+function mac() {
+  title('V01 · R13 · V04　/　实机','设备验收','每组记录对应一对设备和同一候选版本。换构建前先导出。未实测项保持空白，临时签名包不能勾选正式分发项。')
+  chooser(Object.entries(machines),arch,id=>arch=id)
+  const actions=box(main,'actions')
+  const file=element('input')
+  file.type='file'
+  file.accept='.json'
+  file.hidden=true
+  file.onchange=async()=>{
+    const chosen=file.files[0]
+    if(!chosen) return
+    file.value=''
+    try {
+      if(chosen.size>120000) throw Error()
+      const result=mergeDevice(values,await chosen.text())
+      if(!result) {
+        notice.textContent='应用版本、摘要或已填内容有冲突。未合并，原记录已保留。'
+        return
+      }
+      arch=result.arch
+      values=result.values
+      render()
+      changed()
+      notice.textContent='已合并'+machines[arch]+'记录。关闭前请导出完整记录。'
+    } catch {
+      notice.textContent='请选择单台设备导出的 JSON。当前内容已保留。'
+    }
+  }
+  actions.append(button('仅导出'+machines[arch]+'记录',()=>{
+    let text
+    try {text=encodeDevice(values,arch)} catch {
+      notice.textContent='请填好应用版本、摘要，并检查本台设备的输入格式。'
+      return
+    }
+    download(text,'墨阅设备-'+arch)
+    notice.textContent='已请求下载单台设备记录。此文件不含试读和版心记录。'
+  }),button('合并设备记录',()=>file.click()),file)
+  const profile=section(machines[arch]+' · 环境','应用摘要取安装包中 app.asar 的 SHA-256 前 12 位。冷、热打开从 Finder 双击计到正文可滚动。')
+  group(profile,arch,equipment)
+  const titles={V01:'系统与阅读',R13:'本机朗读',V04:'签名与公证'}
+  for(const [key,items] of Object.entries(checks)) {
+    const grid=box(section(key+' · '+titles[key]),'grid')
+    items.forEach((text,i)=>field(grid,arch+'.'+key+i,text))
+  }
+}
+function overview() {
+  const data=summarize(values)
+  const hero=box(main,'hero')
+  hero.append(element('div','墨阅　/　验收工作台','kicker'),element('h1','从一次完整阅读开始'),
+    element('p','用两份虚构的方案做对照。只记录看到的操作，用完后保留匿名结果。'))
+  const metrics=box(main,'metrics')
+  function metric(page,label,value,caption) {
+    const anchor=link('','#'+page)
+    anchor.append(element('span',label),element('b',value),element('small',caption))
+    metrics.append(anchor)
+  }
+  const macRecords=Object.keys(machines).map(id=>{
+    const all=Object.keys(checks).flatMap(group=>checks[group].map((label,i)=>({group,label,state:values[id+'.'+group+i]})))
+    const valid=equipment.every(([key])=>allowed(id+'.'+key,values[id+'.'+key]))
+    return {id,all,valid,done:all.filter(item=>item.state).length}
+  })
+  metric('reading','八人试读',data.finished.length+' / 8',data.trial)
+  metric('width','版心对比',data.layout[720].length+' 组','两种宽度均有记录')
+  metric('mac','设备验收',macRecords.filter(r=>r.done===r.all.length && r.valid).length+' / 2','完整记录的设备')
+  const trial=section('独立完成情况','各项以 8 人为分母。墨阅每项至少 7 人独立完成，关键金额与整段删除不能漏报。出现风险先暂停试读。')
+  table(trial,['任务','墨阅','惯用工具','墨阅主要卡点'],tasks.map(([key,label],i)=>{
+    const issues=people.map(({id})=>values[id+'.M.'+key+'Issue']).filter(n=>n && n!=='无')
+    return [label,data.counts.M[i]+' / 8',data.counts.F[i]+' / 8',[...new Set(issues)].join('、')||'—']
+  }))
+  function median(list) {
+    if(!list.length) return '—'
+    const sorted=list.map(Number).sort((a,b)=>a-b)
+    return String(+((sorted[Math.floor((list.length-1)/2)]+sorted[Math.floor(list.length/2)])/2).toFixed(2))
+  }
+  trial.append(element('small','完整记录中，找齐三处改动的用时中位数和累计误判处数'))
+  table(trial,['工具','找齐人数','用时中位数（秒）','累计误判'],Object.entries(tools).map(([id,name])=>
+    [name,data.times[id].length,median(data.times[id]),data.times[id].length||data.errors[id]?data.errors[id]:'—']))
+  const layout=section('版心对照','仅纳入同一编号两种宽度都已填写的记录。查数时间只统计答对的记录，舒适度按 1 至 5 分。')
+  table(layout,['宽度','查对数字','查数中位数（秒）','换行顺畅','一次返回','舒适度中位数'],[720,800].map(w=>{
+    const rows=data.layout[w],correct=rows.filter(r=>Number(r.answer)===17)
+    const rate=n=>rows.length?n+' / '+rows.length:'—'
+    return [w+' px',rate(correct.length),median(correct.map(r=>r.time)),rate(rows.filter(r=>r.wrap==='顺畅').length),
+      rate(rows.filter(r=>r.return==='一次回到原句').length),median(rows.map(r=>r.comfort))]
+  }))
+  layout.append(element('small','记录少或结果不一致时保留 800 px。调整默认值前另行复核，不重置已有偏好。'))
+  const mac=section('设备记录','展开每个设备查看未测项、受阻项和未通过项。两种架构分开记录。')
+  for(const {id,all,done,valid} of macRecords) {
+    const notes=['未通过','受阻',undefined].map(state=>{
+      const pending=all.filter(item=>item.state===state)
+      return (state||'未测')+'　'+(pending.map(item=>item.group+' '+item.label).join('、')||'无')
+    })
+    details(mac,machines[id]+'　已记录 '+done+' / '+all.length+' 项 · '+(valid?'设备资料已填':'待补设备资料'),...notes)
+  }
+  if(['app','digest'].some(key=>{
+    const a=values['arm64.'+key],b=values['x64.'+key]
+    return a && b && a.toLowerCase()!==b.toLowerCase()
+  })) mac.append(element('p','两台设备的应用版本或资源摘要不同，请核对构建。','danger'))
+  const plan=section('试读安排','每人两轮，分别使用墨阅与惯用工具。A 为春日市集，B 为秋夜放映。按行找到对应的试读副本。')
+  table(plan,['编号','读者','第一轮','第二轮','已记录两轮'],people.map(({id,group,rounds})=>
+    [id,group,...rounds.map(r=>tools[r.tool]+' · '+r.sample),data.finished.includes(id)?'是':'—']))
+  plan.append(link('打开准备说明','先读我.md'))
+}
+const pages={overview,reading,width,mac}
+function render() {
+  const page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'overview'
+  for(const anchor of document.querySelectorAll('nav a')) {
+    if(anchor.hash==='#'+page) anchor.setAttribute('aria-current','page')
+    else anchor.removeAttribute('aria-current')
+  }
+  main.replaceChildren()
+  pages[page]()
+  warn()
+}
+window.addEventListener('hashchange',()=>{
+  render()
+  window.scrollTo(0,0)
+  main.focus({preventScroll:true})
+})
+window.addEventListener('beforeunload',event=>{
+  if(dirty) {
+    event.preventDefault()
+    event.returnValue=true
+  }
+})
+$('#save').onclick=()=>{
+  let text
+  try {text=encode(values)} catch {
+    const key=Object.keys(values).find(k=>!allowed(k,values[k]))
+    if(key) {
+      const [id,group]=key.split('.')
+      if(Object.hasOwn(machines,id)) arch=id
+      else person=people.find(p=>p.id===id)
+      const page=id===arch?'mac':group==='720'||group==='800'?'width':'reading'
+      history.replaceState(null,'','#'+page)
+      render()
+      const el=main.querySelector('[name="'+key+'"]')
+      el.setAttribute('aria-invalid','true')
+      el.focus()
+    }
+    notice.textContent='有记录格式不正确，请修正后再导出。'
+    return
+  }
+  download(text,'墨阅试读')
+  dirty=false
+  notice.textContent='已请求下载匿名记录。关闭前请确认文件已保存。'
+}
+function download(text,name) {
+  const url=URL.createObjectURL(new Blob([text],{type:'application/json'}))
+  const anchor=link('',url)
+  anchor.download=name+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'
+  document.body.append(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+const file=$('#import')
+$('#load').onclick=()=>file.click()
+file.onchange=async()=>{
+  const chosen=file.files[0]
+  if(!chosen) return
+  file.value=''
+  try {
+    if(chosen.size>120000) throw Error()
+    const next=parse(await chosen.text())
+    if(Object.keys(values).length && !confirm('载入会替换当前页面的记录，未导出的内容将丢失。继续吗？')) return
+    values=next
+    dirty=false
+    render()
+    notice.textContent='已载入记录。'
+  } catch {
+    notice.textContent='无法载入。请选择本手册导出的 JSON 记录，当前内容已保留。'
+  }
+}
+render()

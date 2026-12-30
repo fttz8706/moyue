@@ -702,9 +702,43 @@ const shortcuts: Record<string,Command> = {
   '[':'back', ']':'forward', r:'reload', 'shift+r':'reveal', '=':'larger', '+':'larger',
   'shift++':'larger', '-':'smaller','0':'resetSize', arrowup:'top'
 }
+// One stop per visible reading region. A document can have thousands of
+// links and heading buttons. Keep normal Tab traversal within each region.
+function cycleRegion(backward:boolean) {
+  const regions=[
+    ['main'],['#speech','button[aria-label]'],['#adjacent','button'],
+    ['#compare','#secondary'],['#outline-panel'],
+    ['footer','#external-update button, #changes button, #progress-nav'],
+    ['#sidebar','.quick'],['header','#filename'],['#focus-tools','button'],
+    ['#tabs','[aria-current] button']
+  ]
+  const active=document.activeElement
+  const from=Math.max(0,regions.findIndex(([root])=>$(root).contains(active)))
+  for(let i=1;i<=regions.length;i++) {
+    const [root,selector]=regions[(from+(backward?-i:i)+regions.length)%regions.length]
+    const region=$(root)
+    if(!region.offsetWidth) continue
+    if(root==='#outline-panel') toc.focusCurrent()
+    else {
+      const target=selector?[...region.querySelectorAll<HTMLElement>(selector)].find(el=>el.offsetWidth && !el.matches(':disabled')):region
+      target?.focus({preventScroll:true})
+    }
+    if(region.contains(document.activeElement)) return
+  }
+}
+// Opening a file focuses main programmatically. Reserve the region outline
+// for explicit keyboard navigation, until reading or pointing resumes.
+const showRegionFocus=(show:boolean)=>document.body.classList.toggle('region-focus',show)
+document.addEventListener('pointerdown',()=>showRegionFocus(false),true)
 document.addEventListener('keydown',e => {
   if(composer || startingEditor) return
-  if (e.isComposing || document.querySelector('dialog[open],:popover-open')) return
+  if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open],:popover-open')) return
+  showRegionFocus(e.key==='Tab' || e.key==='F6')
+  if(e.key==='F6' && !e.metaKey && !e.altKey && !e.ctrlKey && !home.visible() && !menu.visible() && !find.visible()) {
+    e.preventDefault()
+    cycleRegion(e.shiftKey)
+    return
+  }
   if(e.key==='Escape' && !$('#selection').hidden) {
     if($('#selection').contains(document.activeElement)) main.focus({preventScroll:true})
     $('#selection').hidden=true

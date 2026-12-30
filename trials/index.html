@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>墨阅 · 试读手册</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="observer.js" defer></script>
+</head>
+<body>
+  <header><div class="bar">
+    <a class="brand" href="#overview"><img src="mark.svg" width="35" height="35" alt="">墨阅 <span>试读手册</span></a>
+    <button id="load">载入记录</button>
+    <input type="file" id="import" accept=".json" hidden>
+    <button class="primary" id="save">导出记录</button>
+  </div></header>
+  <div class="layout">
+    <nav aria-label="手册目录">
+      <a href="#overview">总览</a>
+      <a href="#reading">八人试读</a>
+      <a href="#width">版心对比</a>
+      <a href="#mac">设备验收</a>
+      <aside>仅保存在当前页面。关闭前请导出，复测时载入。<br>不填姓名、路径或原文。</aside>
+    </nav>
+    <div class="workspace">
+      <div role="status" id="notice"></div>
+      <div role="alert" id="warning"></div>
+      <main tabindex="-1"></main>
+    </div>
+  </div>
+</body>
+</html>

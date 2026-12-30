@@ -97,7 +97,12 @@ export function outline(main:HTMLElement) {
     }
     const y=atEnd(top,max)?Infinity:top+readingLine
     const section=sectionAt(offsets,y)??offsets[0]
-    current=section?.item.heading
+    const heading=section?.item.heading
+    if(current!==heading) {
+      current=heading
+      main.ariaDescription=current?'当前章节，'+current.title:null
+      picker.ariaDescription=main.ariaDescription
+    }
     showTime(words,offsets,section,top,max)
     if(!rows.length) return
     // The last few sections can share the same maximum scroll offset.
@@ -108,21 +113,21 @@ export function outline(main:HTMLElement) {
     if(next===selected) return
     const old=nav.querySelector<HTMLElement>('[aria-current]')
     const from=old?.getBoundingClientRect().top
-    old?.removeAttribute('aria-current')
+    if(old) indicate(old,false)
     selected=next
     if(next.visible<0 || !nav.offsetHeight) return
     const el=viewport.reveal(next.visible)
     if(!el) return
     const distance=from===undefined?0:from-el.getBoundingClientRect().top
     el.style.setProperty('--from',Math.max(-72,Math.min(72,distance))+'px')
-    el.setAttribute('aria-current','location')
+    indicate(el,true)
   }
   function schedule() {
     if(!ticket) ticket=requestAnimationFrame(()=>{ticket=0;sync()})
   }
   function resize() {dirty=true;schedule()}
   const observer=new ResizeObserver(resize)
-  const onShow=new ResizeObserver(()=>{
+  function mountRows() {
     if(!nav.offsetHeight) return
     const mount=deferred
     if(mount) {
@@ -130,17 +135,26 @@ export function outline(main:HTMLElement) {
       viewport.reset(visible.length)
     }
     if(selected && (mount || !nav.querySelector('[aria-current]'))) {
-      viewport.reveal(selected.visible)?.setAttribute('aria-current','location')
+      const row=viewport.reveal(selected.visible)
+      if(row) indicate(row,true)
     }
-  })
+  }
+  const onShow=new ResizeObserver(mountRows)
   onShow.observe(nav)
   main.addEventListener('scroll',schedule)
+  function indicate(row:HTMLElement,active:boolean) {
+    row.ariaCurrent=active?'location':null
+    const button=row.querySelector<HTMLButtonElement>('.toc-link')!
+    const item=visible[Number(row.dataset.index)]
+    const fold=item.branch?(item.closed?'，已折叠':'，已展开'):''
+    button.ariaDescription=(active?'当前章节，':'')+item.heading.level+' 级标题，第 '+(item.visible+1)+' 项，共 '+visible.length+' 项'+fold
+  }
   function makeRow(item:Row) {
     const {heading,depth,branch,closed}=item
     const row=document.createElement('div')
     row.className='toc-row'
     row.style.setProperty('--indent',String(depth))
-    if(item===selected) row.setAttribute('aria-current','location')
+    row.dataset.index=String(item.visible)
     if(branch) {
       const button=document.createElement('button')
       button.className='twist'
@@ -161,8 +175,12 @@ export function outline(main:HTMLElement) {
     const button=document.createElement('button')
     button.className='toc-link'
     button.textContent=button.title=heading.title
-    button.onclick=()=>jump(heading.element)
+    button.onclick=e=>{
+      jump(heading.element)
+      if(!e.detail) main.focus({preventScroll:true})
+    }
     row.append(button)
+    indicate(row,item===selected)
     if(item.changes?.length) {
       const marker=document.createElement('button')
       marker.className='toc-change'
@@ -172,6 +190,49 @@ export function outline(main:HTMLElement) {
       row.append(marker)
     }
     return row
+  }
+  function focusItem(index:number) {
+    viewport.reveal(index)?.querySelector<HTMLButtonElement>('.toc-link')?.focus({preventScroll:true})
+  }
+  function focusCurrent() {
+    mountRows()
+    sync()
+    focusItem(selected?.visible??0)
+  }
+  nav.onkeydown=e=>{
+    if(e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+    const row=(e.target as HTMLElement).closest<HTMLElement>('.toc-row')
+    if(!row) return
+    const index=Number(row.dataset.index)
+    const item=visible[index]
+    let next=index
+    switch(e.key) {
+      case 'Escape': main.focus({preventScroll:true});break
+      case 'Home': next=0;break
+      case 'End': next=visible.length-1;break
+      case 'PageUp': case 'PageDown': {
+        const page=Math.max(1,Math.floor(nav.clientHeight/row.offsetHeight)-1)
+        next+=e.key==='PageUp'?-page:page
+        break
+      }
+      case 'ArrowUp': next--;break
+      case 'ArrowDown': next++;break
+      case 'ArrowLeft': case 'ArrowRight': {
+        const expand=e.key==='ArrowRight'
+        if(item.branch && item.closed===expand) {
+          item.closed=!expand
+          rebuild()
+        } else if(expand && item.branch) next++
+        else if(!expand && item.depth) {
+          while(next>0 && visible[next].depth>=item.depth) next--
+        }
+        break
+      }
+      default: return
+    }
+    e.preventDefault()
+    e.stopPropagation()
+    if(e.key!=='Escape') focusItem(Math.max(0,Math.min(next,visible.length-1)))
   }
   function rebuild() {
     visible=[]
@@ -248,5 +309,6 @@ export function outline(main:HTMLElement) {
     chosen=index===undefined?undefined:{index,at:main.scrollTop}
     resize()
   }
-  return {set,resize,mark,review,current:()=>{sync();return current}}
+  return {set,resize,mark,review,focusCurrent,changeSection:(index:number)=>markedRows.get(index)?.heading.title,
+    current:()=>{sync();return current}}
 }

@@ -16,6 +16,8 @@ type Group={
   watcher?:FSWatcher
   timer?:ReturnType<typeof setTimeout>
   names:Set<string>
+  running?:Promise<void>
+  repeat?:boolean
 }
 
 export class RenameTracker {
@@ -54,21 +56,47 @@ export class RenameTracker {
     return group
   }
 
-  refresh() {
-    for(const [parent,group] of this.groups) void this.check(parent,group)
+  async refresh() {
+    await Promise.all(Array.from(this.groups,([parent,group])=>this.check(parent,group)))
   }
 
-  private async check(parent:string,group:Group) {
+  // Focus and fs.watch can both notice an atomic save. Don't let a slow
+  // inspection replace the identity another pass needs for a later rename.
+  private check(parent:string,group:Group) {
+    clearTimeout(group.timer)
+    if(group.running) {
+      group.repeat=true
+      return group.running
+    }
+    return group.running=this.drain(parent,group)
+  }
+
+  private async drain(parent:string,group:Group) {
+    try {
+      do {
+        group.repeat=false
+        await this.inspect(parent,group)
+      } while(group.repeat)
+    } finally {
+      group.running=undefined
+    }
+  }
+
+  private async inspect(parent:string,group:Group) {
     const names=group.names
     group.names=new Set()
     let siblings:Awaited<ReturnType<typeof children>>|undefined
     const children=()=>readdir(parent,{withFileTypes:true}).catch(()=>[])
     for(const [from,before] of [...group.entries]) {
       const original=await before
+      if(group.entries.get(from)!==before) continue
+      // Read the inode before resolving the path. If the entry moves between
+      // the two reads, keep looking for its last known identity.
+      const current=await identity(from)
       const actual=await realpath(from).catch(()=>null)
       if(actual===from) {
         // Atomic saves replace the inode at the same path.
-        if(group.entries.get(from)===before) group.entries.set(from,identity(from))
+        if(group.entries.get(from)===before) group.entries.set(from,Promise.resolve(current))
         continue
       }
       if(!original || group.entries.get(from)!==before) continue

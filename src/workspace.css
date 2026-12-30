@@ -80,6 +80,7 @@ article :is(h1,h2,h3,h4,h5,h6):hover .section-toggle,.section-toggle:is([aria-ex
 .section-toggle[aria-expanded=false] svg,.closed .fold-code svg{rotate:-90deg}
 @media screen{.folded,pre.closed code{display:none}}
 .table-box{position:relative}
+@property --visible-columns{syntax:"*";inherits:false;initial-value:none}
 @media screen{
   /* Keep the range valid before the first ResizeObserver measurement. */
   :is(main,#secondary) .table-scroll{view-timeline:--table;--head-start:1px;--head-travel:0px}
@@ -89,6 +90,16 @@ article :is(h1,h2,h3,h4,h5,h6):hover .section-toggle,.section-toggle:is([aria-ex
     animation-range:exit-crossing var(--head-start) exit-crossing calc(var(--head-start) + var(--head-travel))
   }
   @keyframes pin-head{from{translate:0 0}to{translate:0 var(--head-travel)}}
+  .pin-label{
+    scroll-padding-left:var(--label-width);
+    background-image:repeating-linear-gradient(-45deg,transparent 0 4px,color-mix(in srgb,var(--hair) 60%,transparent) 4px 5px);
+    background-size:100% var(--table-height);background-clip:padding-box;background-repeat:no-repeat;background-attachment:local
+  }
+  .pin-label>table{clip-path:var(--visible-columns);background-color:var(--paper)}
+  .pin-label>table>*>tr>:first-child{position:sticky;left:0;box-shadow:1px 0 var(--hair)}
+  .pin-label>table>tbody>tr>td:first-child{background-color:var(--paper)}
+  .pin-label>table>tbody>tr:hover>td:first-child{background-color:var(--subtle)}
+  #wide .pin-label>table>thead>tr>th:first-child{z-index:2}
 }
 .table-box>button{position:absolute;z-index:2;right:6px;top:7px;width:28px;height:27px;background:var(--panel);border:1px solid var(--hair);opacity:0;color:var(--accent)}
 .table-box:hover>button,.table-box>button:focus-visible{opacity:1}
@@ -154,11 +165,12 @@ dialog#palette::backdrop{background:#11262035;backdrop-filter:none}
 #wide{width:92vw;height:88vh}
 #wide>div{height:58px;margin:0;padding:0 20px}
 #wide>div span{color:var(--dim);font-size:13px;font-weight:400}
-#wide article{width:100%;height:calc(100% - 58px);padding:0;overflow:auto;background:var(--paper)}
+#wide article{width:100%;height:calc(100% - 58px);padding:0;overflow:auto;background-color:var(--paper)}
 #wide table{width:max-content;min-width:100%}
 #wide th{position:sticky;top:0;z-index:1}
 #wide :is(td,th){cursor:copy;max-width:55vw;overflow-wrap:anywhere}
 #wide :is(td,th):hover{background:var(--selected)}
+#wide :is(td,th):focus-visible{outline:2px solid var(--accent);outline-offset:-3px;background-color:var(--selected)}
 @media(prefers-reduced-motion:no-preference){
   dialog[open]:is(.sheet,#palette,#wide){animation:unfold .28s cubic-bezier(.18,.88,.18,1.12)}
   #palette[open]:before{animation:beam 1.6s ease,glimmer 1.6s ease}

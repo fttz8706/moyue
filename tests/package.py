@@ -1,6 +1,7 @@
 """Static checks on the distributed ZIPs. Gatekeeper and codesign still require a Mac."""
 import json
 import argparse
+import re
 from pathlib import Path
 from hashlib import sha256
 from struct import unpack_from
@@ -41,8 +42,40 @@ def check_executable(data, cpu):
     return sha256(sig[addr:addr+total]).digest()[:20]
 
 
+def nested_executable(z, bundle):
+    if bundle.endswith('.framework'):
+        versions = bundle+'/Versions/'
+        current = z.read(versions+'Current').decode('utf-8')
+        assert current not in ('', '.', '..') and '/' not in current, bundle
+        prefix = versions+current+'/'
+        info = prefix+'Resources/Info.plist'
+    elif bundle.endswith(('.app', '.appex')):
+        info = bundle+'/Contents/Info.plist'
+        prefix = bundle+'/Contents/MacOS/'
+    else:
+        return bundle
+    name = loads(z.read(info))['CFBundleExecutable']
+    assert name and '/' not in name, bundle
+    return prefix+name
+
+
+def check_resources(z, root, executables, required_file, required_bundle=None):
+    directory = loads(z.read(root+'_CodeSignature/CodeResources'))['files2']
+    assert 'hash2' in directory.get(required_file, {}), required_file
+    if required_bundle:
+        assert 'cdhash' in directory.get(required_bundle, {}), required_bundle
+    for name, record in directory.items():
+        if 'hash2' in record:
+            assert sha256(z.read(root+name)).digest() == record['hash2'], name
+        if 'cdhash' in record:
+            # A matching digest for some other component cannot validate this entry.
+            path = nested_executable(z, root+name)
+            assert path in executables and record['cdhash'] == executables[path], path
+
+
 def check(path, cpu, version, compare_dist=False):
     with ZipFile(path) as z:
+        assert len(set(z.namelist())) == len(z.infolist()), 'Duplicate ZIP member'
         assert z.testzip() is None
         base = '墨阅.app/Contents/'
         plist = loads(z.read(base+'Info.plist'))
@@ -90,6 +123,8 @@ def check(path, cpu, version, compare_dist=False):
         assert 'node_modules' not in header
         ext = base + 'PlugIns/MoyuePreview.appex/Contents/'
         extension = loads(z.read(ext+'Info.plist'))
+        assert extension['CFBundleIdentifier'] == 'app.moyue.reader.preview'
+        assert extension['CFBundleExecutable'] == 'MoyuePreview'
         assert extension['CFBundleShortVersionString'] == extension['CFBundleVersion'] == version
         info = extension['NSExtension']
         assert info['NSExtensionPointIdentifier'] == 'com.apple.quicklook.preview'
@@ -98,8 +133,8 @@ def check(path, cpu, version, compare_dist=False):
         preview = z.read(ext+'MacOS/MoyuePreview')
         assert b'com.apple.security.app-sandbox' in preview
         assert b'providePreviewForFileRequest:completionHandler:' in preview
-        assert b'globalThis.result' in z.read(ext+'Resources/preview.js')
-        directory = loads(z.read(base+'_CodeSignature/CodeResources'))['files2']
+        script = z.read(ext+'Resources/preview.js')
+        assert b'globalThis.result' in script
         executables = {}
         links = 0
         for entry in z.infolist():
@@ -110,28 +145,51 @@ def check(path, cpu, version, compare_dist=False):
                 executables[entry.filename] = check_executable(z.read(entry),cpu)
         assert links >= 10 and len(executables) >= 12
         assert base+'MacOS/'+plist['CFBundleExecutable'] in executables
-        for name, record in directory.items():
-            if 'hash2' in record:
-                assert sha256(z.read(base+name)).digest() == record['hash2']
-            if 'cdhash' in record:
-                assert record['cdhash'] in executables.values(), name
+        check_resources(z, base, executables, 'Resources/app.asar', 'PlugIns/MoyuePreview.appex')
+        check_resources(z, ext, executables, 'Resources/preview.js')
         print(path.name, path.stat().st_size, 'bytes, app, ASAR and Quick Look',version,'OK,',
               len(executables),'Mach-O files,',links,'symlinks, deployment',plist['LSMinimumSystemVersion'])
-        return sha256(app).digest()
+        return sha256(app).digest(), sha256(script).digest()
+
+
+ARCHITECTURES = {'arm64': 0x100000C, 'x64': 0x1000007}
+
+
+def read_manifest(text, version, arch=None):
+    required = {f'Moyue-{version}-{target}.zip': cpu for target, cpu in ARCHITECTURES.items()
+                if arch is None or arch == target}
+    entries = {}
+    for line in text.splitlines():
+        fields = line.split()
+        assert len(fields) == 2, 'Malformed SHA256SUMS line'
+        digest, filename = fields
+        assert filename in required, f'Unexpected package {filename}'
+        assert filename not in entries, f'Duplicate package {filename}'
+        assert re.fullmatch('[a-f0-9]{64}', digest), f'Invalid SHA-256 for {filename}'
+        entries[filename] = (digest, required[filename])
+    assert required and entries.keys() == required.keys(), f'Missing packages {required.keys() - entries.keys()}'
+    return entries
 
 
 if __name__ == '__main__':
+    if not __debug__:
+        raise SystemExit('Run without -O to enable package checks')
+    root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--compare-dist', action='store_true', help='Verify all app bundle files against the local build')
+    parser.add_argument('--directory', type=Path, default=root/'release', help='Directory containing the ZIPs and SHA256SUMS')
+    parser.add_argument('--arch', choices=ARCHITECTURES, help='Expect a single-architecture manifest (default: require both)')
     options = parser.parse_args()
-    folder = Path(__file__).resolve().parents[1]/'release'
-    version = json.loads((folder.parent/'package.json').read_text())['version']
+    folder = options.directory
+    version = json.loads((root/'package.json').read_text())['version']
+    entries = read_manifest((folder/'SHA256SUMS').read_text(), version, options.arch)
     content = set()
-    for line in (folder/'SHA256SUMS').read_text().splitlines():
-        expected, filename = line.split()
-        assert filename in (f'Moyue-{version}-arm64.zip', f'Moyue-{version}-x64.zip')
+    for filename, (expected, cpu) in entries.items():
         path = folder/filename
-        assert sha256(path.read_bytes()).hexdigest() == expected
-        content.add(check(path,0x100000C if 'arm64' in filename else 0x1000007,version,options.compare_dist))
-    assert len(content) == 1
-    print('Verified app.asar SHA-256',content.pop().hex())
+        assert path.is_file() and not path.is_symlink(), filename
+        assert sha256(path.read_bytes()).hexdigest() == expected, filename
+        content.add(check(path, cpu, version, options.compare_dist))
+    assert len(content) == 1, 'ASAR or Quick Look script differs between architectures'
+    app, script = content.pop()
+    print('Verified app.asar SHA-256', app.hex())
+    print('Verified preview.js SHA-256', script.hex())

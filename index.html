@@ -10,7 +10,7 @@
 </head>
 <body>
 <div id="app">
-  <aside id="sidebar">
+  <aside id="sidebar" aria-label="文档侧边栏">
     <div class="drag side-top">
       <button data-action="home" id="show-home" title="阅读主页  ⇧⌘H" aria-label="阅读主页"><i data-icon="House" data-size="17"></i>主页</button>
       <button data-action="sidebar" title="隐藏侧边栏  ⌘\" aria-label="隐藏侧边栏"><i data-icon="PanelLeft" data-size="19"></i></button>
@@ -80,7 +80,7 @@
       <div id="compare-head"><i data-icon="Columns2" data-size="15"></i><button id="compare-name"></button>
       <button id="swap" title="交换左右文档" aria-label="交换左右文档"><i data-icon="ArrowLeftRight" data-size="15"></i></button>
       <button data-action="split" title="关闭分栏" aria-label="关闭分栏"><i data-icon="X" data-size="16"></i></button></div>
-      <div id="secondary" tabindex="0"><article></article></div>
+      <div id="secondary" role="region" aria-label="参考阅读区" aria-describedby="compare-name" tabindex="0"><article></article></div>
     </div>
     <aside id="outline-panel" hidden>
       <div class="resize" role="separator" aria-label="调整大纲宽度" aria-orientation="vertical" tabindex="0"></div>
@@ -88,7 +88,7 @@
       <nav id="outline" aria-label="文档大纲"></nav>
     </aside>
     </div>
-    <footer>
+    <footer aria-label="阅读进度与更新">
       <span><i data-icon="BookOpen" data-size="14"></i><span id="count"></span></span>
       <span class="reading-duration"><button id="reading-time" disabled>
         <i data-icon="Clock3" data-size="13"></i>
@@ -181,7 +181,7 @@
     <button id="remove-root">关闭文件夹</button>
   </div>
 </dialog>
-<dialog id="wide"><div><i data-icon="Columns2"></i>表格视图<span>点击单元格复制</span><button aria-label="关闭表格"><i data-icon="X"></i></button></div><article></article></dialog>
+<dialog id="wide" aria-label="表格视图" aria-describedby="wide-hint"><div><i data-icon="Columns2"></i>表格视图<span id="wide-hint" role="status">方向键选格，回车或点按复制</span><button aria-label="关闭表格"><i data-icon="X"></i></button></div><article></article></dialog>
 <div id="drop" hidden><i data-icon="FolderOpen" data-size="42"></i>松开以打开文档或文件夹</div>
 <div id="toast" role="status" hidden></div>
 </body>

@@ -13,10 +13,10 @@ const imports={
   UniformTypeIdentifiers:'_UTTypeHTML',
   JavaScriptCore:'_OBJC_CLASS_$_JSContext'
 }
-export async function quicklook(root,arch,version) {
+export async function quicklook(root,arch,version,scratch) {
   const ext=join(root,'Contents','PlugIns','MoyuePreview.appex','Contents')
   const bin=join(ext,'MacOS','MoyuePreview')
-  const work=resolve('.build/ql-'+arch)
+  const work=join(scratch??resolve('.build'),'ql-'+arch)
   for(const dir of [join(ext,'MacOS'),join(ext,'Resources'),work]) await mkdir(dir,{recursive:true})
   const plistData=plist.build({
     CFBundleExecutable:'MoyuePreview',CFBundlePackageType:'XPC!',CFBundleInfoDictionaryVersion:'6.0',
@@ -49,6 +49,10 @@ exports:
 `)
       libs.push(file)
     }
-    execFileSync(process.env.ZIG||'zig',['cc','-target',(arch==='arm64'?'aarch64':'x86_64')+'-macos.12.0',...flags,...(arch==='x64'?['-Wl,-headerpad,0x400']:[]),...libs],{stdio:'inherit'})
+    // Keep the preview's object files and compiler runtime together. A shared
+    // cache being pruned during the link can leave stale paths in the index.
+    const env=scratch?{...process.env,ZIG_GLOBAL_CACHE_DIR:join(scratch,'zig-cache'),
+      ZIG_LOCAL_CACHE_DIR:join(work,'zig-local')}:process.env
+    execFileSync(process.env.ZIG||'zig',['cc','-target',(arch==='arm64'?'aarch64':'x86_64')+'-macos.12.0',...flags,...(arch==='x64'?['-Wl,-headerpad,0x400']:[]),...libs],{stdio:'inherit',env})
   }
 }

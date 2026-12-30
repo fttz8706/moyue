@@ -1,5 +1,6 @@
 // Reproducible warm opens. Includes IPC, layout and two animation frames.
 // The tiny local image keeps long pages out of the two-layout cache.
+import {metric} from './reading-report.mjs'
 import {fixture} from '../tests/editor-fixture.mjs'
 import {writeFile,copyFile,readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
@@ -27,10 +28,6 @@ function documentOf(size) {
   }
   return lines.join('')+'。'.repeat(Math.floor((size-bytes)/3))+' '.repeat((size-bytes)%3)
 }
-const metric=list=>{
-  const ordered=[...list].sort((a,b)=>a-b)
-  return {median:Math.round((ordered[Math.floor(list.length/2)]+ordered[Math.ceil(list.length/2)-1])/2),p95:Math.round(ordered[Math.ceil(.95*list.length)-1]),ms:list.map(Math.round)}
-}
 // Optional diagnostics for a busy host. Thread time excludes time waiting
 // to run and does not include the main process, IPC or other renderer threads.
 async function cpuSampler(p) {
@@ -43,18 +40,22 @@ async function cpuSampler(p) {
 }
 try {
   await copyFile('src/mountains.webp',join(root,'venue.webp'))
-  const details={load1m:[loadavg()[0]]}
+  const details={id:process.env.READING_RUN,load1m:[loadavg()[0]]}
   const start=performance.now()
   await reader.launch()
   details.startMs=Math.round(performance.now()-start)
   const cpu=cpus()
   details.environment={utc:new Date().toISOString(),os:platform(),release:release(),arch:arch(),
     cpu:cpu[0]?.model,cores:cpu.length,node:process.versions.node,runs,warmup:3,
-    ...await reader.app.evaluate(({app})=>({app:app.getVersion(),electron:process.versions.electron}))}
+    experiment:process.env.READING_EXPERIMENT,
+    ...await reader.app.evaluate(({app})=>({app:app.getVersion(),electron:process.versions.electron,
+      systemVersion:process.getSystemVersion?.()}))}
   if(profile) details.environment.profile=resume?'resume':'top'
   const p=reader.p
   await p.emulateMedia({reducedMotion:'reduce'})
   await reader.resize(1220,860)
+  Object.assign(details.environment,await p.evaluate(()=>({window:[innerWidth,innerHeight],scale:devicePixelRatio,
+    reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches})))
   const sampleCPU=process.env.PROFILE_CPU==='1'?await cpuSampler(p):undefined
   if(sampleCPU) details.environment.timeDomain='threadTicks'
   for (const size of [50*1024,1024*1024]) {

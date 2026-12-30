@@ -1,0 +1,258 @@
+{
+  "environment": {
+    "renderer": "Chromium",
+    "electron": "42.11.18",
+    "os": "linux",
+    "size": [
+      1220,
+      860
+    ],
+    "reducedMotion": true,
+    "warmup": 3,
+    "trace": "devtools.timeline"
+  },
+  "before": {
+    "asarSha256": "f08b9e0d3c31776a622836198d19f00bcec2ebd39acee3493aedda7eaf5a0d59",
+    "normal": {
+      "51200-3": {
+        "elementCounts": [
+          4,
+          47,
+          36,
+          199,
+          18,
+          1,
+          32
+        ],
+        "total": 337
+      },
+      "51200-4": {
+        "elementCounts": [
+          4,
+          47,
+          36,
+          199,
+          18,
+          1,
+          32
+        ],
+        "total": 337
+      },
+      "1048576-3": {
+        "elementCounts": [
+          4,
+          313,
+          302,
+          3589,
+          18,
+          1,
+          298,
+          1,
+          1,
+          298,
+          1,
+          1,
+          298,
+          1,
+          1,
+          298
+        ],
+        "total": 5425
+      },
+      "1048576-4": {
+        "elementCounts": [
+          4,
+          313,
+          302,
+          3589,
+          18,
+          1,
+          298,
+          1,
+          1,
+          298,
+          1,
+          1,
+          1,
+          298,
+          1,
+          298
+        ],
+        "total": 5425
+      }
+    },
+    "withInvalidationTracking": {
+      "51200-3": {
+        "elementCounts": [
+          4,
+          47,
+          36,
+          199,
+          18,
+          1,
+          32
+        ],
+        "total": 337,
+        "svgInvalidations": 139
+      }
+    }
+  },
+  "selectorOnly": {
+    "before": "footer:has(#changes[data-reviewing=true]) #external-update :is(svg,span)",
+    "after": "#changes[data-reviewing=true] ~ #external-update :is(svg,span)",
+    "originalIndex": 3,
+    "changedIndex": 4,
+    "runs": {
+      "51200-3": {
+        "elementCounts": [
+          4,
+          47,
+          36,
+          199,
+          18,
+          1,
+          32
+        ],
+        "total": 337
+      },
+      "51200-4": {
+        "elementCounts": [
+          4,
+          30,
+          15,
+          193,
+          13,
+          1,
+          11,
+          1
+        ],
+        "total": 268
+      },
+      "1048576-3": {
+        "elementCounts": [
+          4,
+          313,
+          302,
+          3589,
+          18,
+          1,
+          298,
+          1,
+          2,
+          298,
+          1,
+          1
+        ],
+        "total": 4828,
+        "missingCounts": 1
+      },
+      "1048576-4": {
+        "elementCounts": [
+          4,
+          30,
+          15,
+          3577,
+          13,
+          1,
+          11,
+          1,
+          1,
+          11,
+          1,
+          1,
+          1,
+          11,
+          1,
+          11
+        ],
+        "total": 3690
+      }
+    }
+  },
+  "after": {
+    "asarSha256": "81dde17a47d5e5bd251fb41c77bf65602fcaba14553a53d4b223148c754390ce",
+    "normal": {
+      "51200-3": {
+        "elementCounts": [
+          4,
+          30,
+          15,
+          193,
+          13,
+          1,
+          11
+        ],
+        "total": 267
+      },
+      "51200-4": {
+        "elementCounts": [
+          4,
+          30,
+          15,
+          193,
+          13,
+          1,
+          11
+        ],
+        "total": 267
+      },
+      "1048576-3": {
+        "elementCounts": [
+          4,
+          30,
+          15,
+          3577,
+          13,
+          1,
+          11,
+          1,
+          1,
+          11,
+          1,
+          1,
+          1,
+          11,
+          1,
+          11
+        ],
+        "total": 3690
+      },
+      "1048576-4": {
+        "elementCounts": [
+          4,
+          30,
+          15,
+          3577,
+          13,
+          1,
+          11,
+          1,
+          1,
+          11,
+          1,
+          1,
+          1,
+          11,
+          1,
+          11
+        ],
+        "total": 3690
+      }
+    },
+    "withInvalidationTracking": {
+      "51200-3": {
+        "elementCounts": [
+          4,
+          30,
+          15,
+          193,
+          13,
+          1,
+          11
+        ],
+        "total": 267,
+        "svgInvalidations": 4
+      }
+    }
+  }
+}

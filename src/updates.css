@@ -76,7 +76,8 @@ footer:has(#changes[data-reviewing=true]) #progress-nav{order:2}
 footer:has(#changes[data-reviewing=true]) .progress{display:none}
 @container (max-width:765px){
   footer:has(#changes:not([hidden]))>span:has(#time){display:none}
-  footer:has(#changes[data-reviewing=true]) #external-update :is(svg,span){display:none}
+  /* Scope the icon rule to its sibling. A broad :has() invalidates heading icons throughout the reader. */
+  #changes[data-reviewing=true] ~ #external-update :is(svg,span){display:none}
 }
 @container (max-width:645px){
   #changes[data-reviewing=true] .change-done{display:none}
