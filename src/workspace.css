@@ -23,7 +23,7 @@ header [aria-pressed=true]{color:var(--accent)}
 #compare{border-left:1px solid var(--hair)}
 #compare-head{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);background:var(--side);height:39px;flex:none;padding:0 13px;color:var(--secondary)}
 #compare-head button{height:24px;min-width:24px}
-#compare-name{margin-right:auto;font-size:13px;padding:0 5px;display:block;text-overflow:ellipsis;overflow:hidden}
+#compare-name{flex:1;margin-right:auto;font-size:13px;padding:0 5px;display:block;text-overflow:ellipsis;overflow:hidden}
 #secondary{overflow:auto;overflow-anchor:none;flex:1;outline:none;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--hair) transparent}
 .split article{width:min(calc(100% - 64px),var(--measure));padding-top:32px;font-size:var(--size)}
 .split article h1{font-size:1.78em}
@@ -216,3 +216,24 @@ dialog#close-root{
 .root-actions #remove-root{background:var(--accent);color:var(--paper);border-color:transparent}
 .root-actions #remove-root:hover{background:color-mix(in srgb,var(--accent) 86%,var(--ink))}
 .root-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Keep both search bars inside their own pane, including with an open outline. */
+.split:not(.focused) :is(#primary,#compare){container-type:inline-size}
+.split:not(.focused) :is(#find,#reference-find){
+  position:relative;inset:auto;z-index:1;flex:none;box-shadow:none;border:0;border-bottom:1px solid var(--line);
+  padding:5px 9px;border-radius:0;background:var(--subtle);font-size:13px;animation:none
+}
+.split:not(.focused) #find::before{display:none}
+.split:not(.focused) .reader-find:focus-within{box-shadow:inset 0 -2px var(--accent)}
+.split .reader-find input{flex:1;min-width:0}
+.split .reader-find output{white-space:nowrap;font-variant-numeric:tabular-nums}
+#find-reference[aria-expanded=true]{color:var(--accent);background:var(--selected)}
+#reference-update{display:flex;gap:7px;align-items:center;flex:none;background:var(--quote);padding:5px 12px;color:var(--secondary);font-size:12px;border-bottom:1px solid var(--hair)}
+#reference-update button{margin-left:auto;height:25px;padding:0 6px;color:var(--accent);font-weight:600}
+@container(max-width:390px){
+  #compare-head{gap:3px;padding:0 7px}
+  #compare-head>svg,.reader-find>svg,.reader-find .divider{display:none}
+  .split:not(.focused) :is(#find,#reference-find){padding-inline:5px;gap:1px}
+  .split .reader-find button{width:23px}
+  #reference-update{padding-inline:6px;gap:4px}
+}

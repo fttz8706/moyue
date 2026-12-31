@@ -45,8 +45,8 @@ export function blockKey(value:string,heading=false) {
 type Match={old:number,next:number,prev?:Match}
 // Hunt–Szymanski: visit only equal pairs and keep the leftmost end for each
 // chain length. Cap the candidate set before allocating links for repetitions.
-function align(a:number[],b:number[],lo:number,left:number,right:number) {
-  const positions=new Map<number,number[]>()
+export function orderedMatches<T>(a:T[],b:T[],lo:number,left:number,right:number,uniqueOnly=false) {
+  const positions=new Map<T,number[]>()
   for(let i=lo;i<left;i++) {
     const list=positions.get(a[i])
     if(list) list.push(i)
@@ -56,7 +56,7 @@ function align(a:number[],b:number[],lo:number,left:number,right:number) {
   let budget=160000
   for(let j=lo;j<right;j++) {
     const list=positions.get(b[j])
-    if(!list) continue
+    if(!list || uniqueOnly && list.length!==1) continue
     budget-=list.length
     if(budget<0) return null
     for(let k=list.length-1;k>=0;k--) {
@@ -95,7 +95,7 @@ export function differences(before:Signature,after:Signature):Change[]|null {
   if(lo===left && lo===right) return []
   if(before.coarse || after.coarse) return null
   while(left>lo && right>lo && a[left-1]===b[right-1]) {left--;right--}
-  const anchors=align(a,b,lo,left,right)
+  const anchors=orderedMatches(a,b,lo,left,right)
   if(!anchors) return null
   const common=lo+anchors.length+a.length-left
   const shorter=Math.min(a.length,b.length)

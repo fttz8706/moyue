@@ -41,7 +41,10 @@ export function readingPages(main:HTMLElement,toast:(s:string)=>void,refresh:()=
     if(!active) main.replaceChildren()
     else {
       if(main.contains(document.activeElement)) main.focus({preventScroll:true})
-      window.getSelection()?.removeAllRanges()
+      // Refreshes can run while the reader is selecting text in the other pane.
+      const selection=window.getSelection()
+      if(selection && (main.contains(selection.anchorNode) || main.contains(selection.focusNode)))
+        selection.removeAllRanges()
       if(active.retain && (active.file.path!==file.path || source)) {
         if(previous) discard(previous)
         previous=active

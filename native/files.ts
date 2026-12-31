@@ -1,7 +1,7 @@
 import { watchFile, unwatchFile, type Stats } from 'node:fs'
 import { open, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
-import { extensions, type DocumentData } from './shared'
+import { extensions, readingHistoryLimit, type DocumentData } from './shared'
 
 export const documentLimitMiB=12
 export const isDocument = (name: string) => extensions.includes(extname(name).slice(1).toLowerCase())
@@ -96,5 +96,5 @@ export function safeExternal(href: string) {
 
 export function recentFiles(files: unknown, add?: string) {
   const previous = Array.isArray(files) ? files.filter(p => typeof p === 'string' && isAbsolute(p) && isDocument(p)) : []
-  return [...new Set(add ? [add, ...previous] : previous)].slice(0,20)
+  return [...new Set(add ? [add, ...previous] : previous)].slice(0,readingHistoryLimit)
 }

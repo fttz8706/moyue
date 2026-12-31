@@ -89,6 +89,7 @@ export function panels(actions:{
       item('从当前段落朗读','Volume2','readAloud')
       if(!builtIn) item(actions.later(doc.path)?'移出稍后阅读':'加入稍后阅读','ClockPlus','later','⇧⌘L')
       item('分栏对照','Columns2','split','⌥⌘S')
+      if(!builtIn) item('对比文档差异…','FileDiff','diff')
       if(!document.querySelector<HTMLElement>('header [data-menu=export]')?.offsetWidth) item('分享与导出…','Share','export')
       item('重新载入','RefreshCw','reload','⌘R',builtIn)
       item('在 Finder 中显示','FolderSearch','reveal','⇧⌘R',builtIn)
@@ -141,6 +142,7 @@ export function panels(actions:{
         menu.append(row)
       }
       menu.append(document.createElement('hr'))
+      item('阅读备份与恢复…','ArchiveRestore','backup')
       item('阅读样式','Settings2','appearance','⌘T')
       item('快速入门','BookOpen','guide')
     }

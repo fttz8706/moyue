@@ -99,13 +99,14 @@ footer button{width:24px;height:24px;margin-left:-8px}
 #focus-title{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--secondary);font-weight:550;-webkit-app-region:no-drag}
 #focus-tools button{position:absolute;right:16px}
 .floating{position:fixed;z-index:4;box-shadow:0 10px 34px #192d261a,0 2px 7px #192d260b;border-radius:13px;border:1px solid var(--hair);background:var(--panel);color:var(--text);font-size:13.5px}
-#find{top:62px;right:19px;display:flex;align-items:center;padding:6px 7px 6px 12px;gap:3px;color:var(--secondary)}
-#find input{width:155px;padding:2px 5px;color:var(--ink)}
-#find button{height:26px;width:26px}
-#find output{font-size:12px;min-width:35px;color:var(--dim);text-align:center;padding:0 3px}
-#case[aria-pressed=true]{background:var(--selected);color:var(--accent)}
-::highlight(found){background:#fdeb9e;color:#272210}
-::highlight(current){background:#ffb443;color:#202014}
+#find{top:62px;right:19px}
+.reader-find{display:flex;align-items:center;padding:6px 7px 6px 12px;gap:3px;color:var(--secondary)}
+.reader-find input{width:155px;padding:2px 5px;color:var(--ink)}
+.reader-find button{height:26px;width:26px}
+.reader-find output{font-size:12px;min-width:35px;color:var(--dim);text-align:center;padding:0 3px}
+.reader-find [aria-pressed=true]{background:var(--selected);color:var(--accent)}
+::highlight(found),::highlight(reference-found){background:#fdeb9e;color:#272210}
+::highlight(current),::highlight(reference-current){background:#ffb443;color:#202014}
 #menu{width:232px;padding:6px;max-height:min(480px,calc(100vh - 76px));overflow-y:auto;scrollbar-width:thin}
 #menu hr{border:0;height:1px;background:var(--hair);margin:5px}
 .menu-title{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;padding:6px 5px 10px}

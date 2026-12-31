@@ -405,5 +405,13 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     bar.hidden=true
     paint()
   }
-  return {rename,set,paint,bookmark,edit,jump,all:()=>marks,location,missing,relink,endLink,linking:()=>!!linking}
+  function restored(next:Mark[]) {
+    endLink()
+    marks=next
+    painted=pending=undefined
+    bar.hidden=true
+    paint()
+    onSave()
+  }
+  return {rename,set,paint,bookmark,edit,jump,restored,all:()=>marks,location,missing,relink,endLink,linking:()=>!!linking}
 }

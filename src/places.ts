@@ -1,3 +1,4 @@
+import {readingHistoryLimit} from '../native/shared'
 import {relocated} from '../native/paths'
 import {prefs} from './appearance'
 import {read} from './ui'
@@ -24,22 +25,25 @@ export function savedPlaces() {
     if(path.startsWith('/') && !saved[path]) saved[path]={ratio:bounded(value)}
   return saved
 }
+// Keep an imported position until that document is opened, even when its
+// path has not yet been explicitly authorized on this Mac. Never add it to
+// history or grant access as a side effect of restoring a backup.
+function recordPosition(key:string,places:Record<string,Place>,path:string,place:Place) {
+  delete places[path]
+  places[path]={...place,updated:Date.now()}
+  localStorage.setItem(key,JSON.stringify(Object.fromEntries(Object.entries(places).slice(-readingHistoryLimit))))
+}
 export function rememberPlace(path:string,place:Place,recent:string[]) {
   if(!path || !recent.includes(path)) return
-  const places=savedPlaces()
-  places[path]={...place,updated:Date.now()}
-  const allowed=new Set(recent)
-  localStorage.setItem(key,JSON.stringify(Object.fromEntries(Object.entries(places).filter(([p])=>allowed.has(p)))))
+  recordPosition(key,savedPlaces(),path,place)
   localStorage.removeItem('positions')
 }
 // A reference may never have been opened on the left. Keep a separate,
 // bounded list so viewing it neither changes recents nor moves the main page.
-export const savedReference=(path:string)=>readPlaces(referenceKey)[path]
+export const referencePlaces=()=>readPlaces(referenceKey)
+export const savedReference=(path:string)=>referencePlaces()[path]
 export function rememberReference(path:string,place:Place) {
-  const places=readPlaces(referenceKey)
-  delete places[path]
-  places[path]={...place,updated:Date.now()}
-  localStorage.setItem(referenceKey,JSON.stringify(Object.fromEntries(Object.entries(places).slice(-20))))
+  recordPosition(referenceKey,referencePlaces(),path,place)
 }
 export function clearPlaces(path?:string,next?:string) {
   for(const storage of [key,referenceKey]) {
@@ -157,7 +161,7 @@ export function readingPosition(main:HTMLElement,getPage:()=>Page|undefined,reco
     timer=window.setTimeout(()=>{timer=0;save()},220)
   },{passive:true})
   window.addEventListener('beforeunload',save)
-  return {save,restore,ratio,sample,beforeLayout,
+  return {save,restore,ratio,sample,beforeLayout,flush(){if(timer) save()},
     hold(place?:Place){original=place}
   }
 }

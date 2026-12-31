@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { installedFonts } from './fonts'
+import { saveBackup,readBackup } from './backups'
 import { SearchClient } from './search-client'
 import { summary } from './search-summary'
 import { windowBounds,exportPage,exportNotes,exportCard,translate } from './services'
@@ -24,6 +25,8 @@ const primary=app.requestSingleInstanceLock({path:pending})
 let ready = false
 let deferred: Command | undefined
 let current = ''
+let reference='',referenceRevision=0
+let stopReference:(()=>void)|undefined
 let homeVisible=false
 let recent: string[] = []
 let revision = 0
@@ -51,15 +54,18 @@ const renames=new RenameTracker((from,to)=>{
     watch(move(current))
     savePaths('active',[current])
   }
+  const moved=move(reference)!==reference
+  if(moved) watchReference(move(reference))
   searches.dispose()
   trackRenames()
   send({renamed:from,next:to,recent})
+  if(moved) send({referenceChanged:reference})
 })
 
 function trackRenames() {
   const roots=folders.paths()
   const paths=new Set([...roots,...visibleFolders.filter(p=>folders.allowsScope(p))])
-  for(const path of [...openFiles,current]) {
+  for(const path of [...openFiles,current,reference]) {
     if(!path) continue
     paths.add(path)
     // Keep watching a document's parent even when its tree is collapsed.
@@ -100,6 +106,42 @@ function watch(path:string,version?:Stats) {
   current = path
   updateTitle()
   stopWatching=path?watchDocument(path,()=>send({changed:path}),version):undefined
+}
+
+// Only a deliberate split gets a watcher. Hover cards, Quick Look, and
+// reading the main file must never replace this subscription or vice versa.
+function watchReference(path:string,version?:Stats) {
+  stopReference?.()
+  reference=path
+  stopReference=path?watchDocument(path,()=>send({referenceChanged:path}),version):undefined
+}
+function closeReference() {
+  referenceRevision++
+  watchReference('')
+}
+async function openReference(path:string,link?:string) {
+  if(!win || writing.active()) return null
+  const id=++referenceRevision
+  try {
+    let target:string
+    if(link) {
+      if(path!==reference || !allowed.has(path)) return null
+      target=linkedPath(path,link)
+      if(!allowed.has(target) && !await folders.allowsFile(target) && await realpath(target)!==target)
+        throw new Error()
+    } else {
+      if(!allowed.has(path) && !await folders.allowsFile(path)) throw new Error()
+      target=path
+    }
+    const {file,version}=await readSnapshot(target)
+    if(!win || id!==referenceRevision || writing.active()) return null
+    allowed.add(target)
+    watchReference(target,version)
+    trackRenames()
+    return file
+  } catch {
+    return id===referenceRevision?{error:'无法读取对照文档，请检查文件和读取权限'}:null
+  }
 }
 
 type Request = OpenRequest | {kind:'drop', path:string}
@@ -264,9 +306,36 @@ function registerBridge() {
   ipcMain.handle('export-page',(_,format,html)=>win && exportPage(win,current,format,html))
   ipcMain.handle('export-card',(_,png)=>win ? exportCard(win,png) : {saved:false})
   ipcMain.handle('export-notes',(_,markdown)=>win ? exportNotes(win,markdown) : '')
+  const filters=[{name:'墨阅阅读备份',extensions:['json']}]
+  ipcMain.handle('save-backup',async(_,json:string)=>{
+    if(!win || writing.active()) return null
+    try {
+      const date=new Date().toISOString().slice(0,19).replace(/:/g,'-')
+      const {canceled,filePath}=await dialog.showSaveDialog(win,{
+        title:'导出阅读备份',defaultPath:'墨阅阅读备份-'+date+'.json',filters
+      })
+      if(canceled || !filePath) return null
+      await saveBackup(filePath,json)
+      return {saved:true}
+    } catch(error) {
+      if((error as NodeJS.ErrnoException).code==='EEXIST') return {error:'文件已存在，请换一个新名称'}
+      return {error:error instanceof Error && !('code' in error)?error.message:'未能保存备份，请检查保存位置'}
+    }
+  })
+  ipcMain.handle('read-backup',async()=>{
+    if(!win || writing.active()) return null
+    try {
+      const {canceled,filePaths}=await dialog.showOpenDialog(win,{title:'选择阅读备份',properties:['openFile'],filters})
+      if(canceled || !filePaths.length) return null
+      return {name:parse(filePaths[0]).base,json:await readBackup(filePaths[0])}
+    } catch(error) {
+      return {error:error instanceof Error && !('code' in error)?error.message:'未能读取备份，请检查文件和读取权限'}
+    }
+  })
   ipcMain.handle('translate',(_,text,lang,local)=>translate(text,lang,local))
 
   ipcMain.handle('start', async (_,restore:boolean) => {
+    closeReference()
     // A renderer reload invalidates the old token. Finish any in-flight
     // checkpoint before deciding whether to restore the interrupted edit.
     const recovery=await writing.restart()
@@ -317,6 +386,21 @@ function registerBridge() {
     savePaths('folders',folders.paths())
   })
   ipcMain.handle('open', (_, request) => openDocument(request))
+  ipcMain.handle('open-reference',(_,path:string,link?:string)=>openReference(path,link))
+  ipcMain.handle('read-comparison',async()=>{
+    if(!win || writing.active()) return null
+    try {
+      const result=await dialog.showOpenDialog(win,{
+        title:'选择要对比的文档',properties:['openFile'],filters:[{name:'Markdown 与文本文件',extensions}]
+      })
+      if(result.canceled || !result.filePaths.length) return null
+      // A one-time comparison is not a file-open grant or a session entry.
+      return await readDocument(result.filePaths[0])
+    } catch(error) {
+      return {error:error instanceof Error && !('code' in error)?error.message:'无法读取对比文档，请检查文件和读取权限'}
+    }
+  })
+  ipcMain.on('close-reference',()=>{closeReference();trackRenames()})
   ipcMain.handle('remove', (_, path?:string) => {
     recent = path ? recent.filter(p => p !== path) : []
     savePaths('history',recent)
@@ -360,7 +444,7 @@ function menu() {
       {role:'copy',label:'拷贝'}, {role:'paste',label:'粘贴'}, {role:'selectAll',label:'全选'},sep,
       item('查找…','find','CmdOrCtrl+F'), item('查找下一个','next','CmdOrCtrl+G'),item('查找上一个','prev','CmdOrCtrl+Shift+G')]},
     {label:'显示',submenu:[item('切换侧边栏','sidebar','CmdOrCtrl+\\'),item('专注阅读','focus','CmdOrCtrl+Shift+F'),
-      item('分栏对照','split','CmdOrCtrl+Alt+S'),item('添加书签','bookmark','CmdOrCtrl+D'),
+      item('分栏对照','split','CmdOrCtrl+Alt+S'),item('对比文档差异…','diff'),item('添加书签','bookmark','CmdOrCtrl+D'),
       item('书签与批注','notes','CmdOrCtrl+Shift+M'),item('切换源码','source','CmdOrCtrl+/'),item('阅读样式','appearance','CmdOrCtrl+T'),sep,
       item('放大文字','larger','CmdOrCtrl+='),item('缩小文字','smaller','CmdOrCtrl+-'),
       item('实际大小','resetSize','CmdOrCtrl+0'),sep,{role:'togglefullscreen',label:'切换全屏'}]},
@@ -448,6 +532,7 @@ function showWindow() {
     writing.detach()
     stopWatching?.()
     stopWatching=undefined
+    closeReference()
     revision++
     searches.dispose()
     void folders.counts(false)

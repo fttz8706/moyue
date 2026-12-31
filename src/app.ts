@@ -9,9 +9,11 @@ import './home.css'
 import './columns.css'
 import './updates.css'
 import './reading-tools.css'
+import './backup.css'
 import {sectionPicker} from './section-picker'
 import {readAloud} from './speech'
 import {externalUpdates} from './reload'
+import {referenceUpdates} from './reference-updates'
 import {changeReview} from './changes'
 import type {OwnEdit} from './change-history'
 import {relocated} from '../native/paths'
@@ -53,7 +55,7 @@ const deck=readingPages(main,toast,()=>{
   marks.paint()
   toc.resize()
   map.redraw()
-  if(find.visible()) find.search()
+  if(find.visible()) find.refresh()
 })
 let page:ReturnType<typeof deck.show>|undefined
 const find=initFind(main,()=>article,()=>page!.indexed())
@@ -71,6 +73,7 @@ let toastTimer = 0
 let opening = 0
 let composer:Composer|undefined,startingEditor=false
 let readerChanged=false
+let comparing:((path:string)=>void)|undefined
 const position=readingPosition(main,()=>page,place=>{
   if(!source && file?.path) rememberPlace(file.path,place,recent)
 },toast)
@@ -237,6 +240,7 @@ function showHome() {
     position.save()
     referencePosition.save()
     if(find.visible()) find.close()
+    if(referenceFind.visible()) referenceFind.close(false)
     leaveFocus()
   }
   getSelection()?.removeAllRanges()
@@ -253,10 +257,29 @@ previews(()=>view)
 const right=$('#compare'), secondary=$('#secondary')
 const content=$('#secondary article')
 const reference={article:content,indexed:textSource(content)}
+const referenceFind=initFind(secondary,()=>content,reference.indexed,true)
+let referenceFile:DocumentData|undefined
 let paired:DocumentView|undefined,other='',pairId=0,referenceCleared=false
 const referencePosition=readingPosition(secondary,()=>paired?reference:undefined,place=>{
   if(other && !referenceCleared) rememberReference(other,place)
 },toast)
+const rightUpdates=referenceUpdates(()=>referenceFile,next=>{
+  const place=referencePosition.save()
+  const folds=paired && rememberFolds(content,paired.headings)
+  showReference(next,place??{ratio:0},folds)
+})
+const inReference=()=>!!paired && !home.visible() && right.offsetWidth>0 &&
+  (right.contains(document.activeElement) || document.activeElement===document.body && content.contains(getSelection()?.anchorNode??null))
+$('#find-reference').onclick=()=>referenceFind.command('find')
+function showReference(data:DocumentData,place:Place,folds?:ReturnType<typeof rememberFolds>) {
+  paired?.dispose()
+  referenceFile=data
+  paired=renderDocument(content,data,false,toast)
+  enhance(content,()=>{if(referenceFind.visible()) referenceFind.refresh()})
+  folds?.(content,paired.headings)
+  referencePosition.restore(place,true)
+  if(referenceFind.visible()) referenceFind.refresh()
+}
 function beforeLayout() {
   position.beforeLayout()
   referencePosition.beforeLayout()
@@ -264,10 +287,15 @@ function beforeLayout() {
 function endSplit(){
   pairId++
   const hadReference=!!other
+  rightUpdates.cancel()
+  bridge.closeReference()
+  referenceFind.close(false)
+  if(right.contains(document.activeElement)) main.focus({preventScroll:true})
   position.beforeLayout()
   referencePosition.save()
   paired?.dispose()
   paired=undefined
+  referenceFile=undefined
   other=''
   referencePosition.restore({ratio:0})
   content.replaceChildren()
@@ -289,13 +317,14 @@ function referenceAnchor(href:string) {
 async function compare(path:string,link?:string,place?:Place) {
   if(!view) return navigate(path)
   const request=++pairId
-  const data=link ? await bridge.peek(link,true,path) : await bridge.peek(path)
-  if(request!==pairId) return
-  if(!data) return toast('无法读取对照文档')
+  const data=await bridge.openReference(path,link)
+  if(request!==pairId || !data) return
+  if('error' in data) return toast(data.error)
   closeHome()
   leaveFocus()
   referencePosition.save()
-  paired?.dispose()
+  rightUpdates.cancel()
+  if(other!==data.path) referenceFind.close(false)
   other=path=data.path
   referenceCleared=false
   localStorage.setItem('compare',path)
@@ -303,10 +332,8 @@ async function compare(path:string,link?:string,place?:Place) {
   position.beforeLayout()
   if(right.hidden) relayout(article,()=>{right.hidden=false;document.body.classList.add('split')})
   $('header [data-action=split]').ariaPressed='true'
-  paired=renderDocument(content,data,false,toast)
-  enhance(content,()=>{})
   const hash=link?.match(/#.*/)?.[0]
-  referencePosition.restore(hash?{ratio:0}:place??savedReference(path)??{ratio:0},true)
+  showReference(data,hash?{ratio:0}:place??savedReference(path)??{ratio:0})
   if(hash) referenceAnchor(hash)
   reveal(content,[{opacity:0,translate:'12px 0'},{opacity:1,translate:'none'}])
 }
@@ -316,9 +343,14 @@ $('#swap').onclick=async()=>{
   review.stop()
   const path=file.path,incoming=other,request=pairId
   const prev=position.save(),next=referencePosition.save()
+  const leftSearch=find.state(),rightSearch=referenceFind.state()
   await navigate(incoming,{place:next})
   if(request!==pairId || file.path!==incoming) return
   await compare(path,undefined,prev)
+  if(file.path===incoming && other===path && request+1===pairId) {
+    find.restore(rightSearch)
+    referenceFind.restore(leftSearch)
+  }
 }
 secondary.onclick=e=>{
   const target=e.target as HTMLElement
@@ -512,6 +544,7 @@ async function write(request:EditRequest) {
   marks.endLink()
   menu.close()
   if(find.visible()) find.close()
+  if(referenceFind.visible()) referenceFind.close(false)
   leaveFocus()
   if(view) position.save()
   $('#selection').hidden=true
@@ -597,7 +630,7 @@ async function command(cmd:Command) {
     }
     if(cmd==='top') {$('#home .home-scroll').scrollTop=0;return}
     if(cmd==='find') cmd='quick'
-    if(!['appearance','recent','settings','quick','global','notes','stars','folder','open','guide','sidebar','reopen'].includes(cmd)) return
+    if(!['appearance','recent','settings','quick','global','notes','stars','folder','open','guide','sidebar','reopen','backup'].includes(cmd)) return
   } else if(!file) return
   if (cmd === 'appearance' || cmd === 'recent' || cmd === 'settings') {
     if (find.visible()) find.close()
@@ -606,6 +639,41 @@ async function command(cmd:Command) {
   }
   if (cmd !== 'reload') menu.close()
   switch (cmd) {
+    case 'diff':{
+      if(!file.path) return toast('请先打开一份本地文档')
+      const first=file,second=referenceFile
+      const result=second??await bridge.readComparison().catch(()=>({error:'无法读取对比文档'}))
+      if(!result) return
+      if('error' in result) return toast(result.error)
+      const {documentDiff}=await import('./document-diff')
+      if(file!==first || referenceFile!==second || home.visible() || composer || startingEditor ||
+          document.querySelector('dialog[open]')) return
+      const pending={main:!$('#external-update').hidden,reference:!!second && rightUpdates.pending()}
+      comparing=documentDiff(first,result,pending,()=>{comparing=undefined})
+      break
+    }
+    case 'backup':{
+      const {backupDialog}=await import('./backup-dialog')
+      if(composer || startingEditor || document.querySelector('dialog[open]')) return
+      position.flush()
+      referencePosition.flush()
+      backupDialog({
+        marks:marks.all,toast,
+        capture(){position.save();referencePosition.save()},
+        restored(records,prior) {
+          if(file?.path && !source && records.places[file.path] && records.places[file.path]!==prior.places[file.path]) {
+            review.stop()
+            position.restore(records.places[file.path],true)
+          }
+          if(other && records.referencePlaces[other] && records.referencePlaces[other]!==prior.referencePlaces[other]) {
+            referenceCleared=false
+            referencePosition.restore(records.referencePlaces[other],true)
+          }
+          marks.restored(records.annotations)
+        }
+      })
+      break
+    }
     case 'quick': case 'global':case 'notes':case 'stars':workspace.show(cmd);break
     case 'star': workspace.star(file.path);break
     case 'later': if(file.path)workspace.toggleLater(file.path);else toast('请先打开本地文档');break
@@ -639,7 +707,7 @@ async function command(cmd:Command) {
     case 'folder': await navigate({kind:'folder'}); break
     case 'open': await navigate({kind:'picker'}); break
     case 'guide': await navigate('');break
-    case 'reload': if (file.path) await updates.reload(); break
+    case 'reload': if(inReference()) await rightUpdates.reload();else if (file.path) await updates.reload(); break
     case 'back': await travel(cursor-1); break
     case 'forward': await travel(cursor+1); break
     case 'source': review.stop();source=!source; draw(position.ratio());break
@@ -650,7 +718,7 @@ async function command(cmd:Command) {
       relayout(article,style)
       break
     case 'focus': focus(!document.body.classList.contains('focused'));break
-    case 'find': case 'prev': case 'next': find.command(cmd);break
+    case 'find': case 'prev': case 'next': (inReference()?referenceFind:find).command(cmd);break
     case 'resetSize':case 'larger':case 'smaller':
       beforeLayout()
       toast('字号 '+changeSize(cmd==='resetSize'?0:cmd==='larger'?1:-1)+' px')
@@ -740,7 +808,7 @@ document.addEventListener('keydown',e => {
   if(composer || startingEditor) return
   if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open],:popover-open')) return
   showRegionFocus(e.key==='Tab' || e.key==='F6')
-  if(e.key==='F6' && !e.metaKey && !e.altKey && !e.ctrlKey && !home.visible() && !menu.visible() && !find.visible()) {
+  if(e.key==='F6' && !e.metaKey && !e.altKey && !e.ctrlKey && !home.visible() && !menu.visible() && (!find.visible() || !!paired)) {
     e.preventDefault()
     cycleRegion(e.shiftKey)
     return
@@ -756,7 +824,9 @@ document.addEventListener('keydown',e => {
   if(secondary.contains(e.target as Node) && !e.metaKey && !e.ctrlKey && e.key!=='Escape') return
   if (e.key === 'Escape') {
     if (menu.visible()) menu.close()
+    else if (referenceFind.visible() && inReference()) referenceFind.close()
     else if (find.visible()) find.close()
+    else if (referenceFind.visible() && right.offsetWidth) referenceFind.close()
     else if(marks.linking()) marks.endLink()
     else if(speech.active()) speech.stop()
     else if(review.active()) review.stop()
@@ -848,7 +918,10 @@ function renamed(path:string,next:string,history:string[]) {
     file.name=nameOf(file.path)
     updateFilename()
   }
-  if(other) other=move(other)
+  if(other && referenceFile) {
+    other=referenceFile.path=move(other)
+    referenceFile.name=nameOf(other)
+  }
   const pair=localStorage.getItem('compare')
   if(pair) localStorage.setItem('compare',move(pair))
   composer?.relocate(move)
@@ -860,9 +933,17 @@ function renamed(path:string,next:string,history:string[]) {
 let queued:Command | undefined
 bridge.onAction(action => {
   if ('path' in action) void navigate(action.path)
-  else if ('renamed' in action) renamed(action.renamed,action.next,action.recent)
+  else if ('renamed' in action) {
+    comparing?.(action.renamed)
+    renamed(action.renamed,action.next,action.recent)
+  }
   else if ('folderChanged' in action) folders.changed(action.folderChanged,action.structure)
+  else if ('referenceChanged' in action) {
+    comparing?.(action.referenceChanged)
+    if(other===action.referenceChanged) rightUpdates.changed()
+  }
   else if ('changed' in action) {
+    comparing?.(action.changed)
     if(composer) {
       if(file?.path===action.changed) readerChanged=true
       void composer.changed(action.changed)

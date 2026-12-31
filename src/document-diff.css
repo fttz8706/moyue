@@ -1,0 +1,62 @@
+dialog#document-diff.sheet{
+  width:min(950px,94vw);height:min(660px,89vh);max-height:calc(100vh - 38px);
+  background:var(--paper);font:13px/1.5 var(--sans);
+  --minus:light-dark(#a7342b,#ffaca4);--plus:light-dark(#126546,#8fe1be)
+}
+dialog#document-diff.compact{height:min(555px,86vh)}
+#document-diff[open]{display:flex;flex-direction:column}
+#document-diff button{color:var(--secondary);min-width:28px;min-height:28px;gap:6px}
+#document-diff button:is(:hover,:focus-visible):enabled{color:var(--ink)}
+#document-diff button[aria-pressed=true]{background:var(--selected);color:var(--accent)}
+.diff-head,.diff-tools,.diff-filters,.diff-fragments,.diff-bottom{display:flex;align-items:center;gap:7px;flex:none}
+.diff-head{padding:15px 17px 13px 21px;color:var(--accent)}
+.diff-head strong{font-size:16px;color:var(--ink);letter-spacing:.02em}
+.diff-head small{font-size:12px;color:var(--dim);margin-left:6px}
+#diff-pick{margin-left:auto;padding:0 10px;border:1px solid var(--hair)}
+.diff-sides,.diff-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.diff-sides{position:relative;flex:none;background:var(--subtle);border-block:1px solid var(--hair)}
+.diff-sides>div{display:flex;align-items:baseline;gap:10px;padding:12px 26px 12px 21px;min-width:0}
+.diff-sides>div:last-child{padding-left:28px;padding-right:20px;border-left:1px solid var(--hair)}
+.diff-sides small{color:var(--secondary);font-size:12px;flex:none}
+.diff-sides bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:580}
+#diff-swap{background:var(--panel);border-radius:50%;position:absolute;inset:50% auto auto 50%;translate:-50% -50%;border:1px solid var(--hair)}
+#diff-swap:hover{background:var(--selected)}
+.diff-tools{padding:9px 17px 9px 13px;border-bottom:1px solid var(--hair);font-size:13px;font-variant-numeric:tabular-nums}
+.diff-filters{margin-right:auto;gap:3px}
+.diff-filters button{padding:0 10px}
+.diff-filters span{font-size:12px;font-weight:580}
+#diff-index{min-width:45px;text-align:center;color:var(--secondary)}
+.diff-alert{flex:none;padding:7px 20px;line-height:1.55;color:var(--secondary);background:var(--quote);border-bottom:1px solid var(--hair)}
+.diff-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-block:13px;outline:none}
+.diff-content:focus-visible{box-shadow:inset 0 0 0 1px var(--hair)}
+.diff-empty{height:100%;display:grid;justify-items:center;align-content:center;gap:9px;padding:12px;color:var(--secondary)}
+.diff-empty svg{color:var(--accent)}
+.diff-empty strong{font-size:16px;color:var(--ink)}
+.diff-cell{display:grid;grid-template-columns:minmax(36px,max-content) minmax(0,1fr);padding:10px 14px 10px 8px;gap:12px;color:var(--secondary)}
+.diff-cell+.diff-cell{border-left:1px solid var(--hair)}
+.diff-number{font:12px/1.9 var(--mono);text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+.diff-value{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;tab-size:4;font:14px/1.78 var(--mono)}
+.diff-blank{font:12px var(--sans);color:var(--dim);user-select:none}
+.diff-cell.before{--diff-color:var(--minus)}
+.diff-cell.after{--diff-color:var(--plus)}
+.diff-cell:is(.before,.after){background:color-mix(in srgb,var(--diff-color) 8%,var(--paper));color:var(--ink)}
+.diff-cell:is(.before,.after) .diff-number{color:var(--diff-color);display:flex;align-items:start;justify-content:space-between;gap:4px}
+.diff-cell.before .diff-number::before{content:'−'}
+.diff-cell.after .diff-number::before{content:'+'}
+.diff-cell.gap{background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--hair) 42%,transparent) 5px 6px)}
+.diff-value mark{background:color-mix(in srgb,var(--diff-color) 20%,transparent);color:var(--ink);border-bottom:2px solid var(--diff-color);border-radius:3px;padding-block:1px}
+.diff-bottom{border-top:1px solid var(--hair);color:var(--secondary);padding:9px 17px 10px 21px;font-size:12px}
+.diff-bottom>span{flex:1}
+.diff-bottom>button{margin-left:auto;padding-inline:10px}
+.diff-fragments{font:12px var(--sans);color:var(--secondary);user-select:none}
+@media(max-width:760px){
+  .diff-head{padding:10px 14px}
+  .diff-sides>div{padding:9px 22px 9px 14px;gap:7px}
+  .diff-sides>div:last-child{padding-left:23px;padding-right:12px}
+  .diff-filters button{padding-inline:7px}
+  .diff-tools{padding:6px 10px}
+  .diff-cell{gap:8px;padding:8px 10px 8px 5px}
+  .diff-value{font-size:13px}
+  .diff-bottom{padding:6px 12px}
+}
+@media print{#document-diff{display:none!important}}

@@ -1,0 +1,19 @@
+dialog#backup.sheet{width:min(480px,94vw);max-height:92vh;padding:21px 23px 18px;overflow:auto;background:var(--panel)}
+#backup .sheet-head{margin-bottom:14px}
+#backup .sheet-head>svg{color:var(--accent)}
+#backup .sheet-head button{margin-left:auto}
+.backup-file,#backup label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;font-size:13px}
+.backup-file bdi{font-weight:550;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.backup-file span{font-size:12px;color:var(--dim);flex:none}
+.backup-stats{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 0;background:var(--subtle);border-radius:12px}
+.backup-stats div{display:grid;gap:4px;color:var(--secondary);text-align:center;font-size:12px}
+.backup-stats div+div{border-left:1px solid var(--hair)}
+.backup-stats strong{font-size:21px;line-height:1.25;color:var(--ink);font-weight:560;font-variant-numeric:tabular-nums}
+#backup p{font-size:13px;line-height:1.65;color:var(--secondary);margin:14px 0 12px}
+#backup select{font:inherit;border:1px solid var(--hair);padding:5px 9px;border-radius:7px;background:var(--subtle);color:var(--ink)}
+#backup select:focus-visible{outline:2px solid var(--accent)}
+.backup-status{margin-bottom:13px;font-size:12px;line-height:1.6;color:var(--accent)}
+.backup-status.error{color:light-dark(#a73326,#ffac99)}
+#backup .sheet-actions button{height:34px}
+#backup #choose-backup{padding-inline:6px}
+@media print{#backup{display:none!important}}

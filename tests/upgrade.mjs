@@ -10,7 +10,7 @@ const previous=process.env.TEST_LEGACY_ASAR
 const legacy=process.env.TEST_LEGACY_VERSION || '2.2.0'
 const current=JSON.parse(await readFile('package.json','utf8')).version
 if(!previous) throw new Error('Specify a previous app.asar via TEST_LEGACY_ASAR')
-assert.ok(['2.2.0','2.3.0','2.4.3'].includes(legacy))
+assert.ok(['2.2.0','2.3.0','2.4.3','2.4.4'].includes(legacy))
 const base=await realpath(await mkdtemp(join(tmpdir(),'moyue-migration-')))
 const profile=join(base,'profile'),root=join(base,'旧资料'),doc=join(root,'山中札记.md')
 const text='# 山中札记\n\n'+Array.from({length:160},(_,i)=>'第 '+i+' 段　'+'山远天高烟水寒。'.repeat(8)).join('\n\n')
@@ -39,13 +39,16 @@ try {
   const known={
     '2.2.0':metadata.sha256,
     '2.3.0':'9f2bbaac191865f64bfb4ba64b7abf537f5f067bc06ada9cfe7b679579ed9dba',
-    '2.4.3':'4c0e9e58bd4346d0de92ed90cc9afbf26fd480a154c00f0675137a9176e389a4'
+    '2.4.3':'4c0e9e58bd4346d0de92ed90cc9afbf26fd480a154c00f0675137a9176e389a4',
+    '2.4.4':'4edd56719070f4c572600712b4d2438fef25c5278fac02901c2db97b8dc93c45'
   }
   console.log('Old ASAR',legacy,digest,'matches measured package:',digest===known[legacy])
   await mkdir(root)
   await writeFile(doc,text)
   await start(resolve(previous),legacy,doc)
   await app.evaluate(({dialog},dir)=>dialog.showOpenDialog=async()=>({filePaths:[dir],canceled:false}),root)
+  // Since 2.4.4 an explicit first document opens without the sidebar.
+  if(await p.isVisible('#show-side')) await p.click('#show-side')
   await p.click('[data-action=folder]')
   await p.waitForSelector('.tree-file')
   await p.click('header [data-action=star]')
@@ -104,6 +107,18 @@ try {
   assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('moyue.annotations'))[0]),old)
   assert.equal(await readFile(doc,'utf8'),text)
   log('entering and leaving edit mode without saving preserves the original file and annotations')
+  const destination=join(base,'旧版阅读记录.json')
+  await app.evaluate(({dialog},filePath)=>dialog.showSaveDialog=async()=>({filePath,canceled:false}),destination)
+  await shortcut(',')
+  await p.click('#menu [data-command=backup]')
+  await p.click('#save-backup')
+  await p.waitForFunction(()=>!document.querySelector('#backup[open]') || document.querySelector('#backup .error'))
+  assert.equal(await p.evaluate(()=>document.querySelector('#backup .error')?.textContent||''),'')
+  const archive=JSON.parse(await readFile(destination,'utf8'))
+  assert.deepEqual(archive.annotations,[old])
+  assert.ok(archive.places[doc]?.anchor)
+  assert.equal(await readFile(doc,'utf8'),text)
+  log('backing up a migrated profile preserves the original bookmark and a precise position')
   await p.click('[data-action=recent]')
   await p.click('.recent .menu-title button')
   await p.waitForFunction(()=>localStorage.getItem('moyue.places')===null && localStorage.getItem('positions')===null)

@@ -72,12 +72,23 @@
     </div>
     <div id="panes"><div id="primary">
     <nav id="tabs" aria-label="已打开的标签页" hidden></nav>
+    <div id="find" class="floating reader-find" role="search" aria-label="查找主文" hidden>
+      <i data-icon="Search" data-size="16"></i>
+      <input type="text" placeholder="查找文档" aria-label="查找文档" autocomplete="off">
+      <button id="case" title="区分大小写" aria-label="区分大小写" aria-pressed="false"><i data-icon="CaseSensitive"></i></button>
+      <output id="results"></output><span class="divider"></span>
+      <button data-action="prev" title="上一个  ⇧↵" aria-label="上一个"><i data-icon="ChevronUp"></i></button>
+      <button data-action="next" title="下一个  ↵" aria-label="下一个"><i data-icon="ChevronDown"></i></button>
+      <button id="close-find" title="关闭  Esc" aria-label="关闭查找"><i data-icon="X" data-size="16"></i></button>
+    </div>
     <main tabindex="0" aria-label="阅读区"><article></article></main>
     <nav id="adjacent" aria-label="同文件夹阅读" hidden></nav>
     <div id="map" hidden><canvas></canvas><b></b><span></span></div>
     </div>
     <div id="compare" hidden>
       <div id="compare-head"><i data-icon="Columns2" data-size="15"></i><button id="compare-name"></button>
+      <button id="find-reference" title="查找右栏  ⌘F" aria-label="查找右栏" aria-controls="reference-find" aria-expanded="false"><i data-icon="Search" data-size="16"></i></button>
+      <button id="compare-diff" data-action="diff" title="对比两栏差异" aria-label="对比两栏差异" aria-haspopup="dialog"><i data-icon="FileDiff" data-size="16"></i></button>
       <button id="swap" title="交换左右文档" aria-label="交换左右文档"><i data-icon="ArrowLeftRight" data-size="15"></i></button>
       <button data-action="split" title="关闭分栏" aria-label="关闭分栏"><i data-icon="X" data-size="16"></i></button></div>
       <div id="secondary" role="region" aria-label="参考阅读区" aria-describedby="compare-name" tabindex="0"><article></article></div>
@@ -102,15 +113,6 @@
       <button data-action="top" title="回到顶部  ⌘↑" aria-label="回到顶部"><i data-icon="ArrowUp" data-size="15"></i></button>
     </footer>
   </section>
-</div>
-<div id="find" class="floating" hidden>
-  <i data-icon="Search" data-size="16"></i>
-  <input type="text" placeholder="查找文档" aria-label="查找文档" autocomplete="off">
-  <button id="case" title="区分大小写" aria-label="区分大小写" aria-pressed="false"><i data-icon="CaseSensitive"></i></button>
-  <output id="results"></output><span class="divider"></span>
-  <button data-action="prev" title="上一个  ⇧↵" aria-label="上一个"><i data-icon="ChevronUp"></i></button>
-  <button data-action="next" title="下一个  ↵" aria-label="下一个"><i data-icon="ChevronDown"></i></button>
-  <button id="close-find" title="关闭  Esc" aria-label="关闭查找"><i data-icon="X" data-size="16"></i></button>
 </div>
 <div id="menu" class="floating" hidden></div>
 <div id="tab-actions" popover="manual" class="floating" role="menu" aria-label="标签页操作"></div>
