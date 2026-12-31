@@ -77,15 +77,6 @@ export function outline(main:HTMLElement) {
 
   function sync() {
     const top=main.scrollTop,max=main.scrollHeight-main.clientHeight
-    const away=max>0 && !atEnd(top,max)
-    if(adjacent.hidden!==away) adjacent.hidden=away
-    const rate=max>0 ? Math.min(100,Math.max(0,Math.round(top*100/max))) : 100
-    if(rate!==previous) {
-      percent.textContent=rate+'%'
-      picker.ariaLabel='阅读导航 · 全文 '+rate+'%'
-      progress.style.transform='scaleX('+rate/100+')'
-      previous=rate
-    }
     if(dirty) {
       const origin=main.getBoundingClientRect().top-top
       offsets=[]
@@ -94,6 +85,15 @@ export function outline(main:HTMLElement) {
         if(rect.height) offsets.push({at:rect.top-origin,item,index:offsets.length})
       }
       dirty=false
+    }
+    const away=max>0 && !atEnd(top,max)
+    if(adjacent.hidden!==away) adjacent.hidden=away
+    const rate=max>0 ? Math.min(100,Math.max(0,Math.round(top*100/max))) : 100
+    if(rate!==previous) {
+      percent.textContent=rate+'%'
+      picker.ariaLabel='阅读导航 · 全文 '+rate+'%'
+      progress.style.transform='scaleX('+rate/100+')'
+      previous=rate
     }
     const y=atEnd(top,max)?Infinity:top+readingLine
     const section=sectionAt(offsets,y)??offsets[0]
@@ -111,6 +111,7 @@ export function outline(main:HTMLElement) {
     const candidate=(chosen && markedRows.get(chosen.index))??section?.item??rows[0]
     const next=candidate.parent??candidate
     if(next===selected) return
+    if(deferred) {selected=next;return}
     const old=nav.querySelector<HTMLElement>('[aria-current]')
     const from=old?.getBoundingClientRect().top
     if(old) indicate(old,false)
@@ -252,9 +253,9 @@ export function outline(main:HTMLElement) {
       visible.push(item)
       depth=item.closed?item.depth:Infinity
     }
-    // The reading view starts with the outline closed. Its offsets and
-    // selection are useful immediately, hundreds of hidden buttons are not.
-    deferred=visible.length>64 && panel.hidden
+    // Compute the current chapter for the footer even with the panel closed.
+    // Build its buttons on first reveal, including for short documents.
+    deferred=panel.hidden && visible.length>0
     viewport.reset(deferred?0:visible.length)
     const closed=rows.every(item=>!item.branch || item.closed)
     collapse.replaceChildren(icon(closed?'ChevronsUpDown':'ChevronsDownUp',16))

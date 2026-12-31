@@ -1,0 +1,243 @@
+[
+  {
+    "asarSha256": "4c0e9e58bd4346d0de92ed90cc9afbf26fd480a154c00f0675137a9176e389a4",
+    "runs": [
+      {
+        "bytes": 51200,
+        "open": 4,
+        "layouts": 4,
+        "elementsPerStyleUpdate": [
+          3,
+          26,
+          11,
+          189,
+          6,
+          6,
+          7,
+          1
+        ],
+        "total": 249
+      },
+      {
+        "bytes": 51200,
+        "open": 5,
+        "layouts": 4,
+        "elementsPerStyleUpdate": [
+          3,
+          26,
+          11,
+          189,
+          6,
+          6,
+          7,
+          1
+        ],
+        "total": 249
+      },
+      {
+        "bytes": 1048576,
+        "open": 4,
+        "layouts": 9,
+        "elementsPerStyleUpdate": [
+          3,
+          26,
+          11,
+          3573,
+          6,
+          6,
+          7,
+          1,
+          1,
+          1,
+          7,
+          1,
+          1,
+          7
+        ],
+        "total": 3651
+      },
+      {
+        "bytes": 1048576,
+        "open": 5,
+        "layouts": 11,
+        "elementsPerStyleUpdate": [
+          3,
+          26,
+          11,
+          3573,
+          6,
+          6,
+          7,
+          1,
+          1,
+          1,
+          7,
+          1,
+          1,
+          7,
+          1
+        ],
+        "total": 3652
+      }
+    ]
+  },
+  {
+    "asarSha256": "81dde17a47d5e5bd251fb41c77bf65602fcaba14553a53d4b223148c754390ce",
+    "runs": [
+      {
+        "bytes": 51200,
+        "open": 4,
+        "layouts": 4,
+        "elementsPerStyleUpdate": [
+          4,
+          30,
+          15,
+          193,
+          13,
+          1,
+          11
+        ],
+        "total": 267
+      },
+      {
+        "bytes": 51200,
+        "open": 5,
+        "layouts": 4,
+        "elementsPerStyleUpdate": [
+          4,
+          30,
+          15,
+          193,
+          13,
+          1,
+          11
+        ],
+        "total": 267
+      },
+      {
+        "bytes": 1048576,
+        "open": 4,
+        "layouts": 10,
+        "elementsPerStyleUpdate": [
+          11,
+          4,
+          30,
+          15,
+          3577,
+          13,
+          1,
+          11,
+          1,
+          1,
+          1,
+          11,
+          1,
+          1,
+          11
+        ],
+        "total": 3689
+      },
+      {
+        "bytes": 1048576,
+        "open": 5,
+        "layouts": 11,
+        "elementsPerStyleUpdate": [
+          4,
+          30,
+          15,
+          3577,
+          13,
+          1,
+          11,
+          1,
+          1,
+          11,
+          1,
+          1,
+          11,
+          1
+        ],
+        "total": 3678
+      }
+    ]
+  },
+  {
+    "asarSha256": "533af3f4f4cd4c1ddb5fe17c2ae3418327278afa595d37fb587603bbcb06a26d",
+    "runs": [
+      {
+        "bytes": 51200,
+        "open": 4,
+        "layouts": 4,
+        "elementsPerStyleUpdate": [
+          4,
+          30,
+          15,
+          178,
+          13,
+          1,
+          11
+        ],
+        "total": 252
+      },
+      {
+        "bytes": 51200,
+        "open": 5,
+        "layouts": 4,
+        "elementsPerStyleUpdate": [
+          4,
+          30,
+          15,
+          178,
+          13,
+          1,
+          11
+        ],
+        "total": 252
+      },
+      {
+        "bytes": 1048576,
+        "open": 4,
+        "layouts": 12,
+        "elementsPerStyleUpdate": [
+          4,
+          30,
+          15,
+          3302,
+          13,
+          1,
+          11,
+          1,
+          2,
+          11,
+          1,
+          1,
+          11,
+          1,
+          11
+        ],
+        "total": 3415
+      },
+      {
+        "bytes": 1048576,
+        "open": 5,
+        "layouts": 9,
+        "elementsPerStyleUpdate": [
+          4,
+          30,
+          15,
+          3302,
+          13,
+          1,
+          11,
+          1,
+          1,
+          1,
+          11,
+          1,
+          11
+        ],
+        "total": 3402
+      }
+    ]
+  }
+]

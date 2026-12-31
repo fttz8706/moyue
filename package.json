@@ -1,7 +1,7 @@
 {
   "name": "moyue",
   "productName": "墨阅",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "private": true,
   "description": "为 macOS 设计的本地 Markdown 阅读器",
   "author": "Moyue",
@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build && node scripts/native.mjs",
     "start": "npm run build && electron .",
-    "test": "npm run build && node --import tsx --test tests/*.test.ts tests/*.test.mjs && node tests/desktop.mjs && node tests/folders.mjs && node tests/workspace.mjs && node tests/tabs.mjs && node tests/reading.mjs && node tests/accessibility.mjs && node tests/continuity.mjs && node tests/speech.mjs && node tests/feedback.mjs && node tests/changes.mjs && node tests/retention.mjs && node tests/reader-edges.mjs && node tests/scale.mjs && node tests/shelf.mjs && npm run test:editor && node tests/quicklook.mjs",
+    "test": "npm run build && node --import tsx --test tests/*.test.ts tests/*.test.mjs && node tests/desktop.mjs && node tests/folders.mjs && node tests/workspace.mjs && node tests/tabs.mjs && node tests/reading.mjs && node tests/accessibility.mjs && node tests/continuity.mjs && node tests/reading-recovery.mjs && node tests/speech.mjs && node tests/feedback.mjs && node tests/changes.mjs && node tests/retention.mjs && node tests/reader-edges.mjs && node tests/scale.mjs && node tests/long-reading.mjs && node tests/shelf.mjs && npm run test:editor && node tests/quicklook.mjs",
     "test:editor": "node tests/document.mjs && node tests/editor.mjs && node tests/editor-input.mjs && node tests/editor-recovery.mjs && node tests/editor-flow.mjs",
     "trial": "node scripts/prepare-trial.mjs",
     "package": "npm run build && node scripts/package.mjs",

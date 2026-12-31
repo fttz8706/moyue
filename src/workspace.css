@@ -77,7 +77,9 @@ article a{text-decoration-thickness:1px}
 article :is(h1,h2,h3,h4,h5,h6){position:relative}
 article .section-toggle{height:1.42em;width:23px;position:absolute;left:-25px;top:0;color:var(--dim);opacity:0}
 article :is(h1,h2,h3,h4,h5,h6):hover .section-toggle,.section-toggle:is([aria-expanded=false],:focus-visible){opacity:1}
-.section-toggle[aria-expanded=false] svg,.closed .fold-code svg{rotate:-90deg}
+.section-toggle::before{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;rotate:45deg;translate:0 -1.5px}
+.section-toggle[aria-expanded=false]::before{rotate:-45deg;translate:-1px 0}
+.closed .fold-code svg{rotate:-90deg}
 @media screen{.folded,pre.closed code{display:none}}
 .table-box{position:relative}
 @property --visible-columns{syntax:"*";inherits:false;initial-value:none}
@@ -175,7 +177,7 @@ dialog#palette::backdrop{background:#11262035;backdrop-filter:none}
   dialog[open]:is(.sheet,#palette,#wide){animation:unfold .28s cubic-bezier(.18,.88,.18,1.12)}
   #palette[open]:before{animation:beam 1.6s ease,glimmer 1.6s ease}
   dialog[open]::backdrop{animation:veil .22s ease}
-  .section-toggle svg,.fold-code svg{transition:rotate .2s}
+  .section-toggle::before,.fold-code svg{transition:rotate .2s}
   .tab[aria-current] button:nth-child(2),.filters [aria-pressed=true]{animation:settle .26s ease}
 }
 @media(max-width:1050px){.split #sidebar{display:none}.split #show-side{display:none}.split header{padding-left:88px}}

@@ -17,9 +17,10 @@ export function readingPages(main:HTMLElement,toast:(s:string)=>void,refresh:()=
     page.view.dispose()
     page.article.remove()
   }
-  function forget(path:string) {
-    if(active?.file.path===path) active.retain=false
-    if(previous?.file.path===path) {discard(previous);previous=undefined}
+  function forget(path?:string) {
+    const matches=(name:string)=>path===undefined || name===path || !!path && name.startsWith(path+'/')
+    if(active && matches(active.file.path)) active.retain=false
+    if(previous && matches(previous.file.path)) {discard(previous);previous=undefined}
   }
   function create(file:DocumentData,source:boolean) {
     const article=document.createElement('article')
@@ -32,7 +33,7 @@ export function readingPages(main:HTMLElement,toast:(s:string)=>void,refresh:()=
   function show(file:DocumentData,source:boolean,force=false) {
     let next:Page|undefined
     if(previous?.file.path===file.path && !source) {
-      if(!force && previous.file.text===file.text) next=previous
+      if(!force && previous.file.text===file.text) {next=previous; next.file=file}
       else discard(previous)
       previous=undefined
     }

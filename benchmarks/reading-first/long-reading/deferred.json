@@ -1,0 +1,968 @@
+[
+  {
+    "utc": "2026-12-30T13:30:07.721Z",
+    "system": [
+      "linux",
+      "x64",
+      "6.8.0-155-generic",
+      2
+    ],
+    "asarSha256": "81dde17a47d5e5bd251fb41c77bf65602fcaba14553a53d4b223148c754390ce",
+    "load1m": [
+      17.95,
+      23.98
+    ],
+    "visits": [
+      {
+        "id": 1,
+        "kind": "first",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 13112.28,
+        "cpuMs": {
+          "ThreadTime": 2373.33,
+          "LayoutDuration": 682.45,
+          "RecalcStyleDuration": 121.52
+        },
+        "height": 283812
+      },
+      {
+        "id": 2,
+        "kind": "first",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 10600.83,
+        "cpuMs": {
+          "ThreadTime": 2050.03,
+          "LayoutDuration": 764.7,
+          "RecalcStyleDuration": 187.31
+        },
+        "height": 283812
+      },
+      {
+        "id": 3,
+        "kind": "first",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 9401.1,
+        "cpuMs": {
+          "ThreadTime": 2120.56,
+          "LayoutDuration": 736.46,
+          "RecalcStyleDuration": 330.08
+        },
+        "height": 283812
+      },
+      {
+        "id": 1,
+        "kind": "return",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 8706.44,
+        "cpuMs": {
+          "ThreadTime": 1468.61,
+          "LayoutDuration": 763.93,
+          "RecalcStyleDuration": 115.76
+        },
+        "height": 283812
+      },
+      {
+        "id": 2,
+        "kind": "return",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 6288.72,
+        "cpuMs": {
+          "ThreadTime": 1062.25,
+          "LayoutDuration": 284.85,
+          "RecalcStyleDuration": 38.64
+        },
+        "height": 283812
+      },
+      {
+        "id": 3,
+        "kind": "return",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 8784.66,
+        "cpuMs": {
+          "ThreadTime": 2083.64,
+          "LayoutDuration": 548.6,
+          "RecalcStyleDuration": 37.27
+        },
+        "height": 283812
+      },
+      {
+        "id": 4,
+        "kind": "first",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 7013.59,
+        "cpuMs": {
+          "ThreadTime": 1533.92,
+          "LayoutDuration": 567.5,
+          "RecalcStyleDuration": 104.86
+        },
+        "height": 283812
+      },
+      {
+        "id": 5,
+        "kind": "first",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 6600.82,
+        "cpuMs": {
+          "ThreadTime": 1551.54,
+          "LayoutDuration": 651.87,
+          "RecalcStyleDuration": 110.63
+        },
+        "height": 283812
+      },
+      {
+        "id": 6,
+        "kind": "first",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 7988.31,
+        "cpuMs": {
+          "ThreadTime": 1670.53,
+          "LayoutDuration": 638.57,
+          "RecalcStyleDuration": 31.83
+        },
+        "height": 283812
+      },
+      {
+        "id": 4,
+        "kind": "return",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 6813.19,
+        "cpuMs": {
+          "ThreadTime": 1226.88,
+          "LayoutDuration": 491.55,
+          "RecalcStyleDuration": 104.45
+        },
+        "height": 283812
+      },
+      {
+        "id": 5,
+        "kind": "return",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 8513.73,
+        "cpuMs": {
+          "ThreadTime": 1212.05,
+          "LayoutDuration": 515.49,
+          "RecalcStyleDuration": 35.55
+        },
+        "height": 283812
+      },
+      {
+        "id": 6,
+        "kind": "return",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 7194.55,
+        "cpuMs": {
+          "ThreadTime": 1442.1,
+          "LayoutDuration": 421.59,
+          "RecalcStyleDuration": 110.41
+        },
+        "height": 283812
+      }
+    ],
+    "browser": {
+      "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) 墨阅/2.4.3 Chrome/148.0.7778.280 Electron/42.11.18 Safari/537.36",
+      "window": [
+        1220,
+        860
+      ],
+      "scale": 1
+    },
+    "warm": {
+      "documents": 5,
+      "nodes": 8481,
+      "jsEventListeners": 317,
+      "jsBytes": 7461184
+    },
+    "after": {
+      "documents": 5,
+      "nodes": 8548,
+      "jsEventListeners": 377,
+      "jsBytes": 7593912
+    },
+    "scroll": {
+      "pxPerFrame": 64,
+      "frames": [
+        16.7,
+        199.9,
+        83.3,
+        16.7,
+        83.3,
+        16.7,
+        283.3,
+        100,
+        100,
+        100,
+        100,
+        316.7,
+        99.9,
+        300,
+        83.3,
+        116.7,
+        183.4,
+        16.6,
+        200,
+        383.3,
+        116.7,
+        83.3,
+        116.7,
+        400,
+        199.9,
+        100.1,
+        99.9,
+        500,
+        83.4,
+        16.7,
+        199.9,
+        100,
+        100,
+        483.3,
+        16.7,
+        383.3,
+        400,
+        100,
+        200,
+        16.6,
+        283.4,
+        99.9,
+        16.7,
+        183.4,
+        16.6,
+        583.3,
+        16.7,
+        83.3,
+        400,
+        16.7,
+        199.9,
+        183.4,
+        16.6,
+        83.4,
+        100,
+        100,
+        316.6,
+        683.4,
+        16.6,
+        283.3,
+        16.7,
+        83.3,
+        316.7,
+        183.3,
+        200,
+        100,
+        500,
+        100,
+        100,
+        116.6,
+        483.4,
+        100,
+        100,
+        16.6,
+        283.3,
+        16.7,
+        83.4,
+        199.9,
+        100,
+        16.7,
+        99.9,
+        283.4,
+        100,
+        116.7,
+        83.2,
+        116.7,
+        300,
+        83.3,
+        16.7,
+        300,
+        283.4,
+        499.9,
+        16.7,
+        100,
+        283.3,
+        16.7,
+        683.3,
+        16.6,
+        283.4,
+        100,
+        16.6,
+        83.4,
+        100,
+        216.6,
+        83.3,
+        16.7,
+        83.3,
+        200,
+        16.7,
+        283.3,
+        500,
+        299.9,
+        216.8,
+        200,
+        83.3,
+        16.6,
+        183.4,
+        16.6,
+        83.4,
+        99.9
+      ],
+      "cpuMs": {
+        "ThreadTime": 1711.92,
+        "LayoutDuration": 5.05,
+        "RecalcStyleDuration": 33.53
+      }
+    }
+  },
+  {
+    "utc": "2026-12-30T13:55:13.310Z",
+    "system": [
+      "linux",
+      "x64",
+      "6.8.0-155-generic",
+      2
+    ],
+    "asarSha256": "ff3f02a191c1c25e61863715349bb746f8955d0fa3c64ee33b04e40281c4d440",
+    "load1m": [
+      24.74,
+      22.88
+    ],
+    "visits": [
+      {
+        "id": 1,
+        "kind": "first",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 11784.15,
+        "cpuMs": {
+          "ThreadTime": 1633.37,
+          "LayoutDuration": 523.58,
+          "RecalcStyleDuration": 185.99
+        },
+        "height": 283812
+      },
+      {
+        "id": 2,
+        "kind": "first",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 10903.93,
+        "cpuMs": {
+          "ThreadTime": 1978.95,
+          "LayoutDuration": 756.48,
+          "RecalcStyleDuration": 33.43
+        },
+        "height": 283812
+      },
+      {
+        "id": 3,
+        "kind": "first",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 8897.78,
+        "cpuMs": {
+          "ThreadTime": 1574.91,
+          "LayoutDuration": 670.95,
+          "RecalcStyleDuration": 110.19
+        },
+        "height": 283812
+      },
+      {
+        "id": 1,
+        "kind": "return",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 8486.27,
+        "cpuMs": {
+          "ThreadTime": 1717.77,
+          "LayoutDuration": 189.6,
+          "RecalcStyleDuration": 176.62
+        },
+        "height": 283812
+      },
+      {
+        "id": 2,
+        "kind": "return",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 9814.82,
+        "cpuMs": {
+          "ThreadTime": 1354.55,
+          "LayoutDuration": 27.52,
+          "RecalcStyleDuration": 134.51
+        },
+        "height": 283812
+      },
+      {
+        "id": 3,
+        "kind": "return",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 8709.57,
+        "cpuMs": {
+          "ThreadTime": 1831.89,
+          "LayoutDuration": 113.97,
+          "RecalcStyleDuration": 365.08
+        },
+        "height": 283812
+      },
+      {
+        "id": 4,
+        "kind": "first",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 7394.3,
+        "cpuMs": {
+          "ThreadTime": 1435.47,
+          "LayoutDuration": 721.95,
+          "RecalcStyleDuration": 103.4
+        },
+        "height": 283812
+      },
+      {
+        "id": 5,
+        "kind": "first",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 6695.03,
+        "cpuMs": {
+          "ThreadTime": 1292.2,
+          "LayoutDuration": 592.39,
+          "RecalcStyleDuration": 30.19
+        },
+        "height": 283812
+      },
+      {
+        "id": 6,
+        "kind": "first",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 6201.28,
+        "cpuMs": {
+          "ThreadTime": 1795.2,
+          "LayoutDuration": 735.39,
+          "RecalcStyleDuration": 107.11
+        },
+        "height": 283812
+      },
+      {
+        "id": 4,
+        "kind": "return",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 6287.89,
+        "cpuMs": {
+          "ThreadTime": 1195.43,
+          "LayoutDuration": 26.91,
+          "RecalcStyleDuration": 207.71
+        },
+        "height": 283812
+      },
+      {
+        "id": 5,
+        "kind": "return",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 7295.46,
+        "cpuMs": {
+          "ThreadTime": 1612.43,
+          "LayoutDuration": 109.99,
+          "RecalcStyleDuration": 208.97
+        },
+        "height": 283812
+      },
+      {
+        "id": 6,
+        "kind": "return",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 7602.73,
+        "cpuMs": {
+          "ThreadTime": 1731.75,
+          "LayoutDuration": 107.43,
+          "RecalcStyleDuration": 437.24
+        },
+        "height": 283812
+      }
+    ],
+    "browser": {
+      "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) 墨阅/2.4.3 Chrome/148.0.7778.280 Electron/42.11.18 Safari/537.36",
+      "window": [
+        1220,
+        860
+      ],
+      "scale": 1
+    },
+    "warm": {
+      "documents": 5,
+      "nodes": 8368,
+      "jsEventListeners": 208,
+      "jsBytes": 7340580
+    },
+    "after": {
+      "documents": 5,
+      "nodes": 8435,
+      "jsEventListeners": 268,
+      "jsBytes": 10130200
+    },
+    "scroll": {
+      "pxPerFrame": 64,
+      "frames": [
+        283.35,
+        399.9,
+        416.7,
+        283.2,
+        516.7,
+        666.6,
+        116.7,
+        300,
+        16.7,
+        783.3,
+        200,
+        316.6,
+        383.4,
+        700,
+        199.9,
+        300,
+        300,
+        200,
+        899.9,
+        200,
+        516.7,
+        266.6,
+        733.4,
+        566.6,
+        233.3,
+        283.3,
+        600,
+        216.6,
+        383.4,
+        200,
+        516.6,
+        483.4,
+        583.2,
+        33.4,
+        183.3,
+        499.9,
+        300.1,
+        100,
+        200,
+        500,
+        99.9,
+        400,
+        716.7,
+        400,
+        983.3,
+        299.9,
+        183.4,
+        633.2,
+        183.4,
+        400,
+        16.6,
+        883.3,
+        216.7,
+        283.3,
+        300,
+        500,
+        400,
+        699.9,
+        216.7,
+        699.9,
+        883.3,
+        683.4,
+        1116.6,
+        500,
+        200,
+        599.9,
+        1000,
+        700,
+        1200,
+        116.6,
+        583.3,
+        699.9,
+        1300.1,
+        699.9,
+        600,
+        116.7,
+        566.6,
+        799.9,
+        616.7,
+        600,
+        500,
+        300,
+        399.9,
+        400,
+        700,
+        300,
+        700,
+        699.9,
+        783.3,
+        533.3,
+        1166.6,
+        433.4,
+        400,
+        99.9,
+        783.3,
+        200,
+        500,
+        416.7,
+        683.2,
+        516.7,
+        1183.3,
+        700,
+        299.9,
+        416.7,
+        283.3,
+        400,
+        216.6,
+        783.4,
+        999.9,
+        100.1,
+        999.8,
+        316.7,
+        700,
+        383.3,
+        516.7,
+        783.3,
+        900,
+        116.6,
+        583.3,
+        200
+      ],
+      "cpuMs": {
+        "ThreadTime": 15780.07,
+        "LayoutDuration": 1965.76,
+        "RecalcStyleDuration": 219.31
+      }
+    }
+  },
+  {
+    "utc": "2026-12-30T14:24:15.705Z",
+    "system": [
+      "linux",
+      "x64",
+      "6.8.0-155-generic",
+      2
+    ],
+    "asarSha256": "a66ade5852928604a40b1e387fbad0876830adb9771c8ad17de628272d7664a3",
+    "load1m": [
+      22.63,
+      21.5
+    ],
+    "visits": [
+      {
+        "id": 1,
+        "kind": "first",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 14185.68,
+        "cpuMs": {
+          "ThreadTime": 2146.04,
+          "LayoutDuration": 853.63,
+          "RecalcStyleDuration": 118.14
+        },
+        "height": 283812
+      },
+      {
+        "id": 2,
+        "kind": "first",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 10799.91,
+        "cpuMs": {
+          "ThreadTime": 1600,
+          "LayoutDuration": 600.78,
+          "RecalcStyleDuration": 182.74
+        },
+        "height": 283812
+      },
+      {
+        "id": 3,
+        "kind": "first",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 7584.48,
+        "cpuMs": {
+          "ThreadTime": 1810.92,
+          "LayoutDuration": 582.92,
+          "RecalcStyleDuration": 107.48
+        },
+        "height": 283812
+      },
+      {
+        "id": 1,
+        "kind": "return",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 9203.41,
+        "cpuMs": {
+          "ThreadTime": 1662.65,
+          "LayoutDuration": 572.62,
+          "RecalcStyleDuration": 104.58
+        },
+        "height": 283812
+      },
+      {
+        "id": 2,
+        "kind": "return",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 7386.33,
+        "cpuMs": {
+          "ThreadTime": 1439.39,
+          "LayoutDuration": 883.66,
+          "RecalcStyleDuration": 102.44
+        },
+        "height": 283812
+      },
+      {
+        "id": 3,
+        "kind": "return",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 7810.99,
+        "cpuMs": {
+          "ThreadTime": 1700.01,
+          "LayoutDuration": 658.34,
+          "RecalcStyleDuration": 32.97
+        },
+        "height": 283812
+      },
+      {
+        "id": 4,
+        "kind": "first",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 5905.62,
+        "cpuMs": {
+          "ThreadTime": 987.66,
+          "LayoutDuration": 570.41,
+          "RecalcStyleDuration": 107.27
+        },
+        "height": 283812
+      },
+      {
+        "id": 5,
+        "kind": "first",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 7080.61,
+        "cpuMs": {
+          "ThreadTime": 1841.93,
+          "LayoutDuration": 581.96,
+          "RecalcStyleDuration": 31.76
+        },
+        "height": 283812
+      },
+      {
+        "id": 6,
+        "kind": "first",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 6188.22,
+        "cpuMs": {
+          "ThreadTime": 1281.72,
+          "LayoutDuration": 576.35,
+          "RecalcStyleDuration": 180.21
+        },
+        "height": 283812
+      },
+      {
+        "id": 4,
+        "kind": "return",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 6112,
+        "cpuMs": {
+          "ThreadTime": 1348.25,
+          "LayoutDuration": 652.31,
+          "RecalcStyleDuration": 27.65
+        },
+        "height": 283812
+      },
+      {
+        "id": 5,
+        "kind": "return",
+        "bytes": 876038,
+        "units": 308871,
+        "ms": 5680.89,
+        "cpuMs": {
+          "ThreadTime": 1534.2,
+          "LayoutDuration": 418.58,
+          "RecalcStyleDuration": 105.23
+        },
+        "height": 283812
+      },
+      {
+        "id": 6,
+        "kind": "return",
+        "bytes": 873438,
+        "units": 307571,
+        "ms": 6584.67,
+        "cpuMs": {
+          "ThreadTime": 1558.63,
+          "LayoutDuration": 652.41,
+          "RecalcStyleDuration": 105.98
+        },
+        "height": 283812
+      }
+    ],
+    "browser": {
+      "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) 墨阅/2.4.3 Chrome/148.0.7778.280 Electron/42.11.18 Safari/537.36",
+      "window": [
+        1220,
+        860
+      ],
+      "scale": 1
+    },
+    "warm": {
+      "documents": 5,
+      "nodes": 8368,
+      "jsEventListeners": 208,
+      "jsBytes": 7290392
+    },
+    "after": {
+      "documents": 5,
+      "nodes": 8435,
+      "jsEventListeners": 268,
+      "jsBytes": 8123596
+    },
+    "scroll": {
+      "pxPerFrame": 64,
+      "frames": [
+        16.66,
+        100,
+        383.3,
+        16.7,
+        183.2,
+        100.1,
+        100,
+        100,
+        200,
+        116.6,
+        100,
+        283.4,
+        116.6,
+        383.3,
+        400,
+        16.7,
+        183.3,
+        200,
+        216.6,
+        183.4,
+        216.6,
+        283.4,
+        100,
+        100,
+        16.7,
+        83.3,
+        99.9,
+        16.7,
+        183.4,
+        16.6,
+        183.3,
+        200,
+        100,
+        100,
+        200,
+        200,
+        100,
+        16.6,
+        300.1,
+        300,
+        299.9,
+        183.4,
+        99.9,
+        16.7,
+        83.3,
+        416.6,
+        83.4,
+        100,
+        16.7,
+        83.4,
+        16.6,
+        483.3,
+        16.6,
+        383.4,
+        99.9,
+        400,
+        16.7,
+        283.3,
+        16.7,
+        183.3,
+        100.1,
+        99.9,
+        200,
+        16.7,
+        200,
+        183.3,
+        116.7,
+        83.3,
+        16.6,
+        83.4,
+        116.7,
+        299.9,
+        183.3,
+        100.1,
+        599.9,
+        200.1,
+        99.9,
+        400.1,
+        99.9,
+        300,
+        100,
+        100,
+        399.9,
+        200,
+        316.7,
+        683.3,
+        116.7,
+        99.9,
+        100.1,
+        183.3,
+        116.7,
+        383.2,
+        116.8,
+        199.9,
+        183.4,
+        100,
+        99.9,
+        100,
+        100.1,
+        16.6,
+        183.4,
+        416.6,
+        100,
+        83.3,
+        100,
+        16.6,
+        83.4,
+        100,
+        16.7,
+        283.3,
+        116.6,
+        383.3,
+        216.8,
+        199.9,
+        100,
+        300,
+        583.4,
+        16.6,
+        183.3,
+        100
+      ],
+      "cpuMs": {
+        "ThreadTime": 2459.85,
+        "LayoutDuration": 8.06,
+        "RecalcStyleDuration": 263.05
+      }
+    }
+  }
+]

@@ -4,10 +4,10 @@ import { SearchClient } from './search-client'
 import { summary } from './search-summary'
 import { windowBounds,exportPage,exportNotes,exportCard,translate } from './services'
 import { app, ShareMenu, BrowserWindow, dialog, ipcMain, Menu, shell, clipboard, session, nativeTheme, type MenuItemConstructorOptions } from 'electron'
-import { watchFile, unwatchFile, readFileSync, writeFileSync, renameSync } from 'node:fs'
+import { readFileSync, writeFileSync, renameSync, type Stats } from 'node:fs'
 import { writeFile, stat, realpath } from 'node:fs/promises'
 import { dirname, join, parse, extname, isAbsolute, resolve } from 'node:path'
-import { readDocument, readImage, recentFiles, linkedPath, safeExternal, isDocument } from './files'
+import { readDocument, readSnapshot, watchDocument, readImage, recentFiles, linkedPath, safeExternal, isDocument } from './files'
 import { relocated } from './paths'
 import { RenameTracker } from './renames'
 import { Folders, changeFile, inside } from './folders'
@@ -94,23 +94,22 @@ function updateTitle() {
   }
 }
 
-function watch(path: string) {
-  if (current) unwatchFile(current)
+let stopWatching:(()=>void)|undefined
+function watch(path:string,version?:Stats) {
+  stopWatching?.()
   current = path
   updateTitle()
-  if (path) watchFile(path, {interval:350, persistent:false}, () => {
-    if (path === current) send({changed:path})
-  })
+  stopWatching=path?watchDocument(path,()=>send({changed:path}),version):undefined
 }
 
 type Request = OpenRequest | {kind:'drop', path:string}
-function remember(path:string) {
+function remember(path:string,version?:Stats) {
   allowed.add(path)
   if (path !== current || recent[0] !== path) {
     recent = recentFiles(recent,path)
     savePaths('history',recent)
   }
-  watch(path)
+  watch(path,version)
   trackRenames()
 }
 async function openDocument(request: Request): Promise<OpenResult> {
@@ -153,9 +152,9 @@ async function openDocument(request: Request): Promise<OpenResult> {
       savePaths('folders',folders.paths())
       return {folders:added}
     }
-    const file = await readDocument(path)
+    const {file,version}=await readSnapshot(path)
     if (!win || serial !== revision || writing.active()) return null
-    remember(path)
+    remember(path,version)
     return {file,recent}
   } catch (error) {
     if (serial !== revision) return null
@@ -447,7 +446,8 @@ function showWindow() {
     visibleFolders=openFiles=[]
     renames.track(new Set())
     writing.detach()
-    if (current) unwatchFile(current)
+    stopWatching?.()
+    stopWatching=undefined
     revision++
     searches.dispose()
     void folders.counts(false)

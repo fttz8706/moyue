@@ -1,4 +1,5 @@
-import { open, realpath } from 'node:fs/promises'
+import { watchFile, unwatchFile, type Stats } from 'node:fs'
+import { open, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { extensions, type DocumentData } from './shared'
 
@@ -30,16 +31,40 @@ async function readRegular(path: string, limit: number, preview=false) {
     if(preview && info.size>24576) {
       const bytes=Buffer.allocUnsafe(24576)
       const {bytesRead}=await handle.read(bytes,0,bytes.length,0)
-      return {bytes:bytes.subarray(0,bytesRead),modified:info.mtimeMs,partial:true}
+      return {bytes:bytes.subarray(0,bytesRead),info,partial:true}
     }
-    return {bytes:await handle.readFile(),modified:info.mtimeMs,partial:false}
+    const bytes=await handle.readFile()
+    if(bytes.length!==info.size) throw new Error('文件仍在写入，请稍后重试')
+    return {bytes,info,partial:false}
   } finally { await handle.close() }
 }
 
-export async function readDocument(path: string, preview=false): Promise<DocumentData> {
+export async function readSnapshot(path:string,preview=false) {
   if (!isAbsolute(path) || !isDocument(path)) throw new Error('请选择 Markdown 或 TXT 文件')
-  const {bytes, modified, partial} = await readRegular(path, documentLimitMiB, preview)
-  return {path, name: basename(path), modified, ...decodeText(bytes,partial),...(partial?{truncated:true}:{})}
+  const {bytes,info,partial}=await readRegular(path,documentLimitMiB,preview)
+  const file:DocumentData={path,name:basename(path),modified:info.mtimeMs,...decodeText(bytes,partial),...(partial?{truncated:true}:{})}
+  return {file,version:info}
+}
+
+export async function readDocument(path:string,preview=false) {
+  return (await readSnapshot(path,preview)).file
+}
+
+// watchFile starts with the current path, which can already refer to a newer
+// inode than the open file handle. Check once after subscribing. Metadata
+// only requests a reread; the reader compares the actual text before redraw.
+export function watchDocument(path:string,changed:()=>void,opened?:Stats) {
+  let active=true
+  const notify=()=>{if(active) changed()}
+  watchFile(path,{interval:350,persistent:false},notify)
+  if(opened) void stat(path).then(now=>{
+    if(now.dev!==opened.dev || now.ino!==opened.ino || now.size!==opened.size ||
+       now.mtimeMs!==opened.mtimeMs || now.ctimeMs!==opened.ctimeMs) notify()
+  },notify)
+  return ()=>{
+    active=false
+    unwatchFile(path,notify)
+  }
 }
 
 // Only automatically load images that resolve inside the current document's folder.

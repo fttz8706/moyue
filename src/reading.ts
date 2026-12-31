@@ -7,14 +7,18 @@ import type {DocumentView, Heading} from './render'
 
 const levelOf=(node:Element)=>/^H[1-6]$/.test(node.tagName)?Number(node.tagName[1]):7
 
-function syncSections(article:HTMLElement) {
+// A single fold affects only this heading and its descendants. Restoring
+// saved folds or revealing a nested target still reconciles the whole article.
+function syncSections(article:HTMLElement,start?:HTMLElement) {
   let level=7
-  for(const child of article.children) {
+  const end=start?levelOf(start):0
+  for(let child:Element|null=start??article.firstElementChild;child;child=child.nextElementSibling) {
     if(!(child instanceof HTMLElement)) continue
     const h=levelOf(child)
+    if(child!==start && h<=end) break
     if(h<7 && h<=level) level=7
     child.classList.toggle('folded',level<7)
-    if(level===7 && child.querySelector(':scope > .section-toggle[aria-expanded=false]')) level=h
+    if(h<7 && level===7 && child.firstElementChild?.ariaExpanded==='false') level=h
   }
 }
 // Remember only presentation state. Heading slugs survive inserted paragraphs.
@@ -162,17 +166,23 @@ function pinTable(wrap:HTMLElement,expanded=false) {
 }
 
 export function enhance(article:HTMLElement,refresh:()=>void) {
-  for(const h of article.querySelectorAll<HTMLElement>(':scope > :is(h1,h2,h3,h4,h5,h6)')) {
-    if(!h.nextElementSibling) continue
-    const button=control('ChevronDown','折叠或展开章节',()=>{
-      button.ariaExpanded=String(button.ariaExpanded!=='true')
-      syncSections(article)
-      refresh()
-      if(button.ariaExpanded==='true') reveal(h.nextElementSibling!,[{opacity:.2,translate:'0 -4px'},{opacity:1,translate:'none'}])
-    })
-    button.className='section-toggle'
-    button.ariaExpanded='true'
-    h.prepend(button)
+  // One handler per article, including the reusable reference pane. Each
+  // heading still has its own focusable, labelled native button.
+  const toggle=el('button','','section-toggle')
+  toggle.ariaLabel=toggle.title='折叠或展开章节'
+  toggle.ariaExpanded='true'
+  for(const h of article.querySelectorAll<HTMLElement>(':scope > :is(h1,h2,h3,h4,h5,h6)'))
+    if(h.nextElementSibling) h.prepend(toggle.cloneNode())
+  article.onclick=e=>{
+    const button=e.target
+    if(!(button instanceof HTMLButtonElement) || !button.classList.contains('section-toggle')) return
+    e.stopPropagation()
+    const h=button.parentElement!
+    button.ariaExpanded=String(button.ariaExpanded!=='true')
+    syncSections(article,h)
+    refresh()
+    if(button.ariaExpanded==='true' && h.nextElementSibling)
+      reveal(h.nextElementSibling,[{opacity:.2,translate:'0 -4px'},{opacity:1,translate:'none'}])
   }
   for(const head of article.querySelectorAll<HTMLElement>('.code-head')) {
     const pre=head.parentElement!

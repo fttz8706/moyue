@@ -2,7 +2,7 @@ import DOMPurify from 'dompurify'
 import {documentBlocks,type Blocks} from './document-blocks'
 import {readingStep} from './reading-profile'
 import Slugger from 'github-slugger'
-import { parseMarkdown, wordCount } from './markdown'
+import { parseMarkdown, readingParts, wordCount } from './markdown'
 import { icon, type Icon } from './icons'
 import type { DocumentData } from '../native/shared'
 
@@ -23,13 +23,29 @@ const allowedAttrs = ('href name id src alt title align colspan rowspan start re
 
 export function sanitized(markdown:string,editLines?:number[]) {
   readingStep?.('start')
-  const html=parseMarkdown(markdown,editLines)
+  const parts=editLines?parseMarkdown(markdown,editLines):readingParts(markdown)
   readingStep?.('markdown')
+  if(typeof parts==='string') return cleanHTML(parts,markdown.includes('<'))
+  // The template's owner document is inert, even for sanitized images whose
+  // sources have not yet been replaced by local blobs or consent buttons.
+  const fragment=document.createElement('template').content
+  for(const part of parts) {
+    if(typeof part==='string') fragment.append(cleanHTML(part,false))
+    else {
+      const block=fragment.ownerDocument.createElement(part.tag)
+      block.textContent=part.text
+      fragment.append(block,'\n')
+    }
+  }
+  return fragment
+}
+
+function cleanHTML(html:string,raw:boolean) {
   let input:string|DocumentFragment=html
   // For raw HTML and media, parse in an inert template before handing nodes
   // to the sanitizer. Prose can go directly through the same DOMPurify policy,
   // avoiding a second copy of the tree. Neither path attaches untrusted HTML.
-  if(markdown.includes('<') || /<(?:img|svg)\b/i.test(html)) {
+  if(raw || /<(?:img|svg)\b/i.test(html)) {
     const template=document.createElement('template')
     template.innerHTML=html
     input=template.content

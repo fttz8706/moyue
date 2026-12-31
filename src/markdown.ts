@@ -40,6 +40,45 @@ export function parseMarkdown(source:string,editLines?:number[]) {
   return header+md.renderer.render(tokens,md.options,env)
 }
 
+export type ProseBlock={tag:string,text:string}
+
+// Let markdown-it decide what is literal text, including escapes and entities.
+// Only top-level, attribute-free paragraphs and headings can be assembled
+// from text nodes. Keep every other run together for the normal HTML policy.
+export function readingParts(source:string):string | (ProseBlock|string)[] {
+  if(source.length<8192 || source.includes('<') || source.startsWith('---')) return parseMarkdown(source)
+  const env={}
+  const tokens=md.parse(source,env)
+  const full=()=>md.renderer.render(tokens,md.options,env)
+  const pieces:(ProseBlock|string)[]=[]
+  const runs:{at:number,from:number,to:number}[]=[]
+  let start=0
+  function markup(end:number) {
+    if(end===start) return
+    runs.push({at:pieces.length,from:start,to:end})
+    pieces.push('')
+  }
+  for(let i=0;i+2<tokens.length;i++) {
+    const open=tokens[i]
+    if(open.level || open.hidden || open.attrs?.length || !/^(p|h[1-6])$/.test(open.tag) || open.nesting!==1) continue
+    const inline=tokens[i+1],close=tokens[i+2]
+    if(inline.type!=='inline' || close.nesting!==-1 || close.tag!==open.tag || close.hidden) continue
+    const text=inline.children
+    if(text?.length!==1 || text[0].type!=='text' || text[0].content.includes('\r')) continue
+    markup(i)
+    // Rich documents are cheaper and simpler to sanitize in a single pass.
+    if(runs.length>4) return full()
+    pieces.push({tag:open.tag,text:text[0].content})
+    i+=2
+    start=i+1
+  }
+  if(pieces.length-runs.length<64) return full()
+  markup(tokens.length)
+  for(const {at,from,to} of runs)
+    pieces[at]=md.renderer.render(tokens.slice(from,to),md.options,env)
+  return pieces
+}
+
 // Assign the Unicode category once per code point, without keeping any
 // words or text. Allocate one small table per Unicode plane actually used.
 const classes:Uint8Array[]=[]

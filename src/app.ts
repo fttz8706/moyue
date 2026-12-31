@@ -95,7 +95,12 @@ function markUpdatesStale(stale:boolean) {
 const updates=externalUpdates({
   current:()=>file, blocked:()=>!!composer || startingEditor || find.visible() || marks.linking(),
   inspecting:review.active,
-  unavailable:()=>{markUpdatesStale(true);toast('找不到文件或无法读取',true)},
+  unavailable(){
+    markUpdatesStale(true)
+    toast('找不到文件或无法读取',true)
+    const warning=toastTimer
+    return ()=>{if(toastTimer===warning) toast('')}
+  },
   changed:()=>{markUpdatesStale(true);feedback.changed()},
   verified:()=>markUpdatesStale(false),
   replace(next) {
@@ -160,6 +165,7 @@ async function removeRecent(path?:string) {
   recent=await bridge.remove(path)
   if(!path || other===path) referenceCleared=true
   clearPlaces(path)
+  deck.forget(path)
   review.remove(path)
   home.refresh()
 }
@@ -784,14 +790,18 @@ document.addEventListener('keydown',e => {
 })
 let wheel=0,zoom=0,reset=0
 function gesture(e:WheelEvent) {
-  if(!prefs.gestures || e.currentTarget===secondary && !e.ctrlKey && !e.metaKey) return
+  if(!prefs.gestures) return
+  const pinch=e.ctrlKey || e.metaKey
+  // Ordinary vertical scrolling needs no gesture timer or layout work.
+  if(!pinch && (e.currentTarget===secondary || Math.abs(e.deltaX)<=Math.abs(e.deltaY)*2 ||
+    (e.target as Element).closest('.table-scroll,pre,.katex-block'))) return
   clearTimeout(reset)
   reset=window.setTimeout(()=>{wheel=zoom=0},230)
-  if(e.ctrlKey || e.metaKey){
+  if(pinch){
     e.preventDefault()
     zoom+=e.deltaY
     if(Math.abs(zoom)>7){beforeLayout();changeSize(zoom<0?1:-1);zoom=0}
-  } else if(Math.abs(e.deltaX)>Math.abs(e.deltaY)*2 && !(e.target as Element).closest('.table-scroll,pre,.katex-block')) {
+  } else {
     wheel+=e.deltaX
     if(Math.abs(wheel)>125){void command(wheel<0?'back':'forward');wheel=NaN}
   }
