@@ -1,5 +1,6 @@
 // Reproducible warm opens. Includes IPC, layout and two animation frames.
 // The tiny local image keeps long pages out of the two-layout cache.
+import {documentOf} from './reading-input.mjs'
 import {metric} from './reading-report.mjs'
 import {fixture} from '../tests/editor-fixture.mjs'
 import {writeFile,copyFile,readFile} from 'node:fs/promises'
@@ -15,19 +16,6 @@ const resume=profile && process.env.PROFILE_RESUME==='1'
 assert.ok(Number.isInteger(runs) && runs>0)
 const reader=await fixture('reading-bench')
 const {root}=reader
-function documentOf(size) {
-  const lines=['# 市集方案\n\n']
-  if(size>100000) lines.push('![场地](venue.webp)\n\n')
-  let bytes=Buffer.byteLength(lines.join(''))
-  for(let i=1;bytes<size;i++) {
-    const part=(i%9===1?'## 章节 '+i+'\n\n':'')+'第 '+i+' 段。'+
-      '现场分为手作、餐饮和展陈三个区域，预算包含交通、安保和雨天备用场地。'.repeat(4)+'\n\n'
-    if(bytes+Buffer.byteLength(part)>size)break
-    bytes+=Buffer.byteLength(part)
-    lines.push(part)
-  }
-  return lines.join('')+'。'.repeat(Math.floor((size-bytes)/3))+' '.repeat((size-bytes)%3)
-}
 // Optional diagnostics for a busy host. Thread time excludes time waiting
 // to run and does not include the main process, IPC or other renderer threads.
 async function cpuSampler(p) {

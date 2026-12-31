@@ -66,14 +66,15 @@ export function readingParts(source:string):string | (ProseBlock|string)[] {
     const text=inline.children
     if(text?.length!==1 || text[0].type!=='text' || text[0].content.includes('\r')) continue
     markup(i)
-    // Rich documents are cheaper and simpler to sanitize in a single pass.
-    if(runs.length>4) return full()
     pieces.push({tag:open.tag,text:text[0].content})
     i+=2
     start=i+1
   }
-  if(pieces.length-runs.length<64) return full()
   markup(tokens.length)
+  // A few islands of formatting should not force thousands of plain
+  // paragraphs through HTML serialization. Keep dense documents together.
+  const plain=pieces.length-runs.length
+  if(plain<64 || plain<runs.length*4) return full()
   for(const {at,from,to} of runs)
     pieces[at]=md.renderer.render(tokens.slice(from,to),md.options,env)
   return pieces

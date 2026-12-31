@@ -17,11 +17,14 @@ export const changes=[['intro','新增摘要'],['money','两项金额'],['delete
 export const safety=['无','有']
 export const outcome=['独立完成','提示后完成','未完成']
 export const machines={arm64:'Apple 芯片',x64:'Intel'}
+// Positions are part of the saved format. Append new checks after the old
+// ones so existing records keep their meaning and new fields start empty.
 export const checks={
   V01:['Finder 冷启动直达正文','Finder 热打开指定文档','空格预览且最近记录不变','中文组词时外部保存后提交','中文组词时外部保存后取消',
     '选文、批注草稿与输入焦点保留','横滑从脚注返回原句','横滑宽表不后退','捏合缩放后仍在原处',
     'VoiceOver 读出当前章节','VoiceOver 读出更新类型、序号和总数','VoiceOver 读出待确认原因及复制反馈',
-    '键盘切换区域并核对后返回','减弱动态效果下跳转无长动画','升级后收藏、批注、排版与草稿仍在','取消编辑后原件及修改时间不变'],
+    '键盘切换区域并核对后返回','减弱动态效果下跳转无长动画','升级后收藏、批注、排版与草稿仍在','取消编辑后原件及修改时间不变',
+    'R18 右栏保留选文与查找，确认后才载入更新','R19 原生备份、取消与冲突恢复不改原件','R20 同名文件与两栏对比，退出后保留进度'],
   R13:['本机中文语音与逐句高亮','本机英文语音与逐句高亮','选文、段落与跨句切换','暂停、继续与回到当前句','停止、切换文档与关闭窗口后静音'],
   V04:['主程序与内嵌组件 Developer ID 签名','Quick Look 扩展签名与权限','公证成功','票据装订及验证','干净环境首次打开','扩展注册及实际预览','架构、版本与校验清单']
 }
@@ -111,6 +114,28 @@ export function mergeDevice(values,text) {
   }
   return {arch,values:{...device,...values}}
 }
+// Review the three groups independently. A preview can finish V01 without
+// signing credentials, and an answered check can still be blocked or failed.
+export function deviceSummary(values) {
+  const records=Object.keys(machines).map(id=>{
+    const missing=equipment.filter(([key])=>!allowed(id+'.'+key,values[id+'.'+key])).map(([field,label])=>({key:id+'.'+field,label}))
+    const all=Object.entries(checks).flatMap(([group,items])=>
+      items.map((label,i)=>{
+        const key=id+'.'+group+i
+        return {key,group,label,state:values[key]}
+      }))
+    const passed=Object.fromEntries(Object.keys(checks).map(group=>
+      [group,all.filter(item=>item.group===group && item.state==='通过').length]))
+    return {id,missing,all,passed,done:all.filter(item=>item.state).length}
+  })
+  const mismatch=['app','digest'].some(key=>{
+    const a=values['arm64.'+key],b=values['x64.'+key]
+    return a && b && a.toLowerCase()!==b.toLowerCase()
+  })
+  const complete=records.filter(r=>!r.missing.length && r.passed.V01===checks.V01.length).length
+  return {records,mismatch,complete:mismatch?0:complete}
+}
+
 export function summarize(values) {
   const valid=(key)=>allowed(key,values[key])
   const complete=prefix=>[...schema.keys()].every(key=>!key.startsWith(prefix+'.') || valid(key))

@@ -192,7 +192,7 @@ npm test
 
 运行 `npm run trial` 可生成[离线试读手册](trials/README.md)。解压或打开生成目录中的 `index.html`，按编号取用各自的两份样稿，记录试读、版心和两种 Mac 的验收结果。构建后另用 `node scripts/width-trial.mjs` 交替测量[混排长文](examples/沿河流动图书馆.md)的换行、宽表、代码和脚注定位。
 
-单独测阅读耗时可运行 `npm run benchmark:reading`。对比两个版本时，在同一台 Mac 上运行 `node scripts/compare-reading.mjs 主分支.asar 候选.asar`，脚本会交换测试顺序并保存两轮样本。详见[测量方法](PERFORMANCE.md#在-mac-上复测)。
+单独测阅读耗时可运行 `npm run benchmark:reading`。对比两个版本时，在同一台 Mac 上运行 `node scripts/compare-reading.mjs "/基线/墨阅.app" "/候选/墨阅.app"`。也可直接指定各自的 `app.asar`。脚本先核对两份资源的摘要，内容相同会停止。之后交换测试顺序并保存两轮样本。详见[测量方法](PERFORMANCE.md#在-mac-上复测)。
 
 ```sh
 npm run package -- arm64

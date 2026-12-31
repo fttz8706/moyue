@@ -195,6 +195,33 @@ try {
     assert.equal(await p.locator(article+' p').last().textContent(),'尾声。')
     await f.hide('#changes')
   })
+  await step('scattered formatting preserves block order, link targets and the update location',async()=>{
+    const route=join(root,'换乘.md')
+    const sections=Array.from({length:10},(_,i)=>[
+      '## 站点 '+i, '**票价 '+i+' 元**',
+      ...Array.from({length:10},(_,j)=>'里程 '+i+'-'+j+'。'+'沿河堤向南，路过望江亭。'.repeat(10))
+    ].join('\n\n'))
+    const text=['[末站](#站点-9)',...sections,'- [x] 抵达'].join('\n\n')
+    await writeFile(route,text)
+    await f.open(route)
+    await expectText(article+' h2','站点 0')
+    const stops=await p.locator(article+' > h2').evaluateAll(headings=>
+      headings.map(h=>[h.textContent,h.nextElementSibling?.querySelector('strong')?.textContent]))
+    assert.deepEqual(stops,sections.map((_,i)=>['站点 '+i,'票价 '+i+' 元']))
+    assert.equal(await p.locator(article+' > section').count(),0)
+    assert.equal(await p.locator(article+' input[type=checkbox]').isDisabled(),true)
+    await f.click(article+' a')
+    await wait(()=>document.querySelector('main').scrollTop>1000)
+    const update=text.replace('票价 9 元','票价 12 元')
+    await writeFile(route,update)
+    await wait(()=>document.querySelector('main article:not([aria-hidden]) h2:last-of-type + p strong')?.textContent==='票价 12 元')
+    await expectText('#changes .change-entry','1 处更新')
+    await f.click('#changes .change-entry')
+    await expectText(article+' > p[data-change=edit] strong','票价 12 元')
+    await key('Escape')
+    await f.hide(article+' [data-change]')
+    assert.equal(await readFile(route,'utf8'),update)
+  })
   await f.stop()
   f.done()
 } finally {await f.cleanup()}

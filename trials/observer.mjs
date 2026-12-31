@@ -1,5 +1,5 @@
 import {samples} from './samples.mjs'
-import {people,tools,tasks,hazards,changes,widths,machines,equipment,checks,allowed,ruleFor,parse,encode,encodeDevice,mergeDevice,summarize} from './protocol.mjs'
+import {people,tools,tasks,hazards,changes,widths,machines,equipment,checks,allowed,ruleFor,parse,encode,encodeDevice,mergeDevice,deviceSummary,summarize} from './protocol.mjs'
 
 const $=query=>document.querySelector(query)
 const main=$('main'),notice=$('#notice')
@@ -177,6 +177,7 @@ function width() {
   }
   toggle()
 }
+const deviceTitles={V01:'系统与阅读',R13:'本机朗读',V04:'签名与公证'}
 function mac() {
   title('V01 · R13 · V04　/　实机','设备验收','每组记录对应一对设备和同一候选版本。换构建前先导出。未实测项保持空白，临时签名包不能勾选正式分发项。')
   chooser(Object.entries(machines),arch,id=>arch=id)
@@ -216,11 +217,40 @@ function mac() {
   }),button('合并设备记录',()=>file.click()),file)
   const profile=section(machines[arch]+' · 环境','应用摘要取安装包中 app.asar 的 SHA-256 前 12 位。冷、热打开从 Finder 双击计到正文可滚动。')
   group(profile,arch,equipment)
-  const titles={V01:'系统与阅读',R13:'本机朗读',V04:'签名与公证'}
   for(const [key,items] of Object.entries(checks)) {
-    const grid=box(section(key+' · '+titles[key]),'grid')
+    const card=section(key+' · '+deviceTitles[key])
+    const grid=box(card,'grid')
     items.forEach((text,i)=>field(grid,arch+'.'+key+i,text))
+    if(key==='V01') details(card,'如何用临时副本核对 R18～R20',
+      'R18　打开「设备与版心 / 分栏核对」中的主文和参考两份同名方案。两栏分别查找，在右栏选文。用「设备与版心 / 修订稿」中的同名文件只替换参考副本。检查提示出现前后的选区与查找结果，再点「载入新版」。',
+      'R19　在测试账户写一条虚构批注，导出阅读备份，再修改这条批注。先取消恢复，检查记录未变。重新选择备份，核对两种冲突选择和重启结果。备份含路径和笔记，勿随验收记录分享。',
+      'R20　从「更多」选择另一份同名方案，再直接对比两栏。核对金额和整段删除。退出后检查原阅读位置、查找结果与本轮更新记录。')
   }
+}
+function deviceDetails(parent,{id,all,done,missing}) {
+  const card=box(parent,'','details')
+  card.append(element('summary',machines[id]+'　已记录 '+done+' / '+all.length+' 项 · '+(missing.length?'待补设备资料':'设备资料已填')))
+  function pending(title,items) {
+    if(!items.length) return
+    card.append(element('h3',title+' · '+items.length+' 项'))
+    const list=box(card,'pending-fields')
+    for(const {key,group,label} of items) {
+      const text=group?group+' · '+label:label
+      const jump=button(text,()=>{
+        arch=id
+        history.pushState(null,'','#mac')
+        render()
+        const field=main.querySelector('[name="'+key+'"]')
+        field.scrollIntoView({block:'center'})
+        field.focus({preventScroll:true})
+      })
+      jump.setAttribute('aria-label',machines[id]+' · '+title+' · '+text)
+      list.append(jump)
+    }
+  }
+  pending('待补资料',missing)
+  for(const state of ['未通过','受阻',undefined]) pending(state||'未测',all.filter(item=>item.state===state))
+  if(!missing.length && all.every(item=>item.state==='通过')) card.append(element('p','全部检查已通过。'))
 }
 function overview() {
   const data=summarize(values)
@@ -233,14 +263,10 @@ function overview() {
     anchor.append(element('span',label),element('b',value),element('small',caption))
     metrics.append(anchor)
   }
-  const macRecords=Object.keys(machines).map(id=>{
-    const all=Object.keys(checks).flatMap(group=>checks[group].map((label,i)=>({group,label,state:values[id+'.'+group+i]})))
-    const valid=equipment.every(([key])=>allowed(id+'.'+key,values[id+'.'+key]))
-    return {id,all,valid,done:all.filter(item=>item.state).length}
-  })
+  const {records,mismatch,complete}=deviceSummary(values)
   metric('reading','八人试读',data.finished.length+' / 8',data.trial)
   metric('width','版心对比',data.layout[720].length+' 组','两种宽度均有记录')
-  metric('mac','设备验收',macRecords.filter(r=>r.done===r.all.length && r.valid).length+' / 2','完整记录的设备')
+  metric('mac','设备验收',mismatch?'构建不同':complete+' / 2',mismatch?'请核对应用版本与摘要':'资料齐全且 V01 全部通过的设备')
   const trial=section('独立完成情况','各项以 8 人为分母。墨阅每项至少 7 人独立完成，关键金额与整段删除不能漏报。出现风险先暂停试读。')
   table(trial,['任务','墨阅','惯用工具','墨阅主要卡点'],tasks.map(([key,label],i)=>{
     const issues=people.map(({id})=>values[id+'.M.'+key+'Issue']).filter(n=>n && n!=='无')
@@ -262,18 +288,11 @@ function overview() {
       rate(rows.filter(r=>r.return==='一次回到原句').length),median(rows.map(r=>r.comfort))]
   }))
   layout.append(element('small','记录少或结果不一致时保留 800 px。调整默认值前另行复核，不重置已有偏好。'))
-  const mac=section('设备记录','展开每个设备查看未测项、受阻项和未通过项。两种架构分开记录。')
-  for(const {id,all,done,valid} of macRecords) {
-    const notes=['未通过','受阻',undefined].map(state=>{
-      const pending=all.filter(item=>item.state===state)
-      return (state||'未测')+'　'+(pending.map(item=>item.group+' '+item.label).join('、')||'无')
-    })
-    details(mac,machines[id]+'　已记录 '+done+' / '+all.length+' 项 · '+(valid?'设备资料已填':'待补设备资料'),...notes)
-  }
-  if(['app','digest'].some(key=>{
-    const a=values['arm64.'+key],b=values['x64.'+key]
-    return a && b && a.toLowerCase()!==b.toLowerCase()
-  })) mac.append(element('p','两台设备的应用版本或资源摘要不同，请核对构建。','danger'))
+  const mac=section('设备记录','表中显示通过项数和总项数。展开设备后，选择待补资料或检查项即可跳到对应字段。')
+  if(mismatch) mac.append(element('p','两台设备的应用版本或资源摘要不同，请核对构建。','danger'))
+  table(mac,['检查组',...records.map(r=>machines[r.id])],
+    Object.entries(checks).map(([key,items])=>[key+' · '+deviceTitles[key],...records.map(r=>r.passed[key]+' / '+items.length)]))
+  for(const record of records) deviceDetails(mac,record)
   const plan=section('试读安排','每人两轮，分别使用墨阅与惯用工具。A 为春日市集，B 为秋夜放映。按行找到对应的试读副本。')
   table(plan,['编号','读者','第一轮','第二轮','已记录两轮'],people.map(({id,group,rounds})=>
     [id,group,...rounds.map(r=>tools[r.tool]+' · '+r.sample),data.finished.includes(id)?'是':'—']))

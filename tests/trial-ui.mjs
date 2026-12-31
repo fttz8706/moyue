@@ -75,7 +75,16 @@ try {
   const exportArm=()=>p.getByRole('button',{name:'仅导出Apple 芯片记录'}).click()
   await exportArm()
   await text('#notice','请填好应用版本')
-  const arm={'arm64.system':'15.4','arm64.app':'2.4.3','arm64.digest':'0123456789ab'}
+  const arm={'arm64.system':'15.4','arm64.app':'2.4.3','arm64.digest':'0123456789ab',
+    'arm64.V0116':'通过','arm64.V0117':'未通过','arm64.V0118':'受阻'}
+  await click('main details summary')
+  await text('main details p','分栏核对')
+  for(const index of [16,17,18]) {
+    const name='arm64.V01'+index
+    assert.equal(await field(name).inputValue(),'')
+    await field(name).selectOption(arm[name])
+  }
+  await shot('device')
   await field('arm64.app').fill(arm['arm64.app'])
   await field('arm64.digest').fill(arm['arm64.digest'])
   const device=p.waitForEvent('download')
@@ -103,6 +112,27 @@ try {
   await (await combined).saveAs(combinedFile)
   assert.deepEqual(parse(await readFile(combinedFile,'utf8')),{...parse(saved),...arm,...intel})
   console.log('PASS 2 single-device export and conflict-safe merge without losing trial data')
+  await go('overview')
+  for(const [group,passed] of [['V01','1 / 19'],['R13','0 / 5'],['V04','0 / 7']]) {
+    const row=p.locator('tr').filter({hasText:group+' · '})
+    assert.equal(await row.locator('td').nth(1).textContent(),passed)
+  }
+  await click('main details summary')
+  await text('main details h3','待补资料')
+  await text('main details h3','未通过 · 1 项')
+  await text('main details h3','受阻 · 1 项')
+  await shot('device-summary')
+  await p.getByRole('button',{name:/Apple 芯片 · 未通过 · V01 · R19/}).click()
+  await field('arm64.V0117').waitFor()
+  assert.equal(await p.evaluate(()=>document.activeElement.name),'arm64.V0117')
+  assert.equal(await field('arm64.V0117').inputValue(),'未通过')
+  await p.goBack()
+  await p.locator('main details summary').filter({hasText:'Intel'}).click()
+  await p.getByRole('button',{name:'Intel · 待补资料 · 系统构建号'}).click()
+  await field('x64.build').waitFor()
+  assert.equal(await p.evaluate(()=>document.activeElement.name),'x64.build')
+  assert.equal(await field('x64.V010').inputValue(),'受阻')
+  console.log('PASS 3 V01 updates, separate speech and signing totals, missing equipment and check results')
   await go('reading')
   assert.equal(await field('P01.M.budget').inputValue(),'独立完成')
   p.once('dialog',dialog=>dialog.accept())
@@ -110,7 +140,7 @@ try {
   await go('overview')
   await text('main','尚未完成八人试读')
   assert.equal(await p.locator('main td').filter({hasText:'1 / 8'}).count(),0)
-  console.log('PASS 3 local import, reject unexpected data and erase withdrawn observations')
+  console.log('PASS 4 local import, reject unexpected data and erase withdrawn observations')
   for(const width of [665,385,1440]) {
     await p.setViewportSize({width,height:width===1440?960:480})
     for(const section of ['reading','width','mac','overview']) {
@@ -121,8 +151,8 @@ try {
   }
   assert.deepEqual(external,[])
   assert.deepEqual(errors,[])
-  console.log('PASS 4 narrow and wide layouts without network traffic')
-  console.log('4 trial-ui scenarios passed')
+  console.log('PASS 5 narrow and wide layouts without network traffic')
+  console.log('5 trial-ui scenarios passed')
 } finally {
   await browser?.close()
   await rm(temp,{force:true,recursive:true})

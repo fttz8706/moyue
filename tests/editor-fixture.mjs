@@ -22,9 +22,10 @@ export async function fixture(name) {
     const args=[process.env.TEST_ASAR||'.','--user-data-dir='+profile]
     if(process.platform==='linux') args.push('--no-sandbox','--disable-gpu')
     if(path) args.push(path)
-    app=await _electron.launch({args,timeout:Math.max(timeout,60000)})
+    const startup=Math.max(timeout,60000)
+    app=await _electron.launch({args,timeout:startup})
     app.on('window',page=>page.on('pageerror',e=>errors.push(e.message)))
-    p=await app.firstWindow()
+    p=await app.firstWindow({timeout:startup})
     p.setDefaultTimeout(timeout)
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
     p.on('console',msg=>{if(msg.type()==='error') console.error(msg.text().slice(0,180))})
@@ -99,15 +100,17 @@ export async function fixture(name) {
     console.log(steps,name,'scenarios passed')
   }
   async function cleanup() {
-    if(app && !p?.isClosed()) {
+    // If startup failed, keep the launch error instead of trying to
+    // screenshot a window that was never created.
+    if(app && p && !p.isClosed()) {
       await screen(name+'-last').catch(()=>{})
       console.log('At close:',await p.evaluate(()=>[
         document.querySelector('.edit-notice')?.innerText,document.querySelector('#toast')?.innerText,
         document.querySelector('dialog[open]')?.innerText,document.querySelector('.edit-state')?.innerText
       ]).catch(()=>[]))
       await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0]?.destroy()).catch(()=>{})
-      await app.close().catch(()=>{})
     }
+    if(app) await app.close().catch(()=>{})
     await rm(dir,{recursive:true,force:true,maxRetries:3})
   }
   return {dir,profile,draft,root,errors,requests,get app(){return app},get p(){return p},

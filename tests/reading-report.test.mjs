@@ -1,6 +1,23 @@
 import {test} from 'node:test'
+import {createHash} from 'node:crypto'
+import {mkdir,mkdtemp,writeFile,realpath,rm} from 'node:fs/promises'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {comparisonInputs} from '../scripts/compare-reading.mjs'
+import {documentOf} from '../scripts/reading-input.mjs'
 import assert from 'node:assert/strict'
 import {metric,summarize,order,markdown} from '../scripts/reading-report.mjs'
+
+test('paired diagnostics and normal runs keep the original R02 sample bytes',()=>{
+  for(const [size,sha256] of [
+    [51200,'e61e3464184a4095f10e34a5aaafa4cc923c4d6d98084e7135ff44ea14004746'],
+    [1048576,'9f5a2976cbd916fdc84c80b7831f348b06f41d805640e0001ab8430d4e3e1ec3']
+  ]) {
+    const text=documentOf(size)
+    assert.equal(Buffer.byteLength(text),size)
+    assert.equal(createHash('sha256').update(text).digest('hex'),sha256)
+  }
+})
 
 // Deliberately synthetic boundaries. Real runs are kept under benchmarks/.
 const series=n=>metric(Array(30).fill(n))
@@ -43,4 +60,23 @@ test('reject incomplete, mixed, misordered, instrumented or contradictory report
     change(data,data['candidate-b'])
     assert.throws(()=>summarize(data),assert.AssertionError,String(change))
   }
+})
+
+test('compare Mac applications and extracted ASARs by content before timing',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'moyue-builds-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const app=join(dir,'当前 预览.app'),resources=join(app,'Contents','Resources')
+  const asar=join(resources,'app.asar'),other=join(dir,'基线.asar')
+  await mkdir(resources,{recursive:true})
+  await writeFile(asar,'one')
+  await writeFile(other,'two')
+  const builds=await comparisonInputs([other,app+'/'])
+  assert.deepEqual(builds.map(b=>b.asar),await Promise.all([realpath(other),realpath(asar)]))
+  assert.deepEqual(await comparisonInputs([other,asar]),builds)
+  assert.notEqual(builds[0].sha256,builds[1].sha256)
+  await assert.rejects(comparisonInputs([app,asar]),/内容相同/)
+  await writeFile(other,'one')
+  await assert.rejects(comparisonInputs([other,app]),/内容相同/)
+  await assert.rejects(comparisonInputs([dir,app]),/需要/)
+  await assert.rejects(comparisonInputs([app]),/请提供/)
 })

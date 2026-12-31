@@ -1,3 +1,55 @@
+# 第七轮混排长文与设备验收
+
+2026 年 12 月 31 日，基于 `feature/reading-first` 的 `ce558bb` 继续开发。验证环境为 Linux x86-64、Node.js 22.24.0、Electron 42.11.18、Playwright 与 Xvfb。测试用独立配置和虚构文档。[混排处理与测量方法](PERFORMANCE.md#第七轮混排长文)和[后续真机任务](TODO.md#任务索引)分别记录。
+
+## 第七轮长文回归
+
+同一份生产构建有两种封装。跨版本核对使用修改前的 `1bd7a36dcdd3` 和保留完整 `package.json` 的新测试归档 `3aea4f58fa02`。预览包内的 `00729ba75acf` 使用打包后的清单并附带许可声明。两个新归档的 `dist` 目录均逐文件核对过，253 个文件与工作区构建一致。
+
+- [跨版本核对](benchmarks/reading-first/mixed-prose/prose-upgrade.json)从修改前的 2.4.4 归档开始，先开启跨次复查并保存阅读记录，再用新构建打开同一配置。13 份样稿共 874,343 字节、2,324 个内容块。剔除折叠控件和临时图片地址的影响后，每份正文、字数、页面高度和内容块特征都一致，没有产生虚假更新。
+- 新增交错混排样稿，组合提示块、任务列表、表格、脚注、代码、公式、远程图片与实体。保留网络图片加载确认。另测十段分隔的票价信息，检查块顺序、文内跳转、只读复选框和外部换稿后的更新位置。
+- 性能脚本支持传入 `.app` 或 `.asar`。测试包含中文和空格路径、相同内容的不同文件、参数缺失和错误路径。相同资源在创建计时目录前就被拒绝。[额外的分段诊断](PERFORMANCE.md#第七轮小文档诊断)与正常测量共用样稿生成函数。按修改前的 SHA-256 核对过 50 KiB 和 1 MiB 两份样稿，字节完全一致。用例启动时首个窗口沿用启动超时，窗口尚未创建时清理流程保留原始报错。
+
+### 第七轮自动化回归
+
+本轮按 `npm test` 和 `test:editor` 列出的脚本分组运行。生产构建、类型检查和 Quick Look 脚本均通过。全量单测用 `node --import tsx --test --test-concurrency=1 tests/*.test.ts tests/*.test.mjs` 执行，123 项通过，无跳过。
+
+24 组常规 Electron 脚本通过 240 个场景。另测 `prose-upgrade`、`reading-tour` 和 `upgrade` 共 29 个场景。下表按独立场景统计，合计 **269 个 Electron 场景通过**。离线手册的浏览器场景和打包单测另计。
+
+| 归档 | `tests/` 下的脚本名和通过数 | 小计 |
+| --- | --- | ---: |
+| 测试归档 | `prose-upgrade` 13、`tabs` 4、`scale` 9、`continuity` 14、`reading-recovery` 6、`reference` 7 | 53 |
+| 预览包资源 | `long-reading` 8、`changes` 9、`retention` 6、`reader-edges` 14、`reading` 11 | 48 |
+| 预览包资源 | `backup` 7、`document-diff` 6、`accessibility` 8、`reading-tour` 10、`feedback` 8、`speech` 5、`upgrade` 6 | 50 |
+| 预览包资源 | `desktop` 25、`folders` 18、`workspace` 14、`shelf` 11 | 68 |
+| 预览包资源 | `document` 7、`editor` 13、`editor-input` 7、`editor-recovery` 16、`editor-flow` 7 | 50 |
+
+`changes` 首次使用测试归档时，第 6 个场景遇到窗口关闭，进程退出码为 143，具体原因未确定。单独用预览包资源重跑全组通过。表中只计完整的一轮，长文脚本的重复验证同样只计一次。文件对话框使用预设返回值，朗读使用模拟语音。
+
+`upgrade` 从旧预览包 `4edd56719070` 升级到本次候选。原书签日期、阅读位置和自定义排版都能恢复。进入编辑再取消不会改动原件或批注，备份保留迁移后的进度，清除最近记录时一并清除旧、新两种阅读位置。
+
+## 第七轮设备验收表
+
+`npm run trial` 每次生成独立的离线手册。V01 末尾追加 R18、R19、R20 三项。旧记录的字段顺序不变，新增项初始为空。总览显示 V01、R13、V04 各自的通过项数，设备资料齐全且 V01 全部通过才计入真机验收进度。两台设备的应用版本或摘要冲突时显示提示。可从总览跳到指定架构的缺失、未通过、受阻或未测字段。
+
+`tests/trial.test.mjs` 的 6 项单测已计入上面的 123 项。`tests/trial-ui.mjs` 另有 5 个 Chromium 场景通过。覆盖旧记录导入、空白新项、独立副本、设备冲突、定位后保留原值、撤回试读同意及 385、665、1440 px 窗口。使用本机已有的 Chrome for Testing 160.0.8195.19，离线页面没有外部网络请求。测试中填写的内容均为模拟记录。
+
+## 第七轮 Apple 芯片预览包
+
+从本轮生产构建运行 `node scripts/package.mjs --preview arm64`，未覆盖 `release/`。用 `python3 tests/package.py --directory 预览目录 --arch arm64 --compare-dist` 验证压缩包，应用内 253 个构建文件与 `dist` 完全一致。检查通过的还有 16 个 Mach-O 文件、14 个符号链接、macOS 12.0 最低版本声明、3 项 Python 打包单测及源码和包内两份 Quick Look 脚本的隔离测试。
+
+| 资源 | SHA-256 |
+| --- | --- |
+| `Moyue-2.4.4-arm64.zip`，124,639,439 字节 | `f40567d820a176ddd37995b5b6d0449183afd1b056c7b73d8017bf960d4dfe23` |
+| `app.asar` | `00729ba75acf57ca8db9b58e73d2406e369adeb91b27e7b617ae63ff1a4184f9` |
+| `Moyue-R02-V01-00729ba75acf-v2.zip`，8,131,336 字节 | `88810be8efff67f2f396521886350711fcf4a11866d74f33ed5a55815b26e990` |
+
+本次预览仅打包 Apple 芯片版本，使用临时签名。未完成 Developer ID 签名、公证、Gatekeeper 首次打开、插件注册及实机听读。真机验收请核对本次资源摘要前 12 位 `00729ba75acf`。同版本号的[旧包](#第六轮旧版记录兼容)早于 R18～R20。
+
+同一份生产构建再封装进本轮复测工具包。解压后核对 `SHA256SUMS`，在独立目录按锁文件离线安装 JavaScript 依赖，并指定本机同版本 Linux Electron。包内的 `tests/long-reading.mjs` 通过 8 个场景。工具包 v2 复用同一组用例、离线材料和资源，另包含分段脚本。从 v2 解压目录实际跑完[两轮性能对照](PERFORMANCE.md#第七轮同机对照)和[小文档诊断](PERFORMANCE.md#第七轮小文档诊断)。单独在 Mac 上运行时，先阅读包内说明，首次安装测试依赖需要联网。
+
+---
+
 # 分栏查找、阅读备份与文档对比
 
 2026 年 12 月 31 日，第六轮沿用 `feature/reading-first`，基于 `2d01a5d`。验证环境为 Ubuntu 24.04 x86-64、Node.js 22.24.0、Electron 42.11.18、Playwright 与 Xvfb。桌面脚本在临时配置中创建样稿，系统文件选择框使用预设返回值。未覆盖 Mac 真机的原生对话框、系统中文输入法及 VoiceOver。

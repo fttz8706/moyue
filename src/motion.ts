@@ -1,4 +1,4 @@
-const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+export const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const settle = 'cubic-bezier(.2,.82,.2,1)'
 export function reveal(el:Element, keyframes:Keyframe[], duration=240) {
   if (!reduced.matches) return el.animate(keyframes,{duration,easing:settle})

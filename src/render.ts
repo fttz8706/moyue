@@ -26,12 +26,29 @@ export function sanitized(markdown:string,editLines?:number[]) {
   const parts=editLines?parseMarkdown(markdown,editLines):readingParts(markdown)
   readingStep?.('markdown')
   if(typeof parts==='string') return cleanHTML(parts,markdown.includes('<'))
+  // These runs are complete top-level Markdown blocks. Group them in one
+  // inert sanitizer pass, then unwrap the sections in their original slots.
+  // A source containing raw HTML never takes this path.
+  const runs=parts.filter(part=>typeof part==='string')
+  let grouped:DocumentFragment|undefined
+  if(runs.length>1) {
+    grouped=cleanHTML('<section>'+runs.join('</section><section>')+'</section>',false)
+    if(grouped.childNodes.length!==runs.length ||
+       Array.from(grouped.childNodes).some(node=>node.nodeName!=='SECTION'))
+      return cleanHTML(parseMarkdown(markdown),false)
+  }
   // The template's owner document is inert, even for sanitized images whose
   // sources have not yet been replaced by local blobs or consent buttons.
   const fragment=document.createElement('template').content
   for(const part of parts) {
-    if(typeof part==='string') fragment.append(cleanHTML(part,false))
-    else {
+    if(typeof part==='string') {
+      if(!grouped) fragment.append(cleanHTML(part,false))
+      else {
+        const section=grouped.firstChild!
+        while(section.firstChild) fragment.append(section.firstChild)
+        section.remove()
+      }
+    } else {
       const block=fragment.ownerDocument.createElement(part.tag)
       block.textContent=part.text
       fragment.append(block,'\n')

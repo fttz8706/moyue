@@ -1,6 +1,6 @@
 import {relocated} from '../native/paths'
 import { $,el,control,nameOf,read,contextMenu } from './ui'
-import { reveal } from './motion'
+import { reduced,reveal } from './motion'
 import { prefs } from './appearance'
 import { icon,type Icon } from './icons'
 import type {Hit} from '../native/shared'
@@ -123,11 +123,15 @@ export function library(actions:{
     filename.ariaLabel=folder?folder+' / '+nameOf(current):null
     const active=bar.querySelector<HTMLElement>('[aria-current]')
     if(active && !bar.hidden) {
-      active.scrollIntoView({block:'nearest',inline:'nearest'})
       const line=el('i')
       active.append(line)
-      const rect=active.getBoundingClientRect()
-      if(old?.width) reveal(line,[{translate:old.x-rect.x+'px',scale:old.width/rect.width+' 1'},{translate:'none',scale:'1'}],320)
+      // Apply the tab and its underline in the same layout pass. The
+      // animation is the only consumer of the old and new rectangles.
+      active.scrollIntoView({block:'nearest',inline:'nearest'})
+      if(old?.width) {
+        const rect=active.getBoundingClientRect()
+        if(rect.width) reveal(line,[{translate:old.x-rect.x+'px',scale:old.width/rect.width+' 1'},{translate:'none',scale:'1'}],320)
+      }
     }
   }
   // A split, sidebar, or window resize can push the active filename outside
@@ -190,7 +194,7 @@ export function library(actions:{
   }
   function paint() {
     popup.dismiss()
-    const old=bar.querySelector('.tab[aria-current]')?.getBoundingClientRect()
+    const old=reduced.matches?undefined:bar.querySelector('.tab[aria-current]')?.getBoundingClientRect()
     const pair=actions.reference()
     bar.hidden=tabs.length<2 && !pair
     bar.replaceChildren()
@@ -254,7 +258,7 @@ export function library(actions:{
     if(active && bar.childElementCount===tabs.length) {
       if(active.hasAttribute('aria-current')) return
       const previous=bar.querySelector<HTMLElement>('[aria-current]')
-      const old=previous?.getBoundingClientRect()
+      const old=reduced.matches?undefined:previous?.getBoundingClientRect()
       previous?.removeAttribute('aria-current')
       previous?.querySelector('i')?.remove()
       active.setAttribute('aria-current','page')

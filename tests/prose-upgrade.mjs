@@ -11,7 +11,13 @@ const f=await fixture('prose-upgrade')
 const {root,wait,step,launch,stop,shortcut,open}=f
 const digest=b=>createHash('sha256').update(b).digest('hex')
 const paragraphs=Array.from({length:130},(_,n)=>'第 '+n+' 段。'+('过桥之后，沿着河岸向东走，经过钟楼和墙上的画。'.repeat(4+(n%4)))).join('\n\n')
+const sparse=[
+  '> [!TIP]\n> 带上水壶。','- [x] 已到达\n- [ ] 待确认','[出发](#终点) 以及 **集合**',
+  '|日期|预算|\n|---|---:|\n|周末|2,000|','请见[^1]','~~~js\nconst path = "A & B"\n~~~',
+  '距离 $x^2+y^2$','![远景](https://example.invalid/landscape.webp)'
+].flatMap((part,i)=>[part,paragraphs.slice(0,2300),'路段 '+i+' &lt;div&gt;'])
 const samples=[
+  ['交错混排',[...sparse,'## 终点','[^1]: 步行路线。'].join('\n\n')],
   ['纯文字','# 写给读者 🙂\n\n'+paragraphs+'\n\n## 终章\n\n落款。'],
   ['实体与转义',['# &amp; &#x1f680;', '邮箱以外的内容 &lt;em&gt;标签&lt;/em&gt; \\*星号\\* &#39; &nbsp; &quot; &#13; &#10;。',paragraphs,'a & b “c” &nbsp;小路。'].join('\n\n')],
   ['分级标题',['车站\n====','桥头\n----',paragraphs,'# 界碑 #',paragraphs,'# 界碑','## 尾声','北门\n------'].join('\r\n\r\n')],

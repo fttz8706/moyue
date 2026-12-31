@@ -1,0 +1,361 @@
+{
+  "meta": {
+    "utc": "2026-12-31T18:07:34.730Z",
+    "platform": [
+      "linux",
+      "6.8.0-155-generic",
+      "x64",
+      2
+    ],
+    "build": "00729ba75acf57ca8db9b58e73d2406e369adeb91b27e7b617ae63ff1a4184f9",
+    "load": [
+      15.04,
+      15.01
+    ],
+    "file": "e61e3464184a4095f10e34a5aaafa4cc923c4d6d98084e7135ff44ea14004746",
+    "refreshDelay": 800,
+    "statInterval": 350,
+    "runs": 30,
+    "warmupOpens": 3,
+    "browser": {
+      "window": [
+        1220,
+        860
+      ],
+      "scale": 1,
+      "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) 墨阅/2.4.4 Chrome/148.0.7778.280 Electron/42.11.18 Safari/537.36"
+    }
+  },
+  "rows": [
+    {
+      "n": 1,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 299,
+      "quiet": 801,
+      "readAndDraw": 400,
+      "visibility": 4,
+      "driver": 8,
+      "total": 1512
+    },
+    {
+      "n": 2,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 281,
+      "quiet": 800,
+      "readAndDraw": 312,
+      "visibility": 5,
+      "driver": 6,
+      "total": 1404
+    },
+    {
+      "n": 3,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 107,
+      "quiet": 800,
+      "readAndDraw": 284,
+      "visibility": 2,
+      "driver": 4,
+      "total": 1197
+    },
+    {
+      "n": 4,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 188,
+      "quiet": 803,
+      "readAndDraw": 299,
+      "visibility": 3,
+      "driver": 4,
+      "total": 1297
+    },
+    {
+      "n": 5,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 177,
+      "quiet": 809,
+      "readAndDraw": 114,
+      "visibility": 188,
+      "driver": 4,
+      "total": 1292
+    },
+    {
+      "n": 6,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 393,
+      "quiet": 801,
+      "readAndDraw": 204,
+      "visibility": 1,
+      "driver": 200,
+      "total": 1599
+    },
+    {
+      "n": 7,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 115,
+      "quiet": 800,
+      "readAndDraw": 291,
+      "visibility": 2,
+      "driver": 195,
+      "total": 1403
+    },
+    {
+      "n": 8,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 394,
+      "quiet": 807,
+      "readAndDraw": 103,
+      "visibility": 195,
+      "driver": 99,
+      "total": 1598
+    },
+    {
+      "n": 9,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 292,
+      "quiet": 804,
+      "readAndDraw": 205,
+      "visibility": 2,
+      "driver": 88,
+      "total": 1391
+    },
+    {
+      "n": 10,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 187,
+      "quiet": 807,
+      "readAndDraw": 198,
+      "visibility": 2,
+      "driver": 5,
+      "total": 1199
+    },
+    {
+      "n": 11,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 288,
+      "quiet": 800,
+      "readAndDraw": 298,
+      "visibility": 2,
+      "driver": 219,
+      "total": 1607
+    },
+    {
+      "n": 12,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 310,
+      "quiet": 800,
+      "readAndDraw": 414,
+      "visibility": 284,
+      "driver": 109,
+      "total": 1917
+    },
+    {
+      "n": 13,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 201,
+      "quiet": 1001,
+      "readAndDraw": 809,
+      "visibility": 6,
+      "driver": 290,
+      "total": 2307
+    },
+    {
+      "n": 14,
+      "scheduledTimers": 2,
+      "firedTimers": 1,
+      "detect": 200,
+      "quiet": 892,
+      "readAndDraw": 116,
+      "visibility": 2,
+      "driver": 193,
+      "total": 1403
+    },
+    {
+      "n": 15,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 1,
+      "quiet": 802,
+      "readAndDraw": 310,
+      "visibility": 2,
+      "driver": 95,
+      "total": 1210
+    },
+    {
+      "n": 16,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 195,
+      "quiet": 802,
+      "readAndDraw": 204,
+      "visibility": 1,
+      "driver": 109,
+      "total": 1311
+    },
+    {
+      "n": 17,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 389,
+      "quiet": 807,
+      "readAndDraw": 303,
+      "visibility": 96,
+      "driver": 104,
+      "total": 1699
+    },
+    {
+      "n": 18,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 100,
+      "quiet": 880,
+      "readAndDraw": 101,
+      "visibility": 2,
+      "driver": 294,
+      "total": 1377
+    },
+    {
+      "n": 19,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 290,
+      "quiet": 801,
+      "readAndDraw": 289,
+      "visibility": 2,
+      "driver": 109,
+      "total": 1491
+    },
+    {
+      "n": 20,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 200,
+      "quiet": 801,
+      "readAndDraw": 120,
+      "visibility": 78,
+      "driver": 617,
+      "total": 1816
+    },
+    {
+      "n": 21,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 288,
+      "quiet": 800,
+      "readAndDraw": 307,
+      "visibility": 6,
+      "driver": 6,
+      "total": 1407
+    },
+    {
+      "n": 22,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 87,
+      "quiet": 811,
+      "readAndDraw": 203,
+      "visibility": 3,
+      "driver": 4,
+      "total": 1108
+    },
+    {
+      "n": 23,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 390,
+      "quiet": 813,
+      "readAndDraw": 397,
+      "visibility": 2,
+      "driver": 94,
+      "total": 1696
+    },
+    {
+      "n": 24,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 302,
+      "quiet": 802,
+      "readAndDraw": 290,
+      "visibility": 2,
+      "driver": 8,
+      "total": 1404
+    },
+    {
+      "n": 25,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 10,
+      "quiet": 800,
+      "readAndDraw": 211,
+      "visibility": 198,
+      "driver": 100,
+      "total": 1319
+    },
+    {
+      "n": 26,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 1,
+      "quiet": 895,
+      "readAndDraw": 119,
+      "visibility": 2,
+      "driver": 89,
+      "total": 1106
+    },
+    {
+      "n": 27,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 312,
+      "quiet": 806,
+      "readAndDraw": 495,
+      "visibility": 81,
+      "driver": 305,
+      "total": 1999
+    },
+    {
+      "n": 28,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 4,
+      "quiet": 889,
+      "readAndDraw": 505,
+      "visibility": 5,
+      "driver": 213,
+      "total": 1616
+    },
+    {
+      "n": 29,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 193,
+      "quiet": 890,
+      "readAndDraw": 400,
+      "visibility": 5,
+      "driver": 9,
+      "total": 1497
+    },
+    {
+      "n": 30,
+      "scheduledTimers": 1,
+      "firedTimers": 1,
+      "detect": 283,
+      "quiet": 800,
+      "readAndDraw": 405,
+      "visibility": 2,
+      "driver": 90,
+      "total": 1580
+    }
+  ]
+}

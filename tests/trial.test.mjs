@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {changes,encode,encodeDevice,mergeDevice,hazards,outcome,parse,people,summarize,tasks} from '../trials/protocol.mjs'
+import {changes,checks,deviceSummary,encode,encodeDevice,mergeDevice,hazards,outcome,parse,people,summarize,tasks} from '../trials/protocol.mjs'
 import {samples} from '../trials/samples.mjs'
 import {prepareTrial} from '../scripts/prepare-trial.mjs'
 
@@ -95,12 +95,46 @@ test('device transfers isolate observations and never overwrite a different buil
   for(const conflict of [{'x64.app':'2.4.2'},{'x64.digest':'000000000000'},{'arm64.V010':'通过'}])
     assert.equal(mergeDevice({...before,...conflict},text),null)
 })
+test('older V01 records leave the three new checks blank, separate from speech and signing',()=>{
+  const old={'arm64.system':'15.4','arm64.build':'24E263','arm64.app':'2.4.4','arm64.digest':'abc123456789',
+    'arm64.ime':'系统拼音','arm64.profile':'两者均测','arm64.motion':'两者均测','arm64.cold':'500','arm64.hot':'100'}
+  for(let i=0;i<16;i++) old['arm64.V01'+i]='通过'
+  const values=parse(JSON.stringify({version:1,values:old}))
+  const first=deviceSummary(values)
+  assert.equal(first.complete,0)
+  assert.deepEqual(first.records[0].passed,{V01:16,R13:0,V04:0})
+  assert.equal(first.records[0].done,16)
+  assert.equal(first.records[0].all[15].label,'取消编辑后原件及修改时间不变')
+  assert.deepEqual(checks.V01.slice(16).map(name=>name.slice(0,3)),['R18','R19','R20'])
+  const entries={'arm64.V0116':'通过','arm64.V0117':'未通过','arm64.V0118':'受阻'}
+  const mixed=mergeDevice(values,encodeDevice({...values,...entries},'arm64')).values
+  assert.equal(deviceSummary(mixed).complete,0)
+  assert.equal(deviceSummary(mixed).records[0].done,19)
+  const done={...mixed,'arm64.V0117':'通过','arm64.V0118':'通过'}
+  assert.equal(deviceSummary(done).complete,1)
+  assert.equal(deviceSummary({...done,'arm64.hot':''}).complete,0)
+  assert.equal(deviceSummary({...done,'x64.digest':'ABC123456789'}).mismatch,false)
+  const mismatch=deviceSummary({...done,'x64.digest':'123456abcdef'})
+  assert.equal(mismatch.mismatch,true)
+  assert.equal(mismatch.complete,0)
+  const other=Object.fromEntries(Object.entries(done).map(([key,v])=>[key.replace('arm64.','x64.'),v]))
+  assert.equal(deviceSummary({...done,...other,'x64.R130':'受阻','arm64.V040':'未通过'}).complete,2)
+})
 test('each participant receives a fresh working copy, separate from the host and next run',async()=>{
   const parent=await mkdtemp(join(tmpdir(),'moyue-test-kit-'))
   try {
     const first=await prepareTrial(parent)
     const next=await prepareTrial(parent)
     assert.notEqual(first,next)
+    const name=samples.A.file
+    const ref=join('设备与版心','分栏核对','参考',name)
+    const original=await readFile(join(first,'设备与版心','初稿',name),'utf8')
+    assert.equal(await readFile(join(first,ref),'utf8'),original)
+    await writeFile(join(first,ref),'模拟右栏换稿')
+    assert.equal(await readFile(join(first,'设备与版心','分栏核对','主文',name),'utf8'),original)
+    assert.equal(await readFile(join(first,'设备与版心','初稿',name),'utf8'),original)
+    assert.equal(await readFile(join(first,'主持人','初稿',name),'utf8'),original)
+    assert.equal(await readFile(join(next,ref),'utf8'),original)
     for(const {id,rounds} of people) for(const [i,{sample}] of rounds.entries()) {
       const {file,budget,intro}=samples[sample]
       const path=join('试读',id,String(i+1),file)

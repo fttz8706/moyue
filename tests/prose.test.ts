@@ -34,8 +34,21 @@ test('media, links, lists, code, math, tables and notes stay in HTML runs for th
   for(const needle of ['<img','<a ','<ul','<pre','<table','katex','footnote']) assert.ok(html.includes(needle),needle)
 })
 
-test('short documents, raw HTML, metadata and many rich runs keep a single HTML pass',()=>{
-  const rich=Array.from({length:12},()=>paragraphs+'\n\n**强调**').join('\n\n')
+test('sparse formatting keeps literal blocks between many independent HTML runs',()=>{
+  const together=[
+    '**强调**','[路线](#说明)','- [x] 准备\n- [ ] 出发','> 提醒',
+    '|甲|乙|\n|--|--|\n|1|2|','`行内代码`','![图](local.png)','结论[^1]','[^1]: 说明'
+  ]
+  const text=together.join('\n\n'+paragraphs+'\n\n')
+  for(const source of [text,text.replaceAll('\n','\r\n')]) {
+    const parts=check(source)
+    assert.equal(parts.filter(b=>typeof b!=='string').length,120*(together.length-1))
+    assert.ok(parts.filter(b=>typeof b==='string').length>5)
+  }
+})
+
+test('short documents, raw HTML, metadata and dense formatting keep a single HTML pass',()=>{
+  const rich=Array.from({length:80},(_,i)=>'第 '+i+' 段。'+'河边的路灯。'.repeat(20)+'\n\n**强调**').join('\n\n')
   for(const source of ['# 标题','<div>原文</div>\n\n'+paragraphs,'---\ntitle: 文档\n---\n'+paragraphs,rich])
     assert.equal(readingParts(source),parseMarkdown(source))
 })

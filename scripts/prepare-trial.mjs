@@ -41,6 +41,10 @@ export async function prepareTrial(parent=resolve('test-results')) {
   for(const file of ['index.html','style.css']) await copy('trials/'+file,file)
   for(const file of ['mark.svg','mountains.webp']) await copy('src/'+file,file)
   for(const file of ['沿河流动图书馆.md','试读说明.md']) await copy('examples/'+file,'设备与版心',file)
+  // V01 replaces only the right-hand copy. Keep the host and participant
+  // materials independent so a device check cannot change a reader's task.
+  for(const side of ['主文','参考'])
+    await copy(join('examples','初稿',samples.A.file),'设备与版心','分栏核对',side,samples.A.file)
   await mkdir(join(dir,'任务卡'))
   for(const [id,sample] of Object.entries(samples)) {
     const {file}=sample
