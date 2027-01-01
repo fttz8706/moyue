@@ -49,3 +49,42 @@ test('an obsolete check cannot change a reopened tab or unsubscribe the new watc
   await gone.promise
   assert.deepEqual(new Set(events),new Set(['current']))
 })
+
+test('directory hints and polling coalesce the same atomic save for independent panes',{timeout:20000},async t=>{
+  const {path,replace,clear}=await fixture()
+  const {version}=await readSnapshot(path)
+  let left=0,right=0
+  const a=watchDocument(path,()=>left++,version)
+  const b=watchDocument(path,()=>right++,version)
+  t.after(async()=>{a();b();await clear()})
+  await Promise.all([a.check(),b.check()])
+  assert.deepEqual([left,right],[0,0])
+  await replace('第二版')
+  await Promise.all([a.check(),a.check(),b.check()])
+  // Let the polling watcher see the same version after the directory hint.
+  await new Promise(resolve=>setTimeout(resolve,800))
+  assert.deepEqual([left,right],[1,1])
+  a()
+  await replace('第三版')
+  await Promise.all([a.check(),b.check()])
+  assert.deepEqual([left,right],[1,2])
+  await rm(path)
+  await Promise.all([b.check(),b.check()])
+  assert.equal(right,3)
+  await replace('恢复了')
+  await b.check()
+  assert.equal(right,4)
+})
+
+test('a save is still detected when no directory hint arrives',{timeout:25000},async t=>{
+  const {path,replace,clear}=await fixture()
+  const {version}=await readSnapshot(path)
+  const noticed=Promise.withResolvers<void>()
+  const stop=watchDocument(path,()=>noticed.resolve(),version)
+  const timeout=setTimeout(()=>noticed.reject(new Error('Polling did not report the change')),20000)
+  t.after(async()=>{clearTimeout(timeout);stop();await clear()})
+  await stop.check()
+  await replace('静默替换')
+  await noticed.promise
+  assert.equal((await readSnapshot(path)).file.text,'静默替换')
+})

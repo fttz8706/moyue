@@ -1,6 +1,6 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { lstat, readdir, realpath } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { isDocument } from './files'
 
 // Observe only named documents and directories, never stat an entire tree.
@@ -22,7 +22,8 @@ type Group={
 
 export class RenameTracker {
   private groups=new Map<string,Group>()
-  constructor(private renamed:(from:string,to:string)=>void) {}
+  constructor(private renamed:(from:string,to:string)=>void,
+    private recheck?:(path:string)=>void) {}
 
   track(paths:Set<string>) {
     for(const [parent,group] of this.groups) {
@@ -96,7 +97,12 @@ export class RenameTracker {
       const actual=await realpath(from).catch(()=>null)
       if(actual===from) {
         // Atomic saves replace the inode at the same path.
-        if(group.entries.get(from)===before) group.entries.set(from,Promise.resolve(current))
+        if(group.entries.get(from)===before) {
+          group.entries.set(from,Promise.resolve(current))
+          // Only hint a named entry still at its original path. A move is
+          // handled below, and an unrelated sibling must not reload a page.
+          if(names.has(basename(from))) this.recheck?.(from)
+        }
         continue
       }
       if(!original || group.entries.get(from)!==before) continue

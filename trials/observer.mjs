@@ -1,5 +1,6 @@
+import {median,widthStats,trialReport,reportMarkdown} from './report.mjs'
 import {samples} from './samples.mjs'
-import {people,tools,tasks,hazards,changes,widths,machines,equipment,checks,allowed,ruleFor,parse,encode,encodeDevice,mergeDevice,deviceSummary,summarize} from './protocol.mjs'
+import {people,tools,tasks,hazards,changes,widths,machines,equipment,checks,allowed,ruleFor,parse,encode,encodeDevice,mergeDevice,deviceSummary,summarize,incompletePairs} from './protocol.mjs'
 
 const $=query=>document.querySelector(query)
 const main=$('main'),notice=$('#notice')
@@ -48,13 +49,22 @@ function details(parent,title,...lines) {
   const detail=box(parent,'','details')
   detail.append(element('summary',title),...lines.map(text=>element('p',text)))
 }
+const unsaved='有未导出的记录，请在关闭前保存。'
 function changed() {
   dirty=true
-  notice.textContent='有未导出的记录，请在关闭前保存。'
+  notice.textContent=unsaved
   warn()
 }
 function warn() {
   const {incidents,misses}=summarize(values)
+  // Never display the names of individual records alongside the report.
+  if(location.hash==='#report') {
+    $('#warning').textContent=[
+      incidents.length?'暂停试读。请先排查风险，核对原件、输入和复制内容。':'',
+      misses.length?'已记录关键漏报，请核对金额和整段删除。':''
+    ].join(' ').trim()
+    return
+  }
   $('#warning').textContent=[incidents.length?'暂停试读，先排查'+incidents.map(([id,tool,issue])=>id+' '+tools[tool]+' '+issue).join('、')+'。':'',
     misses.length?'关键漏报　'+misses.map(([id,tool,issue])=>id+' '+tools[tool]+' '+issue).join('、'):''].join(' ')
     .trim()
@@ -201,7 +211,7 @@ function mac() {
       values=result.values
       render()
       changed()
-      notice.textContent='已合并'+machines[arch]+'记录。关闭前请导出完整记录。'
+      if(location.hash==='#mac') notice.textContent='已合并'+machines[arch]+'记录。关闭前请导出完整记录。'
     } catch {
       notice.textContent='请选择单台设备导出的 JSON。当前内容已保留。'
     }
@@ -227,6 +237,20 @@ function mac() {
       'R20　从「更多」选择另一份同名方案，再直接对比两栏。核对金额和整段删除。退出后检查原阅读位置、查找结果与本轮更新记录。')
   }
 }
+function visitField(key,replace=false) {
+  const [id,group]=key.split('.')
+  const device=Object.hasOwn(machines,id)
+  if(device) arch=id
+  else person=people.find(p=>p.id===id)
+  const page=device?'mac':group==='720'||group==='800'?'width':'reading'
+  if(replace) history.replaceState(null,'','#'+page)
+  else history.pushState(null,'','#'+page)
+  render()
+  const field=main.querySelector('[name="'+key+'"]')
+  if(values[key] && !allowed(key,values[key])) field.setAttribute('aria-invalid','true')
+  field.scrollIntoView({block:'center'})
+  field.focus({preventScroll:true})
+}
 function deviceDetails(parent,{id,all,done,missing}) {
   const card=box(parent,'','details')
   card.append(element('summary',machines[id]+'　已记录 '+done+' / '+all.length+' 项 · '+(missing.length?'待补设备资料':'设备资料已填')))
@@ -236,14 +260,7 @@ function deviceDetails(parent,{id,all,done,missing}) {
     const list=box(card,'pending-fields')
     for(const {key,group,label} of items) {
       const text=group?group+' · '+label:label
-      const jump=button(text,()=>{
-        arch=id
-        history.pushState(null,'','#mac')
-        render()
-        const field=main.querySelector('[name="'+key+'"]')
-        field.scrollIntoView({block:'center'})
-        field.focus({preventScroll:true})
-      })
+      const jump=button(text,()=>visitField(key))
       jump.setAttribute('aria-label',machines[id]+' · '+title+' · '+text)
       list.append(jump)
     }
@@ -267,26 +284,27 @@ function overview() {
   metric('reading','八人试读',data.finished.length+' / 8',data.trial)
   metric('width','版心对比',data.layout[720].length+' 组','两种宽度均有记录')
   metric('mac','设备验收',mismatch?'构建不同':complete+' / 2',mismatch?'请核对应用版本与摘要':'资料齐全且 V01 全部通过的设备')
-  const trial=section('独立完成情况','各项以 8 人为分母。墨阅每项至少 7 人独立完成，关键金额与整段删除不能漏报。出现风险先暂停试读。')
+  const pending=incompletePairs(values)
+  if(pending.length) {
+    const card=section('继续记录','选择一组，回到第一个未填或格式有误的字段。试读和版心分别统计。')
+    const list=box(card,'pending-fields')
+    for(const {id,page,group,key,count} of pending) {
+      const name=page==='reading'?tools[group]:group+' px'
+      list.append(button(id+' · '+name+' · 待补 '+count+' 项',()=>visitField(key)))
+    }
+  }
+  const trial=section('独立完成情况','本表随录入更新，包含未完成两轮的记录，各项以 8 人为分母。墨阅每项至少 7 人独立完成，关键金额与整段删除不能漏报。出现风险先暂停试读。')
+  trial.append(link('预览试读与版心汇总，下载 Markdown →','#report'))
   table(trial,['任务','墨阅','惯用工具','墨阅主要卡点'],tasks.map(([key,label],i)=>{
     const issues=people.map(({id})=>values[id+'.M.'+key+'Issue']).filter(n=>n && n!=='无')
     return [label,data.counts.M[i]+' / 8',data.counts.F[i]+' / 8',[...new Set(issues)].join('、')||'—']
   }))
-  function median(list) {
-    if(!list.length) return '—'
-    const sorted=list.map(Number).sort((a,b)=>a-b)
-    return String(+((sorted[Math.floor((list.length-1)/2)]+sorted[Math.floor(list.length/2)])/2).toFixed(2))
-  }
-  trial.append(element('small','完整记录中，找齐三处改动的用时中位数和累计误判处数'))
+  trial.append(element('small','按各工具已填完整的轮次统计。用时只计找齐三处者，误判计入所有完整轮次。'))
   table(trial,['工具','找齐人数','用时中位数（秒）','累计误判'],Object.entries(tools).map(([id,name])=>
     [name,data.times[id].length,median(data.times[id]),data.times[id].length||data.errors[id]?data.errors[id]:'—']))
   const layout=section('版心对照','仅纳入同一编号两种宽度都已填写的记录。查数时间只统计答对的记录，舒适度按 1 至 5 分。')
-  table(layout,['宽度','查对数字','查数中位数（秒）','换行顺畅','一次返回','舒适度中位数'],[720,800].map(w=>{
-    const rows=data.layout[w],correct=rows.filter(r=>Number(r.answer)===17)
-    const rate=n=>rows.length?n+' / '+rows.length:'—'
-    return [w+' px',rate(correct.length),median(correct.map(r=>r.time)),rate(rows.filter(r=>r.wrap==='顺畅').length),
-      rate(rows.filter(r=>r.return==='一次回到原句').length),median(rows.map(r=>r.comfort))]
-  }))
+  table(layout,['宽度','查对数字','查数中位数（秒）','换行顺畅','一次返回','舒适度中位数'],
+    [720,800].map(w=>[w+' px',...widthStats(data.layout[w])]))
   layout.append(element('small','记录少或结果不一致时保留 800 px。调整默认值前另行复核，不重置已有偏好。'))
   const mac=section('设备记录','表中显示通过项数和总项数。展开设备后，选择待补资料或检查项即可跳到对应字段。')
   if(mismatch) mac.append(element('p','两台设备的应用版本或资源摘要不同，请核对构建。','danger'))
@@ -298,7 +316,28 @@ function overview() {
     [id,group,...rounds.map(r=>tools[r.tool]+' · '+r.sample),data.finished.includes(id)?'是':'—']))
   plan.append(link('打开准备说明','先读我.md'))
 }
-const pages={overview,reading,width,mac}
+function report() {
+  // Do not carry the last device name into a shared preview.
+  notice.textContent=dirty?unsaved:''
+  const data=trialReport(values)
+  title('V03 · V02　/　预览',data.title,'只汇总已同意的记录。下载内容与下方表格一致，不含读者编号、分组、设备或逐条答案。人数少时请谨慎分享。')
+  const actions=box(main,'actions')
+  const save=button('下载 Markdown 汇总',()=>{
+    download(reportMarkdown(data),data.title,'md')
+    notice.textContent='已请求下载汇总。如需继续录入，请另用页首「导出记录」保留完整 JSON。'
+  })
+  save.className='primary'
+  save.disabled=!!data.invalid || !data.available
+  actions.append(save)
+  if(data.invalid) actions.append(button('修正记录格式',()=>visitField(data.invalid)))
+  else if(!data.available) actions.append(element('small','完成任一组试读或版心对比后可下载。风险和关键漏报可随时导出。'))
+  else actions.append(link('返回总览继续记录','#overview'))
+  for(const {title:heading,note,heads,rows} of data.sections) {
+    const card=section(heading,note)
+    if(rows.length) table(card,heads,rows)
+  }
+}
+const pages={overview,reading,width,mac,report}
 function render() {
   const page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'overview'
   for(const anchor of document.querySelectorAll('nav a')) {
@@ -324,17 +363,7 @@ $('#save').onclick=()=>{
   let text
   try {text=encode(values)} catch {
     const key=Object.keys(values).find(k=>!allowed(k,values[k]))
-    if(key) {
-      const [id,group]=key.split('.')
-      if(Object.hasOwn(machines,id)) arch=id
-      else person=people.find(p=>p.id===id)
-      const page=id===arch?'mac':group==='720'||group==='800'?'width':'reading'
-      history.replaceState(null,'','#'+page)
-      render()
-      const el=main.querySelector('[name="'+key+'"]')
-      el.setAttribute('aria-invalid','true')
-      el.focus()
-    }
+    if(key) visitField(key,true)
     notice.textContent='有记录格式不正确，请修正后再导出。'
     return
   }
@@ -342,10 +371,10 @@ $('#save').onclick=()=>{
   dirty=false
   notice.textContent='已请求下载匿名记录。关闭前请确认文件已保存。'
 }
-function download(text,name) {
-  const url=URL.createObjectURL(new Blob([text],{type:'application/json'}))
+function download(text,name,format='json') {
+  const url=URL.createObjectURL(new Blob([text],{type:format==='md'?'text/markdown;charset=utf-8':'application/json'}))
   const anchor=link('',url)
-  anchor.download=name+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'
+  anchor.download=name+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+format
   document.body.append(anchor)
   anchor.click()
   anchor.remove()

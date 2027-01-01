@@ -5,7 +5,8 @@ import {tmpdir} from 'node:os'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright-core'
 import {prepareTrial} from '../scripts/prepare-trial.mjs'
-import {encodeDevice,parse} from '../trials/protocol.mjs'
+import {reportMarkdown,trialReport} from '../trials/report.mjs'
+import {encode,encodeDevice,parse} from '../trials/protocol.mjs'
 
 const temp=await mkdtemp(join(tmpdir(),'moyue-observer-'))
 const timeout=Number(process.env.MOYUE_TEST_TIMEOUT)||45000
@@ -101,7 +102,12 @@ try {
   await merge({...intel,'x64.app':'2.4.0'})
   await text('#notice','未合并')
   await merge(intel)
-  await text('#notice','已合并')
+  await text('#notice','已合并Intel记录')
+  await go('report')
+  await text('main h1','墨阅试读汇总')
+  assert.doesNotMatch(await p.locator('body').innerText(),/P0\d|0123456789ab|Intel|Apple 芯片/)
+  await text('#notice','有未导出的记录')
+  await go('mac')
   assert.equal(await field('x64.V010').inputValue(),'受阻')
   await merge({...intel,'x64.V010':'通过'})
   await text('#notice','未合并')
@@ -141,9 +147,93 @@ try {
   await text('main','尚未完成八人试读')
   assert.equal(await p.locator('main td').filter({hasText:'1 / 8'}).count(),0)
   console.log('PASS 4 local import, reject unexpected data and erase withdrawn observations')
+  await go('report')
+  const summary=p.getByRole('button',{name:'下载 Markdown 汇总'})
+  assert.ok(await summary.isDisabled())
+  await go('width')
+  await field('P01.consent').check()
+  const widths={}
+  for(const w of [800,720]) {
+    const prefix='P01.'+w+'.'
+    for(const [name,val] of Object.entries({wrap:'顺畅',return:'一次回到原句',comfort:'4'})) {
+      await field(prefix+name).selectOption(val)
+      widths[prefix+name]=val
+    }
+    await field(prefix+'answer').fill('17')
+    if(w===800) await field(prefix+'time').fill('20')
+    widths[prefix+'answer']='17'
+    widths[prefix+'time']=w===800?'20':'18'
+  }
+  await go('overview')
+  await p.getByRole('button',{name:'P01 · 720 px · 待补 1 项'}).click()
+  assert.equal(await p.evaluate(()=>document.activeElement.name),'P01.720.time')
+  assert.equal(await field('P01.800.time').inputValue(),'20')
+  await field('P01.720.time').fill('0')
+  await go('report')
+  assert.ok(await summary.isDisabled())
+  await p.getByRole('button',{name:'修正记录格式'}).click()
+  assert.equal(await p.evaluate(()=>document.activeElement.name),'P01.720.time')
+  assert.equal(await field('P01.720.time').getAttribute('aria-invalid'),'true')
+  await field('P01.720.time').fill('18')
+  await go('report')
+  await text('main','1 人第二次更快')
+  const downloadReport=async()=>{
+    const downloading=p.waitForEvent('download')
+    await summary.click()
+    const result=await downloading
+    assert.match(result.suggestedFilename(),/^墨阅试读汇总-.*\.md$/)
+    const reportFile=join(temp,result.suggestedFilename())
+    await result.saveAs(reportFile)
+    return readFile(reportFile,'utf8')
+  }
+  const paired=await downloadReport()
+  assert.ok(paired.includes('| 720 px | 1 / 1 | 18 | 1 / 1 | 1 / 1 | 4 |'))
+  assert.doesNotMatch(paired,/P01|系统拼音|arm64|0123456789ab/)
+  assert.ok(await p.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))))
+  await text('#notice','另用页首')
+  console.log('PASS 5 incomplete pairs, correcting a field, paired width export and unsaved-record warning')
+
+  const complete={...arm,...widths,'P01.consent':'同意','P02.consent':'同意','P02.M.private':'有'}
+  for(const tool of ['M','F']) {
+    const row='P01.'+tool+'.'
+    for(const task of ['budget','footnote','feedback','updates','back']) {
+      complete[row+task]='独立完成'
+      complete[row+task+'Issue']='无'
+    }
+    for(const key of ['intro','money','deleted']) complete[row+key]='已找到'
+    for(const key of ['private','edited','lost']) complete[row+key]='无'
+    complete[row+'seconds']=tool==='M'?'32':'40'
+    complete[row+'errors']='0'
+  }
+  complete['P01.F.footnoteIssue']='找不到脚注'
+  p.once('dialog',dialog=>dialog.accept())
+  await p.setInputFiles('#import',{name:'trial.json',mimeType:'application/json',buffer:Buffer.from(encode(complete))})
+  await text('#notice','已载入记录')
+  await text('main','暂停试读')
+  await text('#warning','暂停试读')
+  await text('main','已完整记录两轮 1 / 8 人')
+  assert.doesNotMatch(await p.locator('body').innerText(),/P0\d|0123456789ab/)
+  const draft=await downloadReport()
+  assert.equal(draft,reportMarkdown(trialReport(complete)))
+  assert.ok(draft.includes('| 脚注返回 | 找不到脚注 | 0 | 1 |'))
+  assert.doesNotMatch(draft,/P0\d|0123456789ab|arm64|x64|\.consent/)
+  await shot('report')
+  await go('overview')
+  await text('#warning','P02')
+  await p.getByRole('button',{name:/P02 · 墨阅 · 待补/}).click()
+  assert.equal(await p.evaluate(()=>document.activeElement.name),'P02.M.budget')
+  assert.equal(await field('P02.M.private').inputValue(),'有')
+  p.once('dialog',dialog=>dialog.accept())
+  await field('P02.consent').uncheck()
+  await go('report')
+  const updated=await downloadReport()
+  assert.doesNotMatch(updated,/暂停试读/)
+  assert.equal(await p.locator('#warning').innerText(),'')
+  assert.ok(updated.includes('| 复制私人内容 | 0 / 1 | 0 / 1 |'))
+  console.log('PASS 6 report preview and Markdown exclude personal and device details and respect withdrawals')
   for(const width of [665,385,1440]) {
     await p.setViewportSize({width,height:width===1440?960:480})
-    for(const section of ['reading','width','mac','overview']) {
+    for(const section of ['reading','width','mac','overview','report']) {
       await go(section)
       await p.locator('nav a[aria-current][href="#'+section+'"]').waitFor()
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),section+' overflow at '+width)
@@ -151,8 +241,8 @@ try {
   }
   assert.deepEqual(external,[])
   assert.deepEqual(errors,[])
-  console.log('PASS 5 narrow and wide layouts without network traffic')
-  console.log('5 trial-ui scenarios passed')
+  console.log('PASS 7 narrow and wide layouts without network traffic')
+  console.log('7 trial-ui scenarios passed')
 } finally {
   await browser?.close()
   await rm(temp,{force:true,recursive:true})

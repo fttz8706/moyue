@@ -75,3 +75,35 @@ test('overlapping focus and directory checks report one move and respect untrack
   await pending
   assert.deepEqual(events,[[file,next]])
 })
+
+test('only a named update at a tracked path requests a document recheck',async t=>{
+  const root=await realpath(await mkdtemp(join(tmpdir(),'moyue-updates-')))
+  const file=join(root,'原文.md'),other=join(root,'对照.md'),temp=join(root,'draft.tmp')
+  await writeFile(file,'first')
+  await writeFile(other,'reference')
+  const hints:string[]=[],moves:string[][]=[]
+  const observed=Promise.withResolvers<void>()
+  const tracker=new RenameTracker((a,b)=>moves.push([a,b]),path=>{
+    hints.push(path)
+    if(path===file) observed.resolve()
+  })
+  t.after(async()=>{tracker.track(new Set());await rm(root,{recursive:true,force:true})})
+  tracker.track(new Set([file,other]))
+  await tracker.refresh()
+  assert.deepEqual(hints,[])
+  await writeFile(temp,'second')
+  await rename(temp,file)
+  const timeout=setTimeout(()=>observed.reject(new Error('Missing document hint')),30000)
+  try {await observed.promise} finally {clearTimeout(timeout)}
+  await tracker.refresh()
+  assert.deepEqual([...new Set(hints)],[file])
+  assert.deepEqual(moves,[])
+  await rename(file,temp+'.md')
+  await tracker.refresh()
+  assert.deepEqual(moves,[[file,temp+'.md']])
+  tracker.track(new Set())
+  const count=hints.length
+  await writeFile(other,'changed after untracking')
+  await tracker.refresh()
+  assert.equal(hints.length,count)
+})

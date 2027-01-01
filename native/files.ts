@@ -50,21 +50,37 @@ export async function readDocument(path:string,preview=false) {
   return (await readSnapshot(path,preview)).file
 }
 
-// watchFile starts with the current path, which can already refer to a newer
-// inode than the open file handle. Check once after subscribing. Metadata
-// only requests a reread; the reader compares the actual text before redraw.
+// A directory event can precede the next watchFile tick. Read the path
+// once per outstanding batch and treat both as hints about the same file.
+// Do not let a late stat result overwrite a newer observation or restart
+// the reader's quiet period for a save it has already seen.
 export function watchDocument(path:string,changed:()=>void,opened?:Stats) {
-  let active=true
-  const notify=()=>{if(active) changed()}
-  watchFile(path,{interval:350,persistent:false},notify)
-  if(opened) void stat(path).then(now=>{
-    if(now.dev!==opened.dev || now.ino!==opened.ino || now.size!==opened.size ||
-       now.mtimeMs!==opened.mtimeMs || now.ctimeMs!==opened.ctimeMs) notify()
-  },notify)
-  return ()=>{
-    active=false
-    unwatchFile(path,notify)
+  let active=true,again=false,version:Stats|null|undefined=opened
+  let pending:Promise<void>|undefined
+  async function inspect() {
+    try {
+      do {
+        again=false
+        const next=await stat(path).catch(()=>null)
+        if(!active) return
+        const old=version
+        version=next
+        if(old===next || old && next && old.dev===next.dev && old.ino===next.ino &&
+          old.size===next.size && old.mtimeMs===next.mtimeMs && old.ctimeMs===next.ctimeMs) continue
+        changed()
+      } while(again && active)
+    } finally {pending=undefined}
   }
+  function check() {
+    if(!active) return
+    if(pending) {again=true;return pending}
+    return pending=inspect()
+  }
+  watchFile(path,{interval:350,persistent:false},check)
+  // A save may already have replaced the open handle before subscription.
+  if(opened) void check()
+  const stop=()=>{active=false;unwatchFile(path,check)}
+  return Object.assign(stop,{check})
 }
 
 // Only automatically load images that resolve inside the current document's folder.

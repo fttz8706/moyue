@@ -1,10 +1,10 @@
 # 墨阅待办与开发交接
 
-更新于 2026 年 12 月 31 日 · 沿用 `feature/reading-first` · 第七轮基于 `ce558bb` · 应用版本 `2.4.4`
+更新于 2027 年 1 月 1 日 · 沿用 `feature/reading-first` · 第八轮基于 `e790739` · 应用版本 `2.4.4`
 
 **下一步先在同一台 Mac 上跑 [R02 性能对照](#r02-长文性能)。** R01～R20 已完成 18 项。R02 已做优化，R13 已有系统朗读，均待实机验证。另有 4 项验收与发布工作。目前没有排定的新增功能。
 
-[第七轮回归](TESTING.md#第七轮混排长文与设备验收)覆盖长文混排、标签切换和设备验收表。[Apple 芯片临时签名包](TESTING.md#第七轮-apple-芯片预览包)的 `app.asar` 摘要前 12 位为 `00729ba75acf`。同为 `2.4.4` 的[旧安装包](TESTING.md#第六轮旧版记录兼容)早于 [R18～R20](TESTING.md#分栏查找阅读备份与文档对比)。按资源摘要辨认候选，重新构建时记录新摘要。
+[第八轮回归](TESTING.md#第八轮重复打开外部更新与试读汇总)覆盖重复打开长文、文件变化通知和离线试读汇总。[Apple 芯片临时签名包](TESTING.md#第八轮-apple-芯片预览包)的 `app.asar` 摘要前 12 位为 `5860f8382142`。[第七轮](TESTING.md#第七轮-apple-芯片预览包)和[更早的安装包](TESTING.md#第六轮旧版记录兼容)也用 `2.4.4`，请核对资源摘要。重新构建后用新摘要。
 
 [准备候选包和手册](#开发与交接) · [交接记录模板](#交接记录模板) · [暂缓事项](#暂缓事项) · [已完成任务](#已完成任务) · [产品目标](PRODUCT.md) · [功能与快捷键](README.md)
 
@@ -14,12 +14,12 @@
 
 ### P0　先确认打开和更新耗时
 
-- [ ] [R02 长文性能](#r02-长文性能)　**待目标 Mac**。已优化混排长文和标签切换。对照 `7938214` 与候选包，交付两轮原始样本和逐项达标结论。超标时先定位耗时，再决定改哪里。
+- [ ] [R02 长文性能](#r02-长文性能)　**待目标 Mac**。已优化长文排版、重复打开和外部更新检查。对照 `7938214` 与候选包，交付两轮原始样本和逐项达标结论。超标时先定位耗时，再决定改哪里。
 
 ### P1　核对系统集成和核心阅读流程
 
 - [ ] [V01 Mac 真机验收](#v01-mac-真机验收)　**待两种架构**。先测 Apple 芯片，再补 Intel。新版离线表已纳入 R18～R20，交付分架构的实测结果。
-- [ ] [V03 八人试读](#v03-八人试读)　**待试读者**。按分组完成两轮对照，交付五项任务的独立完成人数、漏项与卡点。
+- [ ] [V03 八人试读](#v03-八人试读)　**待试读者**。按分组完成两轮对照，从离线手册导出五项任务的独立完成人数、漏项与卡点。
 
 ### P2　同场补测朗读和版心
 
@@ -43,7 +43,7 @@ npm run trial
 npm run package -- --preview arm64
 ```
 
-- **只组织试读**时运行到 `npm run trial` 即可。打开命令输出的 `test-results/trial-*/index.html`，按[离线手册](trials/README.md)操作。旧表载入后保留原记录，新增项留空。记录只在内存中，每位读者结束后导出 JSON。原始观察记录、私人内容和凭据不入库。
+- **只组织试读**时运行到 `npm run trial` 即可。打开命令输出的 `test-results/trial-*/index.html`，按[离线手册](trials/README.md)操作。旧表载入后保留原记录，新增项留空。记录只在内存中，每位读者结束后导出完整 JSON。可从「继续记录」跳回缺项。交接时用[试读汇总](trials/README.md#续填与交接)预览和下载 Markdown。原始观察记录、私人内容和凭据不入库。
 - **只测 Apple 芯片**时使用上面的打包命令。将输出的 `Packages` 目录填入下方 `PREVIEW`，在下一次构建前核对。`--preview` 会新建目录并保留 `release/`。**两种架构一起测**时打包去掉 `arm64`，校验去掉 `--arch arm64`。
 - **设备记录**使用「设备验收」页。填写架构、macOS 版本与构建号、输入法、应用版本及 `app.asar` 的 SHA-256 前 12 位。ZIP 校验值另存。不同设备可分别导出再合并，同一张表只记录同一批构建。重新打包后新开表。
 
@@ -57,9 +57,9 @@ python3 tests/package.py --directory "$PREVIEW" --arch arm64 --compare-dist
 
 ### R02 长文性能
 
-**本轮进展**　[第七轮混排长文](PERFORMANCE.md#第七轮混排长文)减少了普通段落的 HTML 处理。使用本轮复测工具包 v2 可直接在 Mac 上进入 `mac-comparison` 目录，按随包说明运行 `npm ci` 和 `npm test`。同名命令在项目根目录执行的是全量功能回归。也可以按下方步骤自备两份应用。
+**本轮进展**　[重复打开和外部更新](PERFORMANCE.md#第八轮重复打开与外部更新)继续核对磁盘原文，符合条件的同页长文保留排版，文件监视同时使用目录通知和轮询。在第八轮[复测工具包 v2](TESTING.md#第八轮-apple-芯片预览包)的 `mac-comparison` 目录按随包说明运行 `npm ci` 和 `npm test`。同名命令在项目根目录执行的是全量功能回归。也可以按下方步骤自备两份应用。
 
-**风险依据**　[第七轮 Linux 对照](PERFORMANCE.md#第七轮同机对照)已完成 300 次计时。1 MiB 两项均在目标内。50 KiB 打开 P95 为 1,711 / 2,007 ms，保存到提示 P95 为 2,090 / 2,297 ms，两轮均超标。双核环境负载较高，空操作 P95 达 922 ms。保留原阈值，优先在低负载 Mac 上复测这两项，同时复查[普通长文回读](PERFORMANCE.md#第七轮首次打开与回读)。
+**风险依据**　[第八轮 Linux 对照](PERFORMANCE.md#第八轮同机对照)完成三批共 900 次计时。较低负载下，两轮 50 KiB 打开 P95 为 292 / 263 ms，保存到提示为 970 / 973 ms，1 MiB 两项均在目标内。前两批的 50 KiB 打开均超标，1 MiB 有一轮超过 10% 上限。按原阈值在低负载 Mac 上逐轮复测，同时复查[普通长文回读](PERFORMANCE.md#第七轮首次打开与回读)。
 
 1. 取固定基线 `7938214` 和本次候选的生产构建，分目录解压。若没有旧包，可用 `git archive 7938214` 将源码解到临时目录，在该目录运行 `npm ci` 和 `npm run package -- arm64`，Intel 使用 `x64`。不必切换工作分支。
 2. 将下面两条路径改为实际位置。按[同机复测步骤](PERFORMANCE.md#在-mac-上复测)关闭高负载任务，在同一台 Mac 连续运行一次脚本。支持直接传入 `.app` 或内部的 `app.asar` 路径。脚本先核对资源摘要，再按「基线 → 候选、候选 → 基线」完成两轮，每轮每版本每种大小预热 3 次、热打开 30 次。
@@ -75,9 +75,9 @@ node scripts/compare-reading.mjs "/基线目录/墨阅.app" "/候选目录/墨�
 | 1 MiB 热打开 | 中位数、P95 相对同轮基线各自退步 ≤ 10% |
 | 50 KiB 最后一次稳定保存到提示可用 | 候选 P95 ≤ 2,000 毫秒 |
 
-**未达标时**　50 KiB 超标时按[第七轮小文档诊断](PERFORMANCE.md#第七轮小文档诊断)做空操作对照。再按[分段定位](PERFORMANCE.md#分段定位)区分解析、布局和恢复位置的耗时。更新慢时按[保存分段记录](PERFORMANCE.md#第七轮保存到更新提示)核对文件监视、等待稳定和换稿耗时。检查 `src/markdown.ts`、`src/render.ts`、`src/document-blocks.ts`、`src/pages.ts`、`src/places.ts`。保留原文校验、选区和原处续读。修复后复跑 `tests/scale.mjs`、`tests/continuity.mjs`、`tests/long-reading.mjs` 及同机对照。
+**未达标时**　50 KiB 超标时按[小文档诊断](PERFORMANCE.md#第八轮小文档诊断)做空操作对照。再按[分段定位](PERFORMANCE.md#分段定位)区分解析、布局和恢复位置的耗时。结束正式计时后，可运行 `node scripts/reading-active.mjs "/候选目录/墨阅.app"`，按[同页与保存分段](PERFORMANCE.md#第八轮同页与保存分段)核对重复打开、文件监视、等待稳定和换稿耗时。检查 `native/files.ts`、`native/renames.ts`、`src/reload.ts`、`src/markdown.ts`、`src/render.ts`、`src/document-blocks.ts`、`src/pages.ts`、`src/places.ts`。保留原文校验、选区和原处续读。修复后复跑 `tests/document-watch.test.ts`、`tests/renames.test.ts`、`tests/scale.mjs`、`tests/continuity.mjs`、`tests/long-reading.mjs` 及同机对照。
 
-**历史参考**　[第五轮 Linux 对照](PERFORMANCE.md#第五轮同机对照) · [第四轮首次对照](benchmarks/reading-first/acceptance/report.md) · [同一候选复测](benchmarks/reading-first/acceptance/repeat/report.md) · [早期 Linux 对照](PERFORMANCE.md#本轮同机对照) · [分段测量](PERFORMANCE.md#分段定位) · [长文回读结果](PERFORMANCE.md#长文回读结果)
+**历史参考**　[第七轮 Linux 对照](PERFORMANCE.md#第七轮同机对照) · [同一候选再测](benchmarks/reading-first/active-reading/previous/report.md) · [第五轮 Linux 对照](PERFORMANCE.md#第五轮同机对照) · [第四轮首次对照](benchmarks/reading-first/acceptance/report.md) · [同一候选复测](benchmarks/reading-first/acceptance/repeat/report.md) · [早期 Linux 对照](PERFORMANCE.md#本轮同机对照) · [分段测量](PERFORMANCE.md#分段定位) · [长文回读结果](PERFORMANCE.md#长文回读结果)
 
 ### R13 macOS 原生朗读
 
@@ -117,13 +117,13 @@ node scripts/compare-reading.mjs "/基线目录/墨阅.app" "/候选目录/墨�
 | 核对改动 | 找到新增摘要、两项金额和整段删除。从新稿可读计时至找齐或放弃 |
 | 回到原处 | 回到原段并说清更新提示是否保留 |
 
-**完成条件**　8 人均完成两轮记录，墨阅每项至少 7 人无提示完成，关键金额和整段删除零漏报。误改、输入丢失、私人内容误带均为零。交付脱敏汇总和具体卡点。若普遍误解比较起点，先复查入口文案与确认规则。手册入口为 `scripts/prepare-trial.mjs`、`trials/observer.mjs` 和 `trials/protocol.mjs`。
+**完成条件**　8 人均完成两轮记录，墨阅每项至少 7 人无提示完成，关键金额和整段删除零漏报。误改、输入丢失、私人内容误带均为零。从「试读汇总」交付 Markdown 和具体卡点。任务及卡点只统计两轮齐全的编号，风险与关键漏报还包含未配对记录。样本很少时，分享前复核能否识别个人。若普遍误解比较起点，先复查入口文案与确认规则。手册入口为 `scripts/prepare-trial.mjs`、`trials/observer.mjs`、`trials/protocol.mjs` 和 `trials/report.mjs`。
 
 ### V02 版心宽度对比
 
 **准备**　沿用 V03 的读者编号，独立计分。按[版心复测](TESTING.md#版心复测)和[排版目标](PRODUCT.md#07-排版与长文)，同机打开[沿河流动图书馆](examples/沿河流动图书馆.md)，固定窗口 1220 × 860、黑体 17 px、行高 1.9。按手册交替安排 720 和 800 px，均从开头读起，只切换页宽。
 
-**完成条件**　只汇总同一编号两种宽度都有记录的样本。报告配对人数、查数正确率、答对时的用时中位数、换行感受、脚注一次返回情况和 1～5 分舒适度。说明第二次阅读的熟悉效应，给出保留或调整默认值的依据。证据不足时保留 800 px，升级保留原有偏好。构建后可用 `node scripts/width-trial.mjs` 复核布局，真人感受单独记录。
+**完成条件**　只汇总同一编号两种宽度都有记录的样本。报告配对人数、查数正确率、答对时的用时中位数、换行感受、脚注一次返回情况和 1～5 分舒适度。「试读汇总」按宽度和先后顺序分别统计用时，先后比较只计两次都答对者。说明第二次阅读的熟悉效应，给出保留或调整默认值的依据。证据不足时保留 800 px，升级保留原有偏好。构建后可用 `node scripts/width-trial.mjs` 复核布局，真人感受单独记录。
 
 ### V04 正式签名与公证
 

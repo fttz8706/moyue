@@ -136,12 +136,40 @@ export function deviceSummary(values) {
   return {records,mismatch,complete:mismatch?0:complete}
 }
 
+// Preserve the entered outcome, but apply the same safeguards when
+// counting completed tasks in the live overview and the shared report.
+export function taskOutcome(task,get) {
+  const status=get(task)
+  if(!status) return
+  if(task==='updates' && !changes.every(([key])=>get(key)==='已找到') ||
+    task==='feedback' && get('private')!=='无' || task==='budget' && get('edited')!=='无') return outcome[2]
+  return status
+}
+
+// Offer a way back to incomplete pairs, without treating an untouched
+// layout study as a missing part of a reading session (or vice versa).
+export function incompletePairs(values) {
+  const gaps=[]
+  for(const {id} of people) {
+    if(values[id+'.consent']!=='同意') continue
+    for(const [page,groups] of [['reading',Object.keys(tools)],['width',['720','800']]]) {
+      const fields=groups.map(group=>[...schema.keys()].filter(key=>key.startsWith(id+'.'+group+'.')))
+      if(!fields.some(list=>list.some(key=>values[key]))) continue
+      fields.forEach((list,i)=>{
+        const missing=list.filter(key=>!allowed(key,values[key]))
+        if(missing.length) gaps.push({id,page,group:groups[i],key:missing[0],count:missing.length})
+      })
+    }
+  }
+  return gaps
+}
+
 export function summarize(values) {
   const valid=(key)=>allowed(key,values[key])
   const complete=prefix=>[...schema.keys()].every(key=>!key.startsWith(prefix+'.') || valid(key))
   const counts={M:tasks.map(()=>0),F:tasks.map(()=>0)}
   const times={M:[],F:[]},errors={M:0,F:0},incidents=[],misses=[],finished=[],layout={720:[],800:[]}
-  for(const {id} of people) {
+  for(const {id,widths:sequence} of people) {
     if(!valid(id+'.consent')) continue
     for(const tool of Object.keys(tools)) {
       const prefix=id+'.'+tool
@@ -149,10 +177,7 @@ export function summarize(values) {
       for(const [key,label] of hazards) if(get(key)==='有') incidents.push([id,tool,label])
       for(const [key,label] of changes.slice(1)) if(get(key)==='漏报') misses.push([id,tool,label])
       for(const [i,[task]] of tasks.entries()) {
-        if(get(task)!==outcome[0]) continue
-        if(task==='updates' && !changes.every(([key])=>get(key)==='已找到')) continue
-        if(task==='feedback' && get('private')!=='无' || task==='budget' && get('edited')!=='无') continue
-        counts[tool][i]++
+        if(taskOutcome(task,get)===outcome[0]) counts[tool][i]++
       }
       if(complete(prefix)) {
         if(changes.every(([key])=>get(key)==='已找到')) times[tool].push(Number(get('seconds')))
@@ -162,7 +187,10 @@ export function summarize(values) {
     if(complete(id+'.M') && complete(id+'.F')) finished.push(id)
     // Only paired width observations contribute to the comparison.
     if(complete(id+'.720') && complete(id+'.800')) {
-      for(const w of [720,800]) layout[w].push(Object.fromEntries(widths.map(([field])=>[field,values[id+'.'+w+'.'+field]])))
+      for(const [order,w] of sequence.entries()) {
+        const answers=Object.fromEntries(widths.map(([field])=>[field,values[id+'.'+w+'.'+field]]))
+        layout[w].push({...answers,order})
+      }
     }
   }
   const trial=incidents.length?'暂停试读，先排查风险':finished.length<8?'尚未完成八人试读':

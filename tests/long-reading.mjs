@@ -1,5 +1,5 @@
 import {fixture} from './editor-fixture.mjs'
-import {writeFile,readFile,stat,utimes} from 'node:fs/promises'
+import {writeFile,readFile,rename,stat,utimes} from 'node:fs/promises'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 
@@ -221,6 +221,85 @@ try {
     await key('Escape')
     await f.hide(article+' [data-change]')
     assert.equal(await readFile(route,'utf8'),update)
+  })
+  await step('reopening the active text article preserves selection, folds and position until a manual reload',async()=>{
+    const plain=join(root,'同页复查.md')
+    const content='# 同页复查\n\n'+body
+    await writeFile(plain,content)
+    await f.open(plain)
+    await expectText(article+' h1','同页复查')
+    const fold=p.locator(article+' h2').filter({hasText:'河湾 400'}).locator('.section-toggle')
+    await fold.click()
+    await wait(()=>!!document.querySelector('main article:not([aria-hidden]) .folded'))
+    const para=p.locator(article+'>p').nth(88)
+    const at=await para.evaluate(el=>{
+      const main=el.closest('main')
+      main.scrollTop+=el.getBoundingClientRect().top-main.getBoundingClientRect().top-24
+      getSelection().setBaseAndExtent(el.firstChild,0,el.firstChild,5)
+      // The path and title stay the same. Wait for the new open to finish
+      // before testing whether the original article survived.
+      window.reachedDraw=false
+      const observer=new MutationObserver(()=>{observer.disconnect();window.reachedDraw=true})
+      observer.observe(document.querySelector('#count'),{childList:true})
+      return el.getBoundingClientRect().top
+    })
+    const page=await p.locator(article).elementHandle()
+    await f.open(plain)
+    await wait(()=>window.reachedDraw)
+    await painted()
+    assert.ok(await page.evaluate(el=>el.isConnected && !el.hasAttribute('aria-hidden')))
+    assert.equal(await p.evaluate(()=>getSelection().toString()),'路段 88')
+    assert.equal(await fold.getAttribute('aria-expanded'),'false')
+    assert.ok(Math.abs(await para.evaluate(el=>el.getBoundingClientRect().top)-at)<2)
+    await f.hide('#changes')
+    await p.evaluate(()=>getSelection().removeAllRanges())
+    await shortcut('r')
+    await wait(el=>!el.isConnected,page)
+    await page.dispose()
+    await expectText(article+' h1','同页复查')
+    assert.equal(await fold.getAttribute('aria-expanded'),'false')
+    assert.equal(await readFile(plain,'utf8'),content)
+  })
+  await step('the active layout never hides a disk replacement or a changed local image',async()=>{
+    const plain=join(root,'同页复查.md')
+    const before=await stat(plain)
+    const changed='# 同页修改\n\n'+body
+    await p.locator(article+'>p').nth(88).evaluate(el=>getSelection().selectAllChildren(el))
+    await writeFile(plain,changed)
+    await utimes(plain,before.atime,before.mtime)
+    assert.equal((await stat(plain)).size,before.size)
+    await f.open(plain)
+    await expectText(article+' h1','同页修改')
+    await expectText('#changes .change-entry','1 处更新')
+    assert.equal(await readFile(plain,'utf8'),changed)
+    await f.open(path)
+    await ready(160)
+    await river(180)
+    await f.open(path)
+    await ready(180)
+    assert.equal(await p.locator(article).count(),1)
+  })
+  await step('renaming an active Markdown document to text invalidates its layout even when the bytes match',async()=>{
+    const before=join(root,'更名.md'),after=join(root,'更名.txt')
+    const content='# 更名复查\n\n'+body
+    await writeFile(before,content)
+    await f.open(before)
+    await expectText(article+' h1','更名复查')
+    const initial=await p.locator(article).elementHandle()
+    await rename(before,after)
+    await wait(path=>document.querySelector('#filename')?.title===path,after)
+    await f.open(after)
+    await wait(el=>!el.isConnected,initial)
+    await initial.dispose()
+    assert.equal(await p.locator(article+' pre.raw').textContent(),content)
+    // The previous, unrelated text article may still be retained.
+    assert.equal(await p.locator(article+' h1').count(),0)
+    assert.equal(await p.locator('main article h1').filter({hasText:'更名复查'}).count(),0)
+    await writeFile(before,content)
+    await f.open(before)
+    await expectText(article+' h1','更名复查')
+    assert.equal(await p.locator(article+' pre.raw').count(),0)
+    assert.equal(await readFile(after,'utf8'),content)
   })
   await f.stop()
   f.done()

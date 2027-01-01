@@ -26,7 +26,8 @@ let ready = false
 let deferred: Command | undefined
 let current = ''
 let reference='',referenceRevision=0
-let stopReference:(()=>void)|undefined
+let stopWatching:ReturnType<typeof watchDocument>|undefined
+let stopReference:ReturnType<typeof watchDocument>|undefined
 let homeVisible=false
 let recent: string[] = []
 let revision = 0
@@ -60,6 +61,9 @@ const renames=new RenameTracker((from,to)=>{
   trackRenames()
   send({renamed:from,next:to,recent})
   if(moved) send({referenceChanged:reference})
+},path=>{
+  if(path===current) void stopWatching?.check()
+  if(path===reference) void stopReference?.check()
 })
 
 function trackRenames() {
@@ -100,7 +104,6 @@ function updateTitle() {
   }
 }
 
-let stopWatching:(()=>void)|undefined
 function watch(path:string,version?:Stats) {
   stopWatching?.()
   current = path

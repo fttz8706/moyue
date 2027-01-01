@@ -529,10 +529,11 @@ async function navigate(target:string | OpenRequest | File,{index,refresh=false,
   const saved=refresh ? previous : index!==undefined ? pages[index]?.place :
     file.path && prefs.remember && !hash ? savedPlaces()[file.path] : undefined
   const own=written && normalized(file.text)===written.text ? (written.clean?'clean':'mixed'):undefined
+  const previousArticle=article
   draw(place??saved??0,hash,refresh,own)
   if(own && review.count(file.path)) toast('本轮更新也包含你保存的修改')
   if(refresh) home.refresh()
-  if (!refresh) enterPage(article)
+  if (!refresh && article!==previousArticle) enterPage(article)
 }
 
 async function write(request:EditRequest) {
