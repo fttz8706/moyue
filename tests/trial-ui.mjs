@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {mkdtemp,mkdir,readFile,rm} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -7,12 +8,15 @@ import {chromium} from 'playwright-core'
 import {prepareTrial} from '../scripts/prepare-trial.mjs'
 import {reportMarkdown,trialReport} from '../trials/report.mjs'
 import {encode,encodeDevice,parse} from '../trials/protocol.mjs'
+import {measurements,testBuilds} from './measurement-fixture.mjs'
+import {metric} from '../scripts/reading-metrics.mjs'
 
 const temp=await mkdtemp(join(tmpdir(),'moyue-observer-'))
 const timeout=Number(process.env.MOYUE_TEST_TIMEOUT)||45000
 let browser
 try {
-  const dir=await prepareTrial(temp)
+  const kit=process.env.MOYUE_TEST_KIT
+  const dir=kit?join(kit,'离线试读'):await prepareTrial(temp)
   await mkdir('test-results',{recursive:true})
   browser=await chromium.launch({timeout,executablePath:process.env.MOYUE_CHROMIUM})
   const p=await browser.newPage({viewport:{width:1220,height:860},acceptDownloads:true,reducedMotion:'reduce'})
@@ -231,18 +235,91 @@ try {
   assert.equal(await p.locator('#warning').innerText(),'')
   assert.ok(updated.includes('| 复制私人内容 | 0 / 1 | 0 / 1 |'))
   console.log('PASS 6 report preview and Markdown exclude personal and device details and respect withdrawals')
+  await go('performance')
+  const builds={...testBuilds}
+  if(kit) for(const key of Object.keys(builds)) {
+    const data=await readFile(join(kit,'mac-comparison',key+'.asar'))
+    builds[key]=createHash('sha256').update(data).digest('hex')
+  }
+  const selectRuns=async(data)=>{
+    const chooser=p.waitForEvent('filechooser')
+    await p.getByRole('button',{name:'选择测量文件'}).click()
+    const files=Object.entries(data).map(([id,run])=>({
+      name:id+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(run))
+    }))
+    await (await chooser).setFiles(files.reverse())
+  }
+  await selectRuns(measurements(builds,'linux'))
+  await text('main','非 Mac 诊断')
+  assert.equal(await p.getByRole('button',{name:'核对待确认资料'}).count(),0)
+  const mixed=measurements(builds)
+  mixed['candidate-b'].environment.experiment='different'
+  await selectRuns(mixed)
+  await text('main','批次不一致')
+  assert.equal(await p.locator('main table').count(),0)
+  if(kit) {
+    await selectRuns(measurements({...builds,candidate:testBuilds.candidate}))
+    await text('main','候选与本工具包的资源摘要不同')
+  }
+  const runs=measurements(builds)
+  runs['candidate-a'][1048576]=metric(Array(30).fill(1100.001))
+  await selectRuns({...runs,summary:{withinLimits:true}})
+  await text('main','A 轮超标')
+  assert.equal(await p.locator('main td').filter({hasText:'超过 10%'}).count(),2)
+  await p.getByText('查看四次运行的耗时和系统负载').click()
+  await text('main details td','1100.001 / 1100.001')
+  assert.deepEqual(await p.locator('main details tr td:first-child').allTextContents(),['main-a','candidate-a','candidate-b','main-b'])
+  await text('main',kit?'两份资源摘要均与工具包一致':'请另核对两份资源的完整摘要')
+  assert.ok((await p.locator('main .danger').textContent()).includes('1 MiB P95'))
+  await text('main td','不一致')
+  await p.getByRole('button',{name:'核对待确认资料'}).click()
+  assert.equal(await p.evaluate(()=>document.activeElement.name),'arm64.app')
+  assert.equal(await field('arm64.app').inputValue(),arm['arm64.app'])
+  assert.equal(await field('arm64.digest').inputValue(),arm['arm64.digest'])
+  assert.equal(await field('arm64.hot').inputValue(),'')
+  await field('arm64.app').fill('2.4.4')
+  await field('arm64.digest').fill(builds.candidate.slice(0,12))
+  await go('performance')
+  await text('main','查看设备记录')
+  assert.equal(await p.locator('main td').filter({hasText:/^一致$/}).count(),3)
+  await shot('performance')
+  await go('report')
+  assert.equal(await downloadReport(),updated)
+  await go('performance')
+  await p.getByRole('button',{name:'清除复核结果'}).click()
+  assert.equal(await p.locator('main table').count(),0)
+  const precise=measurements(builds)
+  precise['candidate-b'][51200]=metric(Array(30).fill(399.998))
+  precise['candidate-b'].refresh=metric(Array(30).fill(1999.999))
+  await selectRuns(precise)
+  await text('main','两轮耗时均在阈值内')
+  await click('main details summary')
+  await text('main details p',builds.candidate)
+  await text('#notice','有未导出的记录')
+  console.log('PASS 7 recompute timings offline, reject mixed files and check device fields without changing them')
   for(const width of [665,385,1440]) {
     await p.setViewportSize({width,height:width===1440?960:480})
-    for(const section of ['reading','width','mac','overview','report']) {
+    for(const section of ['performance','reading','width','mac','overview','report']) {
       await go(section)
       await p.locator('nav a[aria-current][href="#'+section+'"]').waitFor()
+      if(section==='performance') {
+        if(!await p.locator('main details').first().evaluate(el=>el.open)) await click('main details summary')
+        await text('main details p',builds.candidate)
+        const runs=p.locator('main details').last()
+        if(!await runs.evaluate(el=>el.open)) await runs.locator('summary').click()
+        await text('main td','1999.999 ms')
+        assert.equal(await runs.getByRole('columnheader').count(),5)
+        assert.equal(await runs.locator('.run-label:visible').count(),width<=670?16:0)
+        assert.ok(await p.locator('main .scroll').evaluateAll(tables=>
+          tables.length===4 && tables.every(el=>el.clientWidth>=el.scrollWidth)),'clipped measurements at '+width)
+      }
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),section+' overflow at '+width)
     }
   }
   assert.deepEqual(external,[])
   assert.deepEqual(errors,[])
-  console.log('PASS 7 narrow and wide layouts without network traffic')
-  console.log('7 trial-ui scenarios passed')
+  console.log('PASS 8 narrow and wide layouts without network traffic')
+  console.log('8 trial-ui scenarios passed')
 } finally {
   await browser?.close()
   await rm(temp,{force:true,recursive:true})

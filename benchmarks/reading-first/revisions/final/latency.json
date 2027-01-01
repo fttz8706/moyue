@@ -1,0 +1,91 @@
+[
+  {
+    "meta": {
+      "utc": "2027-01-01T05:24:03.103Z",
+      "platform": [
+        "linux",
+        "6.8.0-155-generic",
+        "x64",
+        2
+      ],
+      "build": "2fe5128f16db9207faa8ee954b4a5bba54b504c45e29e938bf72c1dc8c1e454a",
+      "load": [
+        1.5,
+        1.61
+      ],
+      "file": "e61e3464184a4095f10e34a5aaafa4cc923c4d6d98084e7135ff44ea14004746",
+      "runs": 30,
+      "warmup": 3,
+      "browser": {
+        "window": [
+          1220,
+          860
+        ],
+        "scale": 1,
+        "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) 墨阅/2.4.4 Chrome/148.0.7778.280 Electron/42.11.18 Safari/537.36"
+      }
+    },
+    "rows": [
+      {"i":0,"kind":"idle","total":101.273,"event":1.834,"ready":82.845,"frames":16.594},
+      {"i":0,"kind":"open","total":199.356,"event":2.955,"ready":111.123,"frames":85.278},
+      {"i":1,"kind":"open","total":186.446,"event":2.56,"ready":101.446,"frames":82.441},
+      {"i":1,"kind":"idle","total":29.822,"event":1.835,"ready":4.291,"frames":23.696},
+      {"i":2,"kind":"idle","total":84.899,"event":3.189,"ready":70.333,"frames":11.377},
+      {"i":2,"kind":"open","total":214.488,"event":2.677,"ready":180.531,"frames":31.281},
+      {"i":3,"kind":"open","total":86.485,"event":2.128,"ready":74.917,"frames":9.44},
+      {"i":3,"kind":"idle","total":84.944,"event":1.903,"ready":5.823,"frames":77.218},
+      {"i":4,"kind":"idle","total":29.435,"event":2.332,"ready":5.715,"frames":21.388},
+      {"i":4,"kind":"open","total":182.698,"event":3.405,"ready":83.88,"frames":95.413},
+      {"i":5,"kind":"open","total":133.174,"event":2.668,"ready":95.922,"frames":34.584},
+      {"i":5,"kind":"idle","total":66.479,"event":51.466,"ready":4.707,"frames":10.306},
+      {"i":6,"kind":"idle","total":33.58,"event":1.584,"ready":4.013,"frames":27.982},
+      {"i":6,"kind":"open","total":166.363,"event":2.314,"ready":72.919,"frames":91.13},
+      {"i":7,"kind":"open","total":186.075,"event":2.736,"ready":99.66,"frames":83.679},
+      {"i":7,"kind":"idle","total":14.203,"event":1.551,"ready":3.687,"frames":8.965},
+      {"i":8,"kind":"idle","total":32.878,"event":1.522,"ready":3.634,"frames":27.723},
+      {"i":8,"kind":"open","total":167.166,"event":2.3,"ready":73.67,"frames":91.196},
+      {"i":9,"kind":"open","total":115.591,"event":2.37,"ready":88.455,"frames":24.766},
+      {"i":9,"kind":"idle","total":83.304,"event":1.456,"ready":70.365,"frames":11.483},
+      {"i":10,"kind":"idle","total":85.999,"event":1.358,"ready":3.618,"frames":81.024},
+      {"i":10,"kind":"open","total":114.262,"event":2.517,"ready":97.902,"frames":13.842},
+      {"i":11,"kind":"open","total":116.499,"event":2.083,"ready":95.915,"frames":18.5},
+      {"i":11,"kind":"idle","total":69.728,"event":1.313,"ready":4.378,"frames":64.036},
+      {"i":12,"kind":"idle","total":30.09,"event":1.484,"ready":3.51,"frames":25.097},
+      {"i":12,"kind":"open","total":100.06,"event":2.638,"ready":77.403,"frames":20.019},
+      {"i":13,"kind":"open","total":184.084,"event":2.176,"ready":90.039,"frames":91.869},
+      {"i":13,"kind":"idle","total":33.21,"event":1.808,"ready":4.28,"frames":27.121},
+      {"i":14,"kind":"idle","total":67.171,"event":1.643,"ready":4.374,"frames":61.154},
+      {"i":14,"kind":"open","total":136.96,"event":3.031,"ready":94.538,"frames":39.391},
+      {"i":15,"kind":"open","total":161.99,"event":3.361,"ready":72.309,"frames":86.32},
+      {"i":15,"kind":"idle","total":34.918,"event":1.971,"ready":4.481,"frames":28.466},
+      {"i":16,"kind":"idle","total":64.907,"event":48.81,"ready":4.923,"frames":11.174},
+      {"i":16,"kind":"open","total":102.423,"event":2.04,"ready":92.833,"frames":7.55},
+      {"i":17,"kind":"open","total":214.361,"event":2.173,"ready":183.41,"frames":28.778},
+      {"i":17,"kind":"idle","total":33.36,"event":1.411,"ready":4.023,"frames":27.926},
+      {"i":18,"kind":"idle","total":51.609,"event":34.335,"ready":6.574,"frames":10.7},
+      {"i":18,"kind":"open","total":188.856,"event":3.945,"ready":98.444,"frames":86.467},
+      {"i":19,"kind":"open","total":196.294,"event":3.181,"ready":105.721,"frames":87.392},
+      {"i":19,"kind":"idle","total":29.777,"event":2.095,"ready":6.617,"frames":21.066},
+      {"i":20,"kind":"idle","total":68.269,"event":1.923,"ready":3.734,"frames":62.612},
+      {"i":20,"kind":"open","total":116.441,"event":2.711,"ready":99.766,"frames":13.964},
+      {"i":21,"kind":"open","total":114.993,"event":2.138,"ready":92.574,"frames":20.28},
+      {"i":21,"kind":"idle","total":83.251,"event":2.791,"ready":65.406,"frames":15.054},
+      {"i":22,"kind":"idle","total":33.562,"event":1.564,"ready":4.104,"frames":27.893},
+      {"i":22,"kind":"open","total":183.946,"event":2.902,"ready":150.212,"frames":30.832},
+      {"i":23,"kind":"open","total":116.042,"event":3.194,"ready":79.728,"frames":33.119},
+      {"i":23,"kind":"idle","total":67.043,"event":51.473,"ready":4.557,"frames":11.013},
+      {"i":24,"kind":"idle","total":32.696,"event":1.508,"ready":4.25,"frames":26.938},
+      {"i":24,"kind":"open","total":184.205,"event":2.346,"ready":154.156,"frames":27.704},
+      {"i":25,"kind":"open","total":98.996,"event":2.563,"ready":76.824,"frames":19.609},
+      {"i":25,"kind":"idle","total":82.722,"event":1.52,"ready":77.068,"frames":4.133},
+      {"i":26,"kind":"idle","total":84.732,"event":1.52,"ready":3.269,"frames":79.943},
+      {"i":26,"kind":"open","total":317.884,"event":3.133,"ready":206.238,"frames":108.513},
+      {"i":27,"kind":"open","total":215.015,"event":4.341,"ready":102.093,"frames":108.581},
+      {"i":27,"kind":"idle","total":32.726,"event":1.538,"ready":6.171,"frames":25.016},
+      {"i":28,"kind":"idle","total":50.157,"event":1.543,"ready":3.866,"frames":44.748},
+      {"i":28,"kind":"open","total":116.709,"event":2.439,"ready":89.328,"frames":24.942},
+      {"i":29,"kind":"open","total":170.912,"event":2.434,"ready":86.108,"frames":82.37},
+      {"i":29,"kind":"idle","total":29.349,"event":1.406,"ready":3.326,"frames":24.618}
+    ]
+  }
+]

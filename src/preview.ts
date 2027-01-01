@@ -10,6 +10,7 @@ export function previewer() {
   const next=dialog.querySelector<HTMLButtonElement>('#img-next')!
   const count=dialog.querySelector<HTMLElement>('#img-count')!
   function move(by:number) {
+    if(!gallery.length) return
     index=(index+by+gallery.length)%gallery.length
     const img=gallery[index]
     image.src=img.src
@@ -53,6 +54,7 @@ export function previewer() {
   image.ondblclick = () => zoom(factor===1 ? 2:1)
   let origin:DOMRect
   image.onload = () => {
+    if(!dialog.open || !image.naturalWidth) return
     zoom(1)
     const target = image.getBoundingClientRect()
     const dx = origin.x+origin.width/2-target.x-target.width/2
@@ -63,7 +65,15 @@ export function previewer() {
     ],325)
   }
   window.addEventListener('resize',() => { if (dialog.open) zoom(1) })
-  dialog.onclose = () => image.removeAttribute('src')
+  // Drop references to the article before the dialog can be reused.
+  dialog.onbeforetoggle = event => {
+    if(event.newState!=='closed') return
+    clearTimeout(wait)
+    total=0
+    gallery=[]
+    image.removeAttribute('src')
+    image.alt=''
+  }
   let x=0,y=0
   image.ondragstart = () => false
   image.onpointerdown = e => {
@@ -78,9 +88,10 @@ export function previewer() {
     }
   }
   return (img: HTMLImageElement) => {
-    gallery=[...img.closest('article')!.querySelectorAll('img')].filter(i=>i.naturalWidth && i.offsetWidth)
-    index=gallery.indexOf(img)
+    const images=[...img.closest('article')!.querySelectorAll('img')].filter(i=>i.naturalWidth && i.offsetWidth)
+    index=images.indexOf(img)
     if(index<0) return
+    gallery=images
     dialog.showModal()
     move(0)
   }

@@ -214,7 +214,10 @@ try {
       globalThis.fetch=async(url,opts)=>{
         globalThis.translationCalls.push({url,body:opts.body})
         if(url.endsWith('/tags')) return {json:async()=>({models:[{name:'offline'}]})}
-        if(url.endsWith('/generate')) return {json:async()=>({response:'Local result'})}
+        if(url.endsWith('/generate')) {
+          await globalThis.holdTranslation
+          return {json:async()=>({response:'Local result'})}
+        }
         return {ok:true,json:async()=>({responseStatus:200,responseData:{translatedText:'Online result'}})}
       }
     })
@@ -242,6 +245,32 @@ try {
       click('.hit button:has-text("下次也想")')
     ])
     assert.equal(await pulse.jsonValue(),'一叶小舟从对岸驶来')
+  })
+  await check('closing a note cannot cancel a new translation opened before the close event',async()=>{
+    await select('天刚亮')
+    await click('#selection [title=写批注]')
+    await visible('#note textarea')
+    await app.evaluate(()=>{
+      globalThis.holdTranslation=new Promise(resolve=>globalThis.releaseTranslation=resolve)
+    })
+    await p.evaluate(async()=>{
+      const dialog=document.querySelector('#note')
+      const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}))
+      dialog.close()
+      const node=document.querySelector('main article > p').firstChild
+      getSelection().setBaseAndExtent(node,0,node,3)
+      document.dispatchEvent(new KeyboardEvent('keyup',{key:'ArrowRight',shiftKey:true}))
+      document.querySelector('#selection [title=中英对照]').click()
+      dialog.querySelector('.primary').click()
+      await closed
+    })
+    await shows('#note blockquote','天刚亮')
+    await shows('#note .translation','正在翻译')
+    await app.evaluate(()=>globalThis.releaseTranslation())
+    await shows('#note .translation','Local result')
+    assert.equal(await p.locator('#note .primary').isEnabled(),true)
+    await key('Escape')
+    await hidden('#note')
   })
   await check('fold and reveal during find, code controls and clipboard integrity',async()=>{
     await click('main h2 .section-toggle')
@@ -303,6 +332,30 @@ try {
     await key('ArrowRight')
     await shows('#img-count','2 / 2')
     await key('Escape')
+  })
+  await check('a reopened gallery ignores the previous close event and partial swipe',async()=>{
+    await click('main img')
+    await shows('#img-count','1 / 2')
+    const cleared=await p.evaluate(async()=>{
+      const dialog=document.querySelector('#preview'),image=dialog.querySelector('img')
+      const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}))
+      const swipe=()=>dialog.dispatchEvent(new WheelEvent('wheel',{deltaX:55}))
+      swipe()
+      dialog.querySelector('#close-preview').click()
+      const cleared=!image.hasAttribute('src') && !image.alt
+      document.querySelectorAll('main img')[1].click()
+      swipe()
+      await closed
+      return cleared
+    })
+    assert.equal(cleared,true)
+    await wait(()=>document.querySelector('#preview[open] img[alt="山水"]')?.naturalWidth>0)
+    await shows('#img-count','2 / 2')
+    await key('ArrowLeft')
+    await shows('#img-count','1 / 2')
+    await key('Escape')
+    await hidden('#preview')
+    assert.equal(await p.locator('#preview img[src]').count(),0)
   })
   await check('self-contained HTML and full content tall PNG with no annotations',async()=>{
     const html=await readFile(await save('html','导出 HTML'),'utf8')

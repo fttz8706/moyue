@@ -374,7 +374,8 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
       }
     }
   })
-  dialog.onclose=()=>operation++
+  // A queued close event could otherwise cancel the next translation.
+  dialog.onbeforetoggle=event=>{if(event.newState==='closed') operation++}
   function jump(mark:Mark) {
     const range=anchored.get(mark.id)
     if(!range) {

@@ -1,10 +1,12 @@
 import {median,widthStats,trialReport,reportMarkdown} from './report.mjs'
+import {readMeasurements,compareDevice} from './performance.mjs'
+import {changePercent} from '../scripts/reading-metrics.mjs'
 import {samples} from './samples.mjs'
 import {people,tools,tasks,hazards,changes,widths,machines,equipment,checks,allowed,ruleFor,parse,encode,encodeDevice,mergeDevice,deviceSummary,summarize,incompletePairs} from './protocol.mjs'
 
 const $=query=>document.querySelector(query)
 const main=$('main'),notice=$('#notice')
-let values={},person=people[0],arch='arm64',dirty=false
+let values={},person=people[0],arch='arm64',dirty=false,measurements
 const element=(tag,text='',cls='')=>{
   const el=document.createElement(tag)
   el.textContent=text
@@ -26,14 +28,24 @@ function button(text,run) {
   el.onclick=run
   return el
 }
-function table(parent,heads,rows) {
+function table(parent,heads,rows,repeatLabels=false) {
   const grid=box(box(parent,'scroll'),'','table')
   const header=grid.createTHead().insertRow()
   for(const head of heads) header.append(element('th',head))
   const body=grid.createTBody()
   for(const data of rows) {
     const row=body.insertRow()
-    for(const text of data) row.insertCell().textContent=text
+    for(const text of data) {
+      const cell=row.insertCell()
+      cell.textContent=text
+      if(repeatLabels && cell.cellIndex) {
+        // The narrow layout stacks each run. Keep the native headers for
+        // assistive technology and expose the repeated labels visually.
+        const label=element('span',heads[cell.cellIndex],'run-label')
+        label.setAttribute('aria-hidden','true')
+        cell.prepend(label)
+      }
+    }
   }
 }
 function title(index,name,note) {
@@ -48,6 +60,7 @@ function section(name,note,parent=main) {
 function details(parent,title,...lines) {
   const detail=box(parent,'','details')
   detail.append(element('summary',title),...lines.map(text=>element('p',text)))
+  return detail
 }
 const unsaved='有未导出的记录，请在关闭前保存。'
 function changed() {
@@ -58,7 +71,7 @@ function changed() {
 function warn() {
   const {incidents,misses}=summarize(values)
   // Never display the names of individual records alongside the report.
-  if(location.hash==='#report') {
+  if(location.hash==='#report' || location.hash==='#performance') {
     $('#warning').textContent=[
       incidents.length?'暂停试读。请先排查风险，核对原件、输入和复制内容。':'',
       misses.length?'已记录关键漏报，请核对金额和整段删除。':''
@@ -187,6 +200,92 @@ function width() {
   }
   toggle()
 }
+function performanceReview() {
+  notice.textContent=dirty?unsaved:''
+  title('R02　/　同机对照','性能复核','在本机从原始样本重算两轮结果。保留原始目录，复核结果只在当前页面中显示，不写入试读或设备记录。')
+  const card=section('选择同一批测量','在 reading 结果目录中选取 main-a、candidate-a、candidate-b、main-b 四份 JSON。可以一并选中 summary.json 和 report.md，复核时会忽略这两份汇总。')
+  const actions=box(card,'actions')
+  const file=element('input')
+  file.id='measurements'
+  file.hidden=true
+  file.type='file'
+  file.accept='.json,.md'
+  file.multiple=true
+  const choose=button('选择测量文件',()=>file.click())
+  choose.className='primary'
+  const clear=button('清除复核结果',()=>{
+    measurements=undefined
+    show()
+    choose.focus()
+  })
+  actions.append(choose,clear,file)
+  const status=box(card,'','p')
+  status.role='status'
+  const result=box(main,'measurement-result')
+  function show() {
+    result.replaceChildren()
+    clear.hidden=!measurements
+    status.className=''
+    status.textContent=''
+    if(!measurements) return
+    const failed=measurements.rounds.filter(r=>r.missed.length).map(r=>r.round.toUpperCase())
+    status.textContent=(measurements.mac?'':'非 Mac 诊断。')+(failed.length?failed.join('、')+' 轮超标。':'两轮耗时均在阈值内。')+
+      (measurements.locked?'两份资源摘要均与工具包一致。':'请另核对两份资源的完整摘要。')
+    measurementDetails(result,measurements)
+  }
+  file.onchange=async()=>{
+    const files=[...file.files]
+    if(!files.length) return
+    file.value=''
+    measurements=undefined
+    show()
+    choose.disabled=true
+    status.textContent='正在复核…'
+    try {
+      const data=await readMeasurements(files,MOYUE_READING_BUILDS)
+      if(!file.isConnected) return
+      measurements=data
+      show()
+    } catch(error) {
+      status.className='danger'
+      status.textContent='无法复核。'+error.message
+    } finally {
+      choose.disabled=false
+      if(file.isConnected) choose.focus({preventScroll:true})
+    }
+  }
+  show()
+}
+function measurementDetails(parent,batch) {
+  const {mac,system,arch,samples,builds,rounds,withinLimits}=batch
+  const platform=mac?'macOS '+system:'非 Mac 诊断'
+  const summary=section(platform+' · '+arch,samples[0].utc.slice(0,19).replace('T',' ')+' UTC 开始。'+
+    (mac?'请核对基线来源、机型、真实输入法、选区与原处续读。':'仅用于排查耗时，R02 仍待 Mac 实测。'),parent)
+  table(summary,['构建','应用版本','资源摘要前 12 位'],[['main','基线'],['candidate','候选']]
+    .map(([id,name])=>[name,builds[id].app,builds[id].sha256.slice(0,12)]))
+  details(summary,'核对完整 SHA-256','基线　'+builds.main.sha256,'候选　'+builds.candidate.sha256)
+  const results=section(withinLimits?'两轮耗时':'有指标超过阈值',
+    '每轮单独判断。1 MiB 两项对照同轮基线，正数表示变慢。超标按原始精度判断。',parent)
+  table(results,['检查项','上限','A 轮','B 轮'],[
+    ['50 KiB 打开 P95','400 ms',...rounds.map(r=>r.smallP95+' ms')],
+    ['1 MiB 中位数变化','+10%',...rounds.map(r=>changePercent(r,'median',true))],
+    ['1 MiB P95 变化','+10%',...rounds.map(r=>changePercent(r,'p95',true))],
+    ['保存至提示 P95','2,000 ms',...rounds.map(r=>r.updateP95+' ms')]
+  ])
+  for(const r of rounds) if(r.missed.length)
+    results.append(element('p',r.round.toUpperCase()+' 轮超标　'+r.missed.join('、'),'danger'))
+  const times=details(results,'查看四次运行的耗时和系统负载',
+    '每项耗时均为中位数 / P95，单位为毫秒。负载为每次运行开始和结束时的一分钟平均值。')
+  const ms=series=>series?series.median+' / '+series.p95:'—'
+  table(times,['顺序','50 KiB 打开','1 MiB 打开','保存至提示','负载'],samples.map(r=>
+    [r.id,ms(r[51200]),ms(r[1048576]),ms(r.refresh),r.load1m.join(' → ')]),true)
+  const device=compareDevice(batch,values)
+  if(!device) return
+  const match=section('核对'+machines[arch]+'设备记录','按运行架构核对这三项资料。请另确认硬件和系统构建号，Finder 耗时仍需手动测量。',parent)
+  table(match,['资料','本批测量','设备记录','核对结果'],device.rows.map(r=>[r.label,r.expected,r.recorded,r.state]))
+  box(match,'actions').append(button(device.pending?'核对待确认资料':'查看设备记录',
+    ()=>visitField(device.pending||arch+'.system')))
+}
 const deviceTitles={V01:'系统与阅读',R13:'本机朗读',V04:'签名与公证'}
 function mac() {
   title('V01 · R13 · V04　/　实机','设备验收','每组记录对应一对设备和同一候选版本。换构建前先导出。未实测项保持空白，临时签名包不能勾选正式分发项。')
@@ -224,7 +323,7 @@ function mac() {
     }
     download(text,'墨阅设备-'+arch)
     notice.textContent='已请求下载单台设备记录。此文件不含试读和版心记录。'
-  }),button('合并设备记录',()=>file.click()),file)
+  }),button('合并设备记录',()=>file.click()),file,link('性能复核 →','#performance'))
   const profile=section(machines[arch]+' · 环境','应用摘要取安装包中 app.asar 的 SHA-256 前 12 位。冷、热打开从 Finder 双击计到正文可滚动。')
   group(profile,arch,equipment)
   for(const [key,items] of Object.entries(checks)) {
@@ -337,7 +436,7 @@ function report() {
     if(rows.length) table(card,heads,rows)
   }
 }
-const pages={overview,reading,width,mac,report}
+const pages={overview,reading,width,mac,report,performance:performanceReview}
 function render() {
   const page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'overview'
   for(const anchor of document.querySelectorAll('nav a')) {

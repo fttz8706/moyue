@@ -34,7 +34,7 @@ import { changeSize, prefs, style, hasPreferences } from './appearance'
 import { panels } from './panels'
 import { renderDocument, type DocumentView } from './render'
 import { initFind } from './find'
-import {readingPages} from './pages'
+import {readingPages,type PageMode} from './pages'
 import {readingStep} from './reading-profile'
 import { folderPanel } from './folders'
 import { outline } from './outline'
@@ -106,11 +106,11 @@ const updates=externalUpdates({
   },
   changed:()=>{markUpdatesStale(true);feedback.changed()},
   verified:()=>markUpdatesStale(false),
-  replace(next) {
+  replace(next,manual) {
     review.stop()
     const place=position.save()
     file=next
-    draw(place||0,'',true)
+    draw(place||0,'',manual?'refresh':'update')
     home.refresh()
   }
 })
@@ -435,14 +435,15 @@ function anchor(href:string, smooth = true) {
   if(target) jump(target,smooth)
   else toast('未找到链接指向的章节')
 }
-function draw(place:Place|number,hash='',refresh=false,edit?:OwnEdit) {
+function draw(place:Place|number,hash='',mode:PageMode='open',edit?:OwnEdit) {
   speech.stop()
   picker.close()
+  const refresh=mode!=='open'
   const point=typeof place==='number'?{ratio:place}:place
   const folds=refresh && view?rememberFolds(article,view.headings):undefined
   if(!refresh) document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
   workspace.activate(file.path)
-  try {page=deck.show(file,source,refresh)}
+  try {page=deck.show(file,source,mode)}
   catch {
     source = true
     page=deck.show(file,true)
@@ -466,7 +467,7 @@ function draw(place:Place|number,hash='',refresh=false,edit?:OwnEdit) {
   passage.set(source?undefined:article)
   toc.set(article,view.headings,source || /\.txt$/i.test(file.name),jump,refresh,view.words)
   review.set(file.path,article,view,edit)
-  map.set(article)
+  map.set(article,refresh)
   readingStep?.('navigation')
   if (find.visible()) find.search()
   const initial = main.scrollTop
@@ -530,7 +531,7 @@ async function navigate(target:string | OpenRequest | File,{index,refresh=false,
     file.path && prefs.remember && !hash ? savedPlaces()[file.path] : undefined
   const own=written && normalized(file.text)===written.text ? (written.clean?'clean':'mixed'):undefined
   const previousArticle=article
-  draw(place??saved??0,hash,refresh,own)
+  draw(place??saved??0,hash,refresh?'refresh':'open',own)
   if(own && review.count(file.path)) toast('本轮更新也包含你保存的修改')
   if(refresh) home.refresh()
   if (!refresh && article!==previousArticle) enterPage(article)

@@ -208,6 +208,34 @@ try {
     assert.ok(await p.locator('#wide article').evaluate(el=>el.scrollWidth===el.clientWidth && !el.classList.contains('pin-label')))
     await key('Escape')
   })
+  await step('a queued close cannot clear a second table opened immediately in the same dialog',async()=>{
+    await hide('#wide')
+    await resize(665,480)
+    await click('main .table-box>button')
+    await see('#wide article.pin-label')
+    const state=await p.evaluate(async()=>{
+      const dialog=document.querySelector('#wide')
+      const copy=dialog.querySelector('article')
+      const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}))
+      dialog.querySelector('button').click()
+      const cleared=!copy.firstElementChild && !copy.classList.contains('pin-label') && !copy.onscroll
+      const next=document.querySelectorAll('main .table-box>button')[1]
+      next.focus()
+      next.click()
+      await closed
+      await new Promise(resolve=>requestAnimationFrame(resolve))
+      return {cleared,open:dialog.open,heading:copy.querySelector('th')?.textContent,
+        pinned:copy.classList.contains('pin-label'),active:document.activeElement===copy.querySelector('th')}
+    })
+    assert.deepEqual(state,{cleared:true,open:true,heading:'特别长的第一列表头不能挡住后面的数字',
+      pinned:false,active:true})
+    await focus('ArrowDown','#wide tbody tr:first-child td:first-child')
+    await key('Escape')
+    await hide('#wide')
+    assert.equal(await p.locator('#wide table').count(),0)
+    assert.equal(await p.locator('main .table-box>button').nth(1).evaluate(el=>document.activeElement===el),true)
+    await resize(1440,920)
+  })
   await step('a clipped 45 cannot be read as 5, and exports keep the entire table',async()=>{
     const file=join(f.root,'站点.md')
     const source=(await readFile('examples/沿河流动图书馆.md','utf8')).split('\n').filter(row=>row.startsWith('|')).join('\n')

@@ -28,7 +28,7 @@ function cards({file,sentence,notes,target}) {
     '</div><small>只使用虚构材料，不需要登录或发送消息。可以随时停下。</small></main></html>'
   ].join('\n'))
 }
-export async function prepareTrial(parent=resolve('test-results')) {
+export async function prepareTrial(parent=resolve('test-results'),builds=null) {
   await mkdir(parent,{recursive:true})
   const dir=await mkdtemp(join(parent,'trial-'))
   async function copy(source,...target) {
@@ -37,7 +37,7 @@ export async function prepareTrial(parent=resolve('test-results')) {
     await copyFile(source,dest)
   }
   await build({entryPoints:['trials/observer.mjs'],outfile:join(dir,'observer.js'),bundle:true,
-    format:'iife',target:'safari15',charset:'utf8'})
+    define:{MOYUE_READING_BUILDS:JSON.stringify(builds)},format:'iife',target:'safari15',charset:'utf8'})
   for(const file of ['index.html','style.css']) await copy('trials/'+file,file)
   for(const file of ['mark.svg','mountains.webp']) await copy('src/'+file,file)
   for(const file of ['沿河流动图书馆.md','试读说明.md']) await copy('examples/'+file,'设备与版心',file)

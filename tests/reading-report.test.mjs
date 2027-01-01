@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {comparisonInputs} from '../scripts/compare-reading.mjs'
 import {documentOf} from '../scripts/reading-input.mjs'
+import {measurements} from './measurement-fixture.mjs'
 import assert from 'node:assert/strict'
 import {metric,summarize,order,markdown} from '../scripts/reading-report.mjs'
 
@@ -21,15 +22,7 @@ test('paired diagnostics and normal runs keep the original R02 sample bytes',()=
 
 // Deliberately synthetic boundaries. Real runs are kept under benchmarks/.
 const series=n=>metric(Array(30).fill(n))
-function fixtures() {
-  return Object.fromEntries(order.map((id,i)=>{
-    const base=id.startsWith('main')
-    return [id,{id,startMs:500,load1m:[1,2],asarSha256:(base?'a':'b').repeat(64),
-      environment:{os:'linux',release:'test',cores:1,arch:'x64',app:'test',node:'test',electron:'test',cpu:'test',
-        experiment:'example',utc:new Date(10000+i*1000).toISOString(),runs:30,warmup:3,window:[1220,860],scale:1,reducedMotion:true},
-      51200:series(400),1048576:series(base?1000:1100),...base?{}:{refresh:series(2000)}}]
-  }))
-}
+const fixtures=()=>measurements(undefined,'linux')
 test('nearest-rank P95, even median and inclusive targets, Linux remains diagnostic',()=>{
   const times=metric(Array.from({length:30},(_,i)=>i+1))
   assert.equal(times.median,15.5)
@@ -46,6 +39,8 @@ test('an overrun stays visible in the individual round even if it rounds down fo
   const result=summarize(data)
   assert.equal(result.withinLimits,false)
   assert.deepEqual(result.rounds.map(row=>row.missed),[['1 MiB 中位数','1 MiB P95','50 KiB P95'],['更新 P95']])
+  assert.ok(markdown(result).includes('| A | 超过 10% | 超过 10% |'))
+  assert.ok(markdown(result).includes('| B | 10.00% | 10.00% |'))
 })
 test('reject incomplete, mixed, misordered, instrumented or contradictory reports',()=>{
   for(const change of [

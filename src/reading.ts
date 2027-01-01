@@ -282,7 +282,10 @@ function showTable(wrap:HTMLElement) {
     const cells=rows[index]?.cells
     if(cells?.length) select(cells[Math.min(column,cells.length-1)])
   }
-  wide.onclose=()=>{
+  // The close event is queued. By the time it fires the same dialog may
+  // already contain a different table. Retire this copy during the close.
+  wide.onbeforetoggle=event=>{
+    if(event.newState!=='closed') return
     size?.disconnect()
     target.classList.remove('pin-label')
     target.style.removeProperty('--label-width')
@@ -292,7 +295,7 @@ function showTable(wrap:HTMLElement) {
     clearTimeout(resetHint)
     hint.textContent=help
     target.replaceChildren()
-    target.onscroll=target.onkeydown=target.onclick=wide.onclose=null
+    target.onscroll=target.onkeydown=target.onclick=wide.onbeforetoggle=null
   }
 }
 
@@ -414,8 +417,11 @@ export function minimap(main:HTMLElement) {
   }
   map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);map.onpointermove!(e)}
   return {
-    set(next:HTMLElement) {
+    set(next:HTMLElement,refresh=false) {
       article=next
+      // An external edit can preserve the article and its dimensions
+      // while changing the heading shown under the pointer.
+      if(refresh) cache.delete(article)
       observer.disconnect()
       observer.observe(article)
       observer.observe(main)

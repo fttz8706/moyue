@@ -63,7 +63,10 @@ td:first-child{font-weight:550}
 input[type=checkbox]{width:17px;height:17px;min-height:17px;accent-color:var(--accent)}
 details{border-left:2px solid #92b7a4;padding-left:14px;margin-top:15px}
 summary{font-size:14px;cursor:pointer;color:var(--accent);font-weight:550}
-details p{font-size:14px;margin-top:8px}
+details p{font-size:14px;margin-top:8px;overflow-wrap:anywhere}
+.run-label{display:none}
+.measurement-result details :is(th,td):not(:first-child){white-space:normal}
+section p[role=status]:not(:empty){margin-top:12px}
 .pending-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr));gap:8px}
 .pending-fields button{text-align:left;font-weight:400;line-height:1.55;padding:8px 12px}
 .field:focus-within>span{color:var(--accent);font-weight:600}
@@ -79,6 +82,15 @@ details p{font-size:14px;margin-top:8px}
  button{padding-inline:10px}h1{font-size:26px}.line{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}.line>div{grid-column:1/-1}
  .hero,section,fieldset{padding:16px}.hero p{max-width:none}.hero{background:#e8f1e9}.metrics{grid-template-columns:1fr;gap:8px}
  .metrics a{padding:10px 16px}.metrics b{display:inline;font-size:19px;padding:0 10px}nav{font-size:14px;gap:1px}nav a{padding-inline:4px}
+ .measurement-result :is(th,td){padding:10px 5px;font-size:13px;white-space:normal;line-height:1.5;overflow-wrap:anywhere}
+ .measurement-result td:first-child{word-break:keep-all}
+ .measurement-result :is(th,td):not(:first-child){text-align:right}
+ .measurement-result details{padding-left:9px}
+ .measurement-result details thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .measurement-result details tbody tr{display:block;margin-top:9px}
+ .measurement-result details tbody td{display:flex;justify-content:space-between;gap:6px;padding:6px 8px}
+ .measurement-result details tbody td:first-child{background:#f3f6f3;font-weight:600}
+ .run-label{display:block;color:var(--muted);text-align:left}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .prompt{max-width:760px;padding:clamp(22px,6vw,62px);margin:6vh auto}

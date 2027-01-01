@@ -7,7 +7,7 @@ import type {DocumentData} from '../native/shared'
 // replacing an in-flight user navigation or registering another file watcher.
 export function externalUpdates(actions:{
   current:()=>DocumentData|undefined, blocked:()=>boolean, inspecting:()=>boolean,
-  replace:(file:DocumentData)=>void,unavailable:()=>()=>void,changed:()=>void,verified:()=>void
+  replace:(file:DocumentData,manual:boolean)=>void,unavailable:()=>()=>void,changed:()=>void,verified:()=>void
 }) {
   const main=document.querySelector('main')!
   const bar=el('div')
@@ -93,7 +93,7 @@ export function externalUpdates(actions:{
       actions.verified()
       return
     }
-    actions.replace(next)
+    actions.replace(next,manual)
   }
   function changed() {
     ++serial
