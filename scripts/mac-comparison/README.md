@@ -38,9 +38,20 @@ node scripts/reading-latency.mjs candidate.asar
 # 重复打开当前文档，再分段测量 50 KiB 保存
 node scripts/reading-active.mjs candidate.asar
 
+# 重复打开当前 1 MiB 图文，等到本地图片重新解码
+node scripts/reading-active.mjs candidate.asar --images
+
+# 交替切换两篇和三篇 50 KiB 纯文字文档，检查正文节点复用
+node scripts/reading-tabs.mjs candidate.asar
+
+# 轮换不同的长文，记录首读、切回和连续滚动
+TEST_ASAR="$PWD/candidate.asar" METRICS="cycle-$(date +%Y%m%d-%H%M%S).json" node scripts/reading-cycle.mjs
+
 # 1 MiB 图文中段续读，前后同时换稿
 node scripts/reading-revisions.mjs candidate.asar
 ```
+
+两种同页测量分别生成新的 `active.json`。图文模式每次都核对本地图片地址已经更新，等图片解码完成后再等两帧，只记录打开耗时。命令输出的「复用当前正文」指原有正文节点仍在页面中。选区、章节折叠、同名换图和延迟返回另由下方的长文回归检查。
 
 ## 可选桌面回归
 
@@ -50,6 +61,7 @@ node scripts/reading-revisions.mjs candidate.asar
 export TEST_ASAR="$PWD/candidate.asar"
 node tests/long-reading.mjs
 node tests/continuity.mjs
+node tests/note-opens.mjs
 node tests/scale.mjs
 node tests/reading-recovery.mjs
 node tests/reference.mjs

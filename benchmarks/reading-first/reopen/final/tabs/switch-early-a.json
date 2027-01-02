@@ -1,0 +1,1411 @@
+{
+  "meta": {
+    "utc": "2027-01-01T11:42:02.313Z",
+    "sha256": "e9a6bc5ec31bf314d5d3863e573ded2ae598719aee98cfc3b0df9c5d23f935fc",
+    "system": [
+      "linux",
+      "x64",
+      2
+    ],
+    "runs": 30,
+    "warmup": 6,
+    "size": 51200,
+    "files": [
+      "11591077c74852b80667fbb42f951dba086fa1beecf8a31a8800ee806afb0d2f",
+      "ee4733da6349a0db2620a7b421a34cb5f4ab82ed7af1105fb84d0649e9728daf",
+      "f16ca7649aebfa886d9923943d0cd404f5296f08fbb70cdfff3df62df66a3db4"
+    ],
+    "browser": [
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) 墨阅/2.4.4 Chrome/148.0.7778.280 Electron/42.11.18 Safari/537.36",
+      1220,
+      860,
+      1
+    ]
+  },
+  "batches": [
+    {
+      "count": 2,
+      "load": [
+        7.67,
+        6.57
+      ],
+      "rows": [
+        {
+          "idx": 0,
+          "ms": 203.585,
+          "cpu": {
+            "ThreadTime": 87.692,
+            "LayoutDuration": 0.966,
+            "RecalcStyleDuration": 2.701
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 199.904,
+          "cpu": {
+            "ThreadTime": 89.448,
+            "LayoutDuration": 1.061,
+            "RecalcStyleDuration": 2.867
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 194.286,
+          "cpu": {
+            "ThreadTime": 14.573,
+            "LayoutDuration": 1.075,
+            "RecalcStyleDuration": 3.084
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 282.378,
+          "cpu": {
+            "ThreadTime": 12.802,
+            "LayoutDuration": 0.954,
+            "RecalcStyleDuration": 2.648
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 204.056,
+          "cpu": {
+            "ThreadTime": 15.394,
+            "LayoutDuration": 1.085,
+            "RecalcStyleDuration": 3.404
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 280.249,
+          "cpu": {
+            "ThreadTime": 13.161,
+            "LayoutDuration": 0.817,
+            "RecalcStyleDuration": 2.482
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 206.417,
+          "cpu": {
+            "ThreadTime": 92.487,
+            "LayoutDuration": 1.025,
+            "RecalcStyleDuration": 3.347
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 192.153,
+          "cpu": {
+            "ThreadTime": 13.581,
+            "LayoutDuration": 1.142,
+            "RecalcStyleDuration": 3.112
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 196.004,
+          "cpu": {
+            "ThreadTime": 14.978,
+            "LayoutDuration": 1.047,
+            "RecalcStyleDuration": 3.128
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 196.169,
+          "cpu": {
+            "ThreadTime": 13.526,
+            "LayoutDuration": 0.713,
+            "RecalcStyleDuration": 2.237
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 193.31,
+          "cpu": {
+            "ThreadTime": 82.689,
+            "LayoutDuration": 1.089,
+            "RecalcStyleDuration": 3.016
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 194.03,
+          "cpu": {
+            "ThreadTime": 13.42,
+            "LayoutDuration": 1.024,
+            "RecalcStyleDuration": 3.211
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 195.221,
+          "cpu": {
+            "ThreadTime": 13.134,
+            "LayoutDuration": 0.85,
+            "RecalcStyleDuration": 2.656
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 198.143,
+          "cpu": {
+            "ThreadTime": 12.551,
+            "LayoutDuration": 0.867,
+            "RecalcStyleDuration": 2.558
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 209.991,
+          "cpu": {
+            "ThreadTime": 90.399,
+            "LayoutDuration": 1.338,
+            "RecalcStyleDuration": 3.295
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 280.986,
+          "cpu": {
+            "ThreadTime": 88.89,
+            "LayoutDuration": 0.909,
+            "RecalcStyleDuration": 2.492
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 202.045,
+          "cpu": {
+            "ThreadTime": 87.195,
+            "LayoutDuration": 0.981,
+            "RecalcStyleDuration": 2.604
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 194.52,
+          "cpu": {
+            "ThreadTime": 12.85,
+            "LayoutDuration": 0.922,
+            "RecalcStyleDuration": 2.62
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 194.822,
+          "cpu": {
+            "ThreadTime": 158.958,
+            "LayoutDuration": 1.053,
+            "RecalcStyleDuration": 2.677
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 195.412,
+          "cpu": {
+            "ThreadTime": 13.96,
+            "LayoutDuration": 1.009,
+            "RecalcStyleDuration": 2.831
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 196.341,
+          "cpu": {
+            "ThreadTime": 86.019,
+            "LayoutDuration": 0.983,
+            "RecalcStyleDuration": 74.064
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 193.934,
+          "cpu": {
+            "ThreadTime": 12.679,
+            "LayoutDuration": 0.992,
+            "RecalcStyleDuration": 2.534
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 199.173,
+          "cpu": {
+            "ThreadTime": 16.074,
+            "LayoutDuration": 0.96,
+            "RecalcStyleDuration": 2.754
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 213.782,
+          "cpu": {
+            "ThreadTime": 14.521,
+            "LayoutDuration": 1.108,
+            "RecalcStyleDuration": 2.971
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 295.988,
+          "cpu": {
+            "ThreadTime": 93.148,
+            "LayoutDuration": 1.397,
+            "RecalcStyleDuration": 3.701
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 210.613,
+          "cpu": {
+            "ThreadTime": 89.396,
+            "LayoutDuration": 76.119,
+            "RecalcStyleDuration": 3.146
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 294.781,
+          "cpu": {
+            "ThreadTime": 15.824,
+            "LayoutDuration": 1.239,
+            "RecalcStyleDuration": 3.459
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 388.527,
+          "cpu": {
+            "ThreadTime": 14.189,
+            "LayoutDuration": 0.807,
+            "RecalcStyleDuration": 2.624
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 203.636,
+          "cpu": {
+            "ThreadTime": 87.344,
+            "LayoutDuration": 0.867,
+            "RecalcStyleDuration": 77.128
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 281.083,
+          "cpu": {
+            "ThreadTime": 15.915,
+            "LayoutDuration": 1.221,
+            "RecalcStyleDuration": 3.377
+          },
+          "reused": true,
+          "retained": 1
+        }
+      ],
+      "after": {
+        "documents": 4,
+        "nodes": 2154,
+        "jsEventListeners": 237,
+        "jsBytes": 6693172
+      },
+      "height": 18541
+    },
+    {
+      "count": 3,
+      "load": [
+        6.57,
+        6.17
+      ],
+      "rows": [
+        {
+          "idx": 0,
+          "ms": 394.723,
+          "cpu": {
+            "ThreadTime": 197.334,
+            "LayoutDuration": 82.459,
+            "RecalcStyleDuration": 5.074
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 295.536,
+          "cpu": {
+            "ThreadTime": 103.804,
+            "LayoutDuration": 83.228,
+            "RecalcStyleDuration": 4.89
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 279.179,
+          "cpu": {
+            "ThreadTime": 171.313,
+            "LayoutDuration": 6.737,
+            "RecalcStyleDuration": 4.095
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 207.837,
+          "cpu": {
+            "ThreadTime": 96.29,
+            "LayoutDuration": 79.852,
+            "RecalcStyleDuration": 3.943
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 293.707,
+          "cpu": {
+            "ThreadTime": 100.509,
+            "LayoutDuration": 6.525,
+            "RecalcStyleDuration": 4.095
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 281.87,
+          "cpu": {
+            "ThreadTime": 173.918,
+            "LayoutDuration": 82.081,
+            "RecalcStyleDuration": 4.336
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 295.983,
+          "cpu": {
+            "ThreadTime": 176.624,
+            "LayoutDuration": 7.208,
+            "RecalcStyleDuration": 79.266
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 293.676,
+          "cpu": {
+            "ThreadTime": 102.46,
+            "LayoutDuration": 7.917,
+            "RecalcStyleDuration": 5.383
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 287.721,
+          "cpu": {
+            "ThreadTime": 178.713,
+            "LayoutDuration": 7.563,
+            "RecalcStyleDuration": 5.027
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 295.254,
+          "cpu": {
+            "ThreadTime": 180.318,
+            "LayoutDuration": 8.253,
+            "RecalcStyleDuration": 5.036
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 204.762,
+          "cpu": {
+            "ThreadTime": 99.407,
+            "LayoutDuration": 7.428,
+            "RecalcStyleDuration": 78.498
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 295.227,
+          "cpu": {
+            "ThreadTime": 103.78,
+            "LayoutDuration": 83.862,
+            "RecalcStyleDuration": 5.163
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 295.822,
+          "cpu": {
+            "ThreadTime": 103.25,
+            "LayoutDuration": 7.321,
+            "RecalcStyleDuration": 4.648
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 283.362,
+          "cpu": {
+            "ThreadTime": 174.165,
+            "LayoutDuration": 8.041,
+            "RecalcStyleDuration": 76.737
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 304.233,
+          "cpu": {
+            "ThreadTime": 181.188,
+            "LayoutDuration": 7.459,
+            "RecalcStyleDuration": 80.243
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 197.595,
+          "cpu": {
+            "ThreadTime": 103.955,
+            "LayoutDuration": 83.58,
+            "RecalcStyleDuration": 4.647
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 212.244,
+          "cpu": {
+            "ThreadTime": 101.82,
+            "LayoutDuration": 83.465,
+            "RecalcStyleDuration": 4.938
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 294.423,
+          "cpu": {
+            "ThreadTime": 103.189,
+            "LayoutDuration": 83.323,
+            "RecalcStyleDuration": 5.564
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 384.023,
+          "cpu": {
+            "ThreadTime": 180.944,
+            "LayoutDuration": 84.71,
+            "RecalcStyleDuration": 5.698
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 204.925,
+          "cpu": {
+            "ThreadTime": 98.891,
+            "LayoutDuration": 80.834,
+            "RecalcStyleDuration": 4.403
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 297.402,
+          "cpu": {
+            "ThreadTime": 104.281,
+            "LayoutDuration": 7.737,
+            "RecalcStyleDuration": 4.664
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 291.741,
+          "cpu": {
+            "ThreadTime": 99.581,
+            "LayoutDuration": 80.124,
+            "RecalcStyleDuration": 4.813
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 199.47,
+          "cpu": {
+            "ThreadTime": 101.483,
+            "LayoutDuration": 7.814,
+            "RecalcStyleDuration": 4.773
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 216.376,
+          "cpu": {
+            "ThreadTime": 101.048,
+            "LayoutDuration": 82.578,
+            "RecalcStyleDuration": 4.566
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 283.898,
+          "cpu": {
+            "ThreadTime": 170.83,
+            "LayoutDuration": 7.26,
+            "RecalcStyleDuration": 4.354
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 305.166,
+          "cpu": {
+            "ThreadTime": 129.844,
+            "LayoutDuration": 10.632,
+            "RecalcStyleDuration": 80.412
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 393.21,
+          "cpu": {
+            "ThreadTime": 115.296,
+            "LayoutDuration": 7.249,
+            "RecalcStyleDuration": 4.159
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 296.077,
+          "cpu": {
+            "ThreadTime": 97.668,
+            "LayoutDuration": 6.607,
+            "RecalcStyleDuration": 78.709
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 293.714,
+          "cpu": {
+            "ThreadTime": 99.723,
+            "LayoutDuration": 82.819,
+            "RecalcStyleDuration": 3.756
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 296.508,
+          "cpu": {
+            "ThreadTime": 101.095,
+            "LayoutDuration": 6.746,
+            "RecalcStyleDuration": 4.68
+          },
+          "reused": false,
+          "retained": 1
+        }
+      ],
+      "after": {
+        "documents": 4,
+        "nodes": 2165,
+        "jsEventListeners": 247,
+        "jsBytes": 6894188
+      },
+      "height": 18541
+    },
+    {
+      "count": 3,
+      "load": [
+        6.17,
+        5.45
+      ],
+      "rows": [
+        {
+          "idx": 0,
+          "ms": 200.392,
+          "cpu": {
+            "ThreadTime": 100.933,
+            "LayoutDuration": 82.649,
+            "RecalcStyleDuration": 4.538
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 298.411,
+          "cpu": {
+            "ThreadTime": 181.777,
+            "LayoutDuration": 8.914,
+            "RecalcStyleDuration": 81.046
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 196.79,
+          "cpu": {
+            "ThreadTime": 98.849,
+            "LayoutDuration": 7.75,
+            "RecalcStyleDuration": 78.313
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 203.435,
+          "cpu": {
+            "ThreadTime": 96.574,
+            "LayoutDuration": 5.701,
+            "RecalcStyleDuration": 3.617
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 283.809,
+          "cpu": {
+            "ThreadTime": 93.768,
+            "LayoutDuration": 6.122,
+            "RecalcStyleDuration": 3.69
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 204.829,
+          "cpu": {
+            "ThreadTime": 22.943,
+            "LayoutDuration": 6.446,
+            "RecalcStyleDuration": 3.756
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 384.577,
+          "cpu": {
+            "ThreadTime": 181.765,
+            "LayoutDuration": 85.365,
+            "RecalcStyleDuration": 5.126
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 201.718,
+          "cpu": {
+            "ThreadTime": 101.771,
+            "LayoutDuration": 8.131,
+            "RecalcStyleDuration": 4.363
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 393.095,
+          "cpu": {
+            "ThreadTime": 103.471,
+            "LayoutDuration": 83.911,
+            "RecalcStyleDuration": 4.548
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 599.559,
+          "cpu": {
+            "ThreadTime": 179.691,
+            "LayoutDuration": 85.301,
+            "RecalcStyleDuration": 80.16
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 401.223,
+          "cpu": {
+            "ThreadTime": 177.112,
+            "LayoutDuration": 83.625,
+            "RecalcStyleDuration": 4.739
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 212.763,
+          "cpu": {
+            "ThreadTime": 106.823,
+            "LayoutDuration": 84.961,
+            "RecalcStyleDuration": 5.26
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 283.822,
+          "cpu": {
+            "ThreadTime": 97.387,
+            "LayoutDuration": 7.427,
+            "RecalcStyleDuration": 4.532
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 298.182,
+          "cpu": {
+            "ThreadTime": 103.538,
+            "LayoutDuration": 9.687,
+            "RecalcStyleDuration": 6.659
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 319.006,
+          "cpu": {
+            "ThreadTime": 177.354,
+            "LayoutDuration": 8.51,
+            "RecalcStyleDuration": 4.678
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 212.45,
+          "cpu": {
+            "ThreadTime": 100.927,
+            "LayoutDuration": 83.959,
+            "RecalcStyleDuration": 4.296
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 296.324,
+          "cpu": {
+            "ThreadTime": 101.673,
+            "LayoutDuration": 83.327,
+            "RecalcStyleDuration": 4.683
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 209.242,
+          "cpu": {
+            "ThreadTime": 102.307,
+            "LayoutDuration": 83.146,
+            "RecalcStyleDuration": 4.327
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 203.034,
+          "cpu": {
+            "ThreadTime": 105.106,
+            "LayoutDuration": 84.108,
+            "RecalcStyleDuration": 5.524
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 294.603,
+          "cpu": {
+            "ThreadTime": 183.631,
+            "LayoutDuration": 10.612,
+            "RecalcStyleDuration": 5.944
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 298.914,
+          "cpu": {
+            "ThreadTime": 103.598,
+            "LayoutDuration": 8.576,
+            "RecalcStyleDuration": 79.527
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 486.334,
+          "cpu": {
+            "ThreadTime": 105.581,
+            "LayoutDuration": 11.567,
+            "RecalcStyleDuration": 78.75
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 798.428,
+          "cpu": {
+            "ThreadTime": 177.953,
+            "LayoutDuration": 83.753,
+            "RecalcStyleDuration": 4.745
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 301.967,
+          "cpu": {
+            "ThreadTime": 100.449,
+            "LayoutDuration": 82.495,
+            "RecalcStyleDuration": 4.463
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 394.184,
+          "cpu": {
+            "ThreadTime": 282.197,
+            "LayoutDuration": 9.792,
+            "RecalcStyleDuration": 4.946
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 209.1,
+          "cpu": {
+            "ThreadTime": 98.973,
+            "LayoutDuration": 7.032,
+            "RecalcStyleDuration": 79.645
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 211.657,
+          "cpu": {
+            "ThreadTime": 98.731,
+            "LayoutDuration": 81.998,
+            "RecalcStyleDuration": 4.054
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 112.121,
+          "cpu": {
+            "ThreadTime": 153.651,
+            "LayoutDuration": 71.881,
+            "RecalcStyleDuration": 4.07
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 209.438,
+          "cpu": {
+            "ThreadTime": 100.192,
+            "LayoutDuration": 80.796,
+            "RecalcStyleDuration": 4.557
+          },
+          "reused": false,
+          "retained": 1
+        },
+        {
+          "idx": 2,
+          "ms": 184.418,
+          "cpu": {
+            "ThreadTime": 91.036,
+            "LayoutDuration": 7.566,
+            "RecalcStyleDuration": 67.169
+          },
+          "reused": false,
+          "retained": 1
+        }
+      ],
+      "after": {
+        "documents": 4,
+        "nodes": 2165,
+        "jsEventListeners": 247,
+        "jsBytes": 6936232
+      },
+      "height": 18541
+    },
+    {
+      "count": 2,
+      "load": [
+        5.45,
+        4.93
+      ],
+      "rows": [
+        {
+          "idx": 0,
+          "ms": 178.682,
+          "cpu": {
+            "ThreadTime": 90.592,
+            "LayoutDuration": 1.226,
+            "RecalcStyleDuration": 3.312
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 100.959,
+          "cpu": {
+            "ThreadTime": 13.172,
+            "LayoutDuration": 0.95,
+            "RecalcStyleDuration": 2.496
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 189.688,
+          "cpu": {
+            "ThreadTime": 79.6,
+            "LayoutDuration": 1.24,
+            "RecalcStyleDuration": 69.171
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 96.879,
+          "cpu": {
+            "ThreadTime": 74.676,
+            "LayoutDuration": 0.8,
+            "RecalcStyleDuration": 2.549
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 113.109,
+          "cpu": {
+            "ThreadTime": 12.529,
+            "LayoutDuration": 0.737,
+            "RecalcStyleDuration": 2.549
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 172.626,
+          "cpu": {
+            "ThreadTime": 14.249,
+            "LayoutDuration": 1.016,
+            "RecalcStyleDuration": 2.777
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 195.775,
+          "cpu": {
+            "ThreadTime": 80.973,
+            "LayoutDuration": 0.736,
+            "RecalcStyleDuration": 2.115
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 111.308,
+          "cpu": {
+            "ThreadTime": 10.243,
+            "LayoutDuration": 0.709,
+            "RecalcStyleDuration": 2.128
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 169.46,
+          "cpu": {
+            "ThreadTime": 10.472,
+            "LayoutDuration": 0.79,
+            "RecalcStyleDuration": 2.064
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 106.522,
+          "cpu": {
+            "ThreadTime": 11.92,
+            "LayoutDuration": 0.801,
+            "RecalcStyleDuration": 2.283
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 112.287,
+          "cpu": {
+            "ThreadTime": 78.981,
+            "LayoutDuration": 0.882,
+            "RecalcStyleDuration": 2.38
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 176.852,
+          "cpu": {
+            "ThreadTime": 12.685,
+            "LayoutDuration": 0.786,
+            "RecalcStyleDuration": 2.468
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 111.46,
+          "cpu": {
+            "ThreadTime": 12.447,
+            "LayoutDuration": 1.026,
+            "RecalcStyleDuration": 2.63
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 164.857,
+          "cpu": {
+            "ThreadTime": 13.183,
+            "LayoutDuration": 0.917,
+            "RecalcStyleDuration": 2.47
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 109.068,
+          "cpu": {
+            "ThreadTime": 10.503,
+            "LayoutDuration": 0.68,
+            "RecalcStyleDuration": 2.103
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 96.388,
+          "cpu": {
+            "ThreadTime": 10.498,
+            "LayoutDuration": 0.694,
+            "RecalcStyleDuration": 2.258
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 96.17,
+          "cpu": {
+            "ThreadTime": 75.51,
+            "LayoutDuration": 0.705,
+            "RecalcStyleDuration": 2.077
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 94.529,
+          "cpu": {
+            "ThreadTime": 77.807,
+            "LayoutDuration": 0.742,
+            "RecalcStyleDuration": 2.175
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 187.782,
+          "cpu": {
+            "ThreadTime": 86.39,
+            "LayoutDuration": 0.85,
+            "RecalcStyleDuration": 2.9
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 106.573,
+          "cpu": {
+            "ThreadTime": 79.469,
+            "LayoutDuration": 0.918,
+            "RecalcStyleDuration": 2.553
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 93.384,
+          "cpu": {
+            "ThreadTime": 78.299,
+            "LayoutDuration": 1,
+            "RecalcStyleDuration": 2.569
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 210.148,
+          "cpu": {
+            "ThreadTime": 106.028,
+            "LayoutDuration": 0.93,
+            "RecalcStyleDuration": 2.912
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 98.11,
+          "cpu": {
+            "ThreadTime": 10.494,
+            "LayoutDuration": 0.726,
+            "RecalcStyleDuration": 2.205
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 108.595,
+          "cpu": {
+            "ThreadTime": 10.121,
+            "LayoutDuration": 0.653,
+            "RecalcStyleDuration": 1.93
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 96.136,
+          "cpu": {
+            "ThreadTime": 9.934,
+            "LayoutDuration": 0.642,
+            "RecalcStyleDuration": 1.867
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 182.357,
+          "cpu": {
+            "ThreadTime": 11.472,
+            "LayoutDuration": 0.77,
+            "RecalcStyleDuration": 2.301
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 106.994,
+          "cpu": {
+            "ThreadTime": 11.673,
+            "LayoutDuration": 0.776,
+            "RecalcStyleDuration": 2.346
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 95.793,
+          "cpu": {
+            "ThreadTime": 75.717,
+            "LayoutDuration": 0.762,
+            "RecalcStyleDuration": 2.315
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 0,
+          "ms": 184.155,
+          "cpu": {
+            "ThreadTime": 10.768,
+            "LayoutDuration": 0.775,
+            "RecalcStyleDuration": 2.193
+          },
+          "reused": true,
+          "retained": 1
+        },
+        {
+          "idx": 1,
+          "ms": 123.836,
+          "cpu": {
+            "ThreadTime": 88.816,
+            "LayoutDuration": 0.924,
+            "RecalcStyleDuration": 2.538
+          },
+          "reused": true,
+          "retained": 1
+        }
+      ],
+      "after": {
+        "documents": 4,
+        "nodes": 2165,
+        "jsEventListeners": 247,
+        "jsBytes": 6972264
+      },
+      "height": 18541
+    }
+  ]
+}

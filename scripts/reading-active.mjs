@@ -3,23 +3,29 @@
 // Keep these samples separate from R02, which rotates three different files.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {mkdir,mkdtemp,writeFile} from 'node:fs/promises'
+import {copyFile,mkdir,mkdtemp,readFile,writeFile} from 'node:fs/promises'
 import {arch,cpus,loadavg,platform,release} from 'node:os'
 import {join,resolve} from 'node:path'
 import {fixture} from '../tests/editor-fixture.mjs'
 import {documentOf,readingBuild} from './reading-input.mjs'
 import {metric} from './reading-report.mjs'
 
-assert.equal(process.argv.length,3,'请提供一份 .app 或 .asar 路径')
+const images=process.argv.length===4 && process.argv[3]==='--images'
+assert.ok(process.argv.length===3 || images,'请提供一份 .app 或 .asar 路径。测图文时在路径后加 --images')
 const {asar,sha256}=await readingBuild(process.argv[2])
 process.env.TEST_ASAR=asar
-const data=documentOf(51200),runs=30,warmup=3
+const data=documentOf(images?1024*1024:51200),runs=30,warmup=3
 const reader=await fixture('reading-active')
 try {
   const path=join(reader.root,'同页复查.md')
   await writeFile(path,data)
   const meta={utc:new Date().toISOString(),platform:[platform(),release(),arch(),cpus().length],
     build:sha256,load:[loadavg()[0]],file:createHash('sha256').update(data).digest('hex'),runs,warmup}
+  if(images) {
+    const photo=join(reader.root,'venue.webp')
+    await copyFile('src/mountains.webp',photo)
+    meta.image=createHash('sha256').update(await readFile(photo)).digest('hex')
+  }
   await reader.launch()
   const {p}=reader
   await p.emulateMedia({reducedMotion:'reduce'})
@@ -27,6 +33,20 @@ try {
   await reader.open(path)
   await reader.wait(path=>document.querySelector('#filename')?.title===path &&
     document.querySelector('main').scrollHeight>innerHeight,path)
+  // A word-count mutation alone doesn't guarantee that this read has
+  // finished. Require a different local blob and wait for decoded pixels.
+  async function waitForPhoto() {
+    await reader.wait(()=>{
+      const img=document.querySelector('main article:not([aria-hidden]) img')
+      return img?.src.startsWith('blob:') && img.src!==window.lastPhoto && img.naturalWidth>0
+    })
+    await p.evaluate(async()=>{
+      const img=document.querySelector('main article:not([aria-hidden]) img')
+      await img.decode()
+      window.lastPhoto=img.src
+    })
+  }
+  if(images) await waitForPhoto()
   meta.browser=await p.evaluate(async()=>{
     await document.fonts.ready
     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
@@ -51,6 +71,7 @@ try {
     const start=performance.now()
     await reader.open(path)
     await reader.wait(n=>window.draws>=n,n)
+    if(images) await waitForPhoto()
     const page=await p.evaluate(async()=>{
       await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
       return {...window.checkPage(),draws:window.draws}
@@ -73,7 +94,7 @@ try {
   }
   await client.detach()
   meta.load.push(loadavg()[0])
-  const saves=await measureSaves(p,path)
+  const saves=images?undefined:await measureSaves(p,path)
   meta.load.push(loadavg()[0])
   assert.deepEqual(reader.errors,[])
   assert.deepEqual(reader.requests,[])
@@ -88,10 +109,12 @@ try {
     const {median,p95}=metric(values)
     console.log(name,'中位数 / P95（毫秒）',median,'/',p95)
   }
-  console.log('保存到更新提示的分段计时（毫秒）')
-  for(const key of ['detect','quiet','readAndDraw','visibility','driver','total']) {
-    const {median,p95}=metric(saves.map(row=>row[key]))
-    console.log(key,'中位数 / P95',median,'/',p95)
+  if(saves) {
+    console.log('保存到更新提示的分段计时（毫秒）')
+    for(const key of ['detect','quiet','readAndDraw','visibility','driver','total']) {
+      const {median,p95}=metric(saves.map(row=>row[key]))
+      console.log(key,'中位数 / P95',median,'/',p95)
+    }
   }
 } finally {await reader.cleanup()}
 

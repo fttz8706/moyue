@@ -99,8 +99,8 @@ test('a standalone Mac kit is fresh, verifies every file and pins the same test 
     assert.equal(listed.get('mac-comparison/'+id+'.asar'),hash)
   }
   assert.ok(!handbook.includes(parent))
-  for(const file of ['scripts/compare-reading.mjs','scripts/reading-metrics.mjs','scripts/reading-revisions.mjs',
-    'tests/long-reading.mjs','tests/editor-fixture.mjs','src/mountains.webp'])
+  for(const file of ['scripts/compare-reading.mjs','scripts/reading-metrics.mjs','scripts/reading-revisions.mjs','scripts/reading-tabs.mjs',
+    'tests/long-reading.mjs','tests/note-opens.mjs','tests/editor-fixture.mjs','src/mountains.webp'])
     assert.ok(listed.has('mac-comparison/'+file),file)
   const lock=JSON.parse(await readFile('package-lock.json','utf8'))
   const pkg=JSON.parse(await readFile(join(dir,'mac-comparison/package.json'),'utf8'))

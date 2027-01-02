@@ -1,5 +1,5 @@
 import {fixture} from './editor-fixture.mjs'
-import {writeFile,readFile,rename,stat,utimes} from 'node:fs/promises'
+import {writeFile,readFile,rename,stat,utimes,unlink} from 'node:fs/promises'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 
@@ -423,6 +423,122 @@ try {
     await painted()
     assert.equal(await body(),patched)
     assert.equal(await readFile(plan,'utf8'),revised)
+  })
+  const album=join(root,'观鸟记录.md'),photo=join(root,'湖面.png')
+  const report='# 观鸟记录\n\n![水鸟](湖面.png)\n\n'+body
+  const png=async(width,height)=>Buffer.from(await f.app.evaluate(({nativeImage},[width,height])=>
+    nativeImage.createFromBitmap(Buffer.alloc(width*height*4,255),{width,height}).toPNG().toString('base64'),
+  [width,height]),'base64')
+  const large=await png(1200,450),small=await png(211,96)
+  const picture=p.locator(article+' img[alt="水鸟"]')
+  const geometry=()=>picture.evaluate(el=>{
+    const r=el.getBoundingClientRect(),article=el.closest('article')
+    return [r.width,r.height,article.children[2].getBoundingClientRect().top-article.getBoundingClientRect().top]
+  })
+  const decoded=async width=>{
+    await wait(width=>{
+      const img=document.querySelector('main article:not([aria-hidden]) img[alt="水鸟"]')
+      return img?.naturalWidth===width && !img.hasAttribute('style')
+    },width)
+    await painted()
+  }
+  const openAlbum=async()=>{
+    await f.open(album)
+    await expectText(article+' h1','观鸟记录')
+  }
+  await step('reopening the current illustrated article refreshes its photo without losing a selection or fold',async()=>{
+    await writeFile(album,report)
+    await writeFile(photo,large)
+    await openAlbum()
+    await decoded(1200)
+    const fold=p.locator(article+' h2').filter({hasText:'河湾 400'}).locator('.section-toggle')
+    await fold.click()
+    const line=p.locator(article+'>p').filter({hasText:'路段 88。'}).first()
+    const saved=await line.elementHandle()
+    const y=await line.evaluate(el=>{
+      el.closest('main').scrollTop+=el.getBoundingClientRect().top-el.closest('main').getBoundingClientRect().top-24
+      getSelection().setBaseAndExtent(el.firstChild,0,el.firstChild,5)
+      return el.getBoundingClientRect().top
+    })
+    await wait(path=>JSON.parse(localStorage.getItem('moyue.places')||'{}')[path]?.anchor,album)
+    const initial=await picture.getAttribute('src')
+    await writeFile(photo,small)
+    await f.open(album)
+    await decoded(211)
+    assert.notEqual(await picture.getAttribute('src'),initial)
+    assert.equal(await line.evaluate((el,old)=>el===old,saved),true)
+    assert.equal(await p.evaluate(()=>getSelection().toString()),'路段 88')
+    assert.equal(await fold.getAttribute('aria-expanded'),'false')
+    assert.ok(Math.abs(await line.evaluate(el=>el.getBoundingClientRect().top)-y)<2)
+    await p.evaluate(()=>getSelection().removeAllRanges())
+    await shortcut('r')
+    await wait(el=>!el.isConnected,saved)
+    await saved.dispose()
+    await decoded(211)
+    assert.equal(await fold.getAttribute('aria-expanded'),'false')
+    await fold.click()
+  })
+  await step('returning to identical Markdown reloads replaced and missing local raster files',async()=>{
+    const previous=await picture.getAttribute('src')
+    await leave()
+    await writeFile(photo,large)
+    await openAlbum()
+    await decoded(1200)
+    assert.notEqual(await picture.getAttribute('src'),previous)
+    const [width,height]=await geometry()
+    assert.ok(Math.abs(width*450/1200-height)<1)
+    await leave()
+    await unlink(photo)
+    await openAlbum()
+    await expectText(article+' .img-error','水鸟')
+    assert.equal(await picture.count(),0)
+    assert.equal(await readFile(album,'utf8'),report)
+  })
+  await step('a late image keeps its space across widths and stale replies cannot resize the active article',async()=>{
+    // Control only the timing of replies after exercising the real disk path.
+    await f.app.evaluate(({ipcMain},images)=>{
+      ipcMain.removeHandler('image')
+      globalThis.photos=images.map(data=>Buffer.from(data,'base64'))
+      globalThis.waiting=[]
+      ipcMain.handle('image',()=>new Promise(resolve=>globalThis.waiting.push(resolve)))
+    },[large.toString('base64'),small.toString('base64')])
+    const release=(index,which)=>f.app.evaluate((_e,[index,which])=>{
+      globalThis.waiting.splice(index,1)[0](globalThis.photos[which])
+    },[index,which])
+    const pending=async()=>{
+      await leave()
+      await openAlbum()
+      await wait(()=>document.querySelector('main article:not([aria-hidden]) img[alt="水鸟"]:not([src])'))
+      await painted()
+      assert.ok(await f.app.evaluate(()=>globalThis.waiting.length))
+    }
+    await pending()
+    assert.equal(await picture.getAttribute('style'),null)
+    await release(0,0)
+    await decoded(1200)
+    const wide=await geometry()
+    await pending()
+    assert.deepEqual(await geometry(),wide)
+    await resize(665,480)
+    await painted()
+    const narrow=await geometry()
+    assert.ok(narrow[0]<wide[0] && narrow[1]<wide[1])
+    await release(0,0)
+    await decoded(1200)
+    assert.deepEqual(await geometry(),narrow)
+    await pending()
+    await pending()
+    await release(1,1)
+    await decoded(211)
+    const latest=await geometry()
+    await release(0,0)
+    await painted()
+    assert.deepEqual(await geometry(),latest)
+    await pending()
+    assert.deepEqual(await geometry(),latest)
+    await release(0,1)
+    await decoded(211)
+    await resize(1220,860)
   })
   await f.stop()
   f.done()

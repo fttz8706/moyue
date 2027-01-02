@@ -27,8 +27,8 @@ export async function prepareReadingKit(paths,parent=resolve('test-results')) {
   for(const file of ['package.json','package-lock.json'])
     await copyFile(join('scripts/mac-comparison',file),join(pkg,file))
   const scripts=['compare-reading','reading-input','reading-metrics','reading-report','reading-benchmark',
-    'reading-latency','reading-cycle','reading-active','reading-revisions','width-trial']
-  const tests=['editor-fixture','reader-fixture','long-reading','continuity','scale','reading-recovery',
+    'reading-latency','reading-cycle','reading-tabs','reading-active','reading-revisions','width-trial']
+  const tests=['editor-fixture','reader-fixture','long-reading','continuity','note-opens','scale','reading-recovery',
     'reference','backup','document-diff','accessibility']
   for(const [folder,files] of Object.entries({scripts:scripts.map(s=>s+'.mjs'),tests:tests.map(s=>s+'.mjs'),
     src:['mountains.webp'],examples:['沿河流动图书馆.md']})) {

@@ -1,10 +1,10 @@
 # 墨阅待办与开发交接
 
-更新于 2027 年 1 月 1 日 · 沿用 `feature/reading-first` · 第九轮基于 `0e1a50a` · 应用版本 `2.4.4`
+更新于 2027 年 1 月 1 日 · 沿用 `feature/reading-first` · 第十轮基于 `2283bfd` · 应用版本 `2.4.4`
 
 **下一步先在同一台 Mac 上跑 [R02 性能对照](#r02-长文性能)。** R01～R20 已完成 18 项。R02 已做优化，R13 已有系统朗读，均待实机验证。另有 4 项验收与发布工作。目前没有排定的新增功能。
 
-[第九轮回归](TESTING.md#第九轮长文换稿和性能复核)覆盖长文局部换稿、阅读位置保护、快速重开弹窗与离线性能复核。[Apple 芯片临时签名包](TESTING.md#第九轮-apple-芯片预览包)的 `app.asar` 摘要前 12 位为 `2fe5128f16db`，已替换 `905b8889b305`。[第八轮预览](TESTING.md#第八轮-apple-芯片预览包)和部分更早的包也使用 `2.4.4`，请核对摘要。重新构建后用新摘要。
+[第十轮回归](TESTING.md#第十轮图文回读与批注保护)覆盖三篇轮转、图文切换、重开当前文章、同名换图和组词时保护批注。使用[本轮 Apple 芯片预览包与复测工具包](TESTING.md#第十轮-apple-芯片预览包)，设备表填写修订版 `3b5c6a12e6b1`。它与初版 `e9a6bc5ec31b`、[第九轮](TESTING.md#第九轮-apple-芯片预览包)的 `2fe5128f16db` 同为 `2.4.4`，请按应用资源摘要区分。重新打包后使用新摘要。
 
 [准备候选包和手册](#开发与交接) · [交接记录模板](#交接记录模板) · [暂缓事项](#暂缓事项) · [已完成任务](#已完成任务) · [产品目标](PRODUCT.md) · [功能与快捷键](README.md)
 
@@ -14,7 +14,7 @@
 
 ### P0　先确认打开和更新耗时
 
-- [ ] [R02 长文性能](#r02-长文性能)　**待目标 Mac**。已优化长文排版、重复打开、外部更新检查与局部换稿。对照 `7938214` 与候选包，交付两轮原始样本和逐项达标结论。超标时先定位耗时，再决定改哪里。
+- [ ] [R02 长文性能](#r02-长文性能)　**待目标 Mac**。已优化长文排版、图文回读、外部更新检查与局部换稿。对照 `7938214` 与候选包，交付两轮原始样本和逐项达标结论。超标时先定位耗时，再决定改哪里。
 
 ### P1　核对系统集成和核心阅读流程
 
@@ -57,11 +57,11 @@ python3 tests/package.py --directory "$PREVIEW" --arch arm64 --compare-dist
 
 ### R02 长文性能
 
-**本轮进展**　[外部换稿](PERFORMANCE.md#第九轮长文局部换稿)会重新解析、净化全文并读取图片，保留符合条件的未改动段落。随包的[离线性能复核](trials/README.md#性能复核)可以从四份原始记录重算各项结果。
+**本轮进展**　[图文回读](PERFORMANCE.md#图文回读的边界)会重读原文和本地图片。切换[三篇较短的纯文字文章](TESTING.md#第十轮三篇文档切换)时可同时保留两篇后台排版。路径相同且内容逐字一致时，可沿用解析结果，并按上次图片尺寸预留位置。重复打开当前文章时，符合条件的图文保留选文、折叠和段落坐标。手动刷新和外部换稿均重新解析。[30 次图文换稿](PERFORMANCE.md#第十轮图文换稿)均保留阅读段落，3 次提示超过 2 秒。
 
-**风险依据**　[第九轮 Linux 对照](PERFORMANCE.md#第九轮同机对照)中，修订包首批 B 轮的 1 MiB 打开中位数和 P95 比基线慢 29.28% 和 41.02%。同一对资源从头复测后，两轮均在阈值内，50 KiB 打开 P95 为 268 / 315 毫秒，更新 P95 为 911 / 919 毫秒。[1 MiB 图文换稿](PERFORMANCE.md#第九轮图文中段续读)另测 60 次，全部保留阅读段落，两轮提示中位数比第八轮缩短 20% 至 23%。这些数据只用于定位和回归。
+**风险依据**　[第十轮 Linux 对照](PERFORMANCE.md#第十轮同机对照)中，修订版首批 50 KiB 打开 P95 为 611 / 712 毫秒，超过 400 毫秒。相同资源完整复测，打开 P95 为 283 / 308 毫秒，更新 P95 为 1,195 / 1,098 毫秒，1 MiB 中位数和 P95 也都在阈值内。再用最终工具包复核，两轮均达标，50 KiB 打开 P95 为 186 / 177 毫秒。三批记录均保留。Mac 实测时优先核对小文档的最慢几次打开、[同页图文](PERFORMANCE.md#第十轮同页图文)的本地图片重读与[多篇轮换](PERFORMANCE.md#第十轮不同文章轮换)后的内存和滚动。
 
-**使用配套工具包**　在[第九轮复测工具包](TESTING.md#第九轮-apple-芯片预览包)内按说明校验摘要，进入 `mac-comparison` 后运行 `npm ci`、`npm test`。项目根目录的 `npm test` 执行全量功能回归。保留结果目录并按下文复核。
+**使用配套工具包**　在[第十轮复测工具包](TESTING.md#第十轮-apple-芯片预览包)内按说明校验摘要，进入 `mac-comparison` 后运行 `npm ci`、`npm test`。项目根目录的 `npm test` 执行全量功能回归。保留结果目录并按下文复核。
 
 **自备构建**　也可以按以下步骤直接运行或生成配套工具包。
 
@@ -85,9 +85,9 @@ npm run trial:mac -- "/基线目录/墨阅.app" "/候选目录/墨阅.app"
 | 1 MiB 热打开 | 中位数、P95 相对同轮基线各自退步 ≤ 10% |
 | 50 KiB 最后一次稳定保存到提示可用 | 候选 P95 ≤ 2,000 毫秒 |
 
-**未达标时**　50 KiB 超标时按[小文档诊断](PERFORMANCE.md#第九轮小文档诊断)做空操作对照。1 MiB 超标时可先看[渲染线程计时](PERFORMANCE.md#第九轮渲染线程计时)。再按[分段定位](PERFORMANCE.md#分段定位)区分解析、布局和恢复位置的耗时。结束正式计时后，可运行 `node scripts/reading-active.mjs "/候选目录/墨阅.app"`，按[同页与保存分段](PERFORMANCE.md#第八轮同页与保存分段)核对重复打开、文件监视、等待稳定和换稿耗时。对大文件换稿运行 `node scripts/reading-revisions.mjs "/候选目录/墨阅.app"`，按[图文中段续读](PERFORMANCE.md#第九轮图文中段续读)核对阅读位置和布局耗时。检查 `native/files.ts`、`native/renames.ts`、`src/reload.ts`、`src/markdown.ts`、`src/render.ts`、`src/document-blocks.ts`、`src/pages.ts`、`src/places.ts`。保留原文校验、选区和原处续读。修复后复跑 `tests/document-watch.test.ts`、`tests/renames.test.ts`、`tests/scale.mjs`、`tests/continuity.mjs`、`tests/long-reading.mjs` 及同机对照。
+**未达标时**　50 KiB 超标时按[小文档诊断](PERFORMANCE.md#第十轮小文档诊断)做空操作对照，并按[短文轮换](PERFORMANCE.md#第十轮短文轮换)检查两篇、三篇文件的排版复用。1 MiB 超标时可先看[渲染线程计时](PERFORMANCE.md#第十轮渲染线程计时)。再按[分段定位](PERFORMANCE.md#分段定位)区分解析、布局和恢复位置的耗时。结束正式计时后，可运行 `node scripts/reading-active.mjs "/候选目录/墨阅.app"`，按[同页与保存分段](PERFORMANCE.md#第八轮同页与保存分段)核对重复打开、文件监视、等待稳定和换稿耗时。对大文件换稿运行 `node scripts/reading-revisions.mjs "/候选目录/墨阅.app"`，按[图文中段续读](PERFORMANCE.md#第十轮图文换稿)核对阅读位置和布局耗时。用 [同页图文诊断](PERFORMANCE.md#第十轮同页图文)区分正文复用与图片读取。检查 `native/files.ts`、`native/renames.ts`、`src/reload.ts`、`src/markdown.ts`、`src/reading-cache.ts`、`src/render.ts`、`src/document-blocks.ts`、`src/pages.ts`、`src/places.ts`。保留原文校验、选区和原处续读。修复后复跑 `tests/document-watch.test.ts`、`tests/renames.test.ts`、`tests/scale.mjs`、`tests/continuity.mjs`、`tests/long-reading.mjs` 及同机对照。
 
-**历史参考**　[第八轮 Linux 对照](PERFORMANCE.md#第八轮同机对照) · [第七轮 Linux 对照](PERFORMANCE.md#第七轮同机对照) · [同一候选再测](benchmarks/reading-first/active-reading/previous/report.md) · [第五轮 Linux 对照](PERFORMANCE.md#第五轮同机对照) · [第四轮首次对照](benchmarks/reading-first/acceptance/report.md) · [同一候选复测](benchmarks/reading-first/acceptance/repeat/report.md) · [早期 Linux 对照](PERFORMANCE.md#本轮同机对照) · [分段测量](PERFORMANCE.md#分段定位) · [长文回读结果](PERFORMANCE.md#长文回读结果)
+**历史参考**　[第九轮 Linux 对照](PERFORMANCE.md#第九轮同机对照) · [第八轮 Linux 对照](PERFORMANCE.md#第八轮同机对照) · [第七轮 Linux 对照](PERFORMANCE.md#第七轮同机对照) · [同一候选再测](benchmarks/reading-first/active-reading/previous/report.md) · [第五轮 Linux 对照](PERFORMANCE.md#第五轮同机对照) · [第四轮首次对照](benchmarks/reading-first/acceptance/report.md) · [同一候选复测](benchmarks/reading-first/acceptance/repeat/report.md) · [早期 Linux 对照](PERFORMANCE.md#本轮同机对照) · [分段测量](PERFORMANCE.md#分段定位) · [长文回读结果](PERFORMANCE.md#长文回读结果)
 
 ### R13 macOS 原生朗读
 
@@ -105,7 +105,7 @@ npm run trial:mac -- "/基线目录/墨阅.app" "/候选目录/墨阅.app"
 **准备**　使用独立测试账户、临时样稿和同一批候选包。先在 Apple 芯片上按 [Mac 验收清单](TESTING.md#在-mac-上的验收清单)走完，再在 Intel 上复测。已有[键盘与宽表](TESTING.md#键盘与宽表)及[四版升级回归](TESTING.md#第六轮旧版记录兼容)，Linux 自动化中的系统文件选择框使用预设返回值。
 
 - Finder 冷启动与热打开直达指定正文，空格 Quick Look 预览不写最近记录。
-- 真实中文输入法组词时外部保存，分别提交与取消。确认选区、批注草稿和焦点保留。横滑可从脚注返回，宽表横滑不误退，捏合后原句仍在附近。
+- 真实中文输入法组词时外部保存，分别提交与取消。再从 Finder 重开原文、连续打开其他文件，核对[批注输入保护](TESTING.md#第十轮批注输入保护)、待打开文件名与输入焦点。横滑可从脚注返回，宽表横滑不误退，捏合后原句仍在附近。
 - 用 VoiceOver 核对章节、更新类型、序号、总数、待确认原因和复制结果。用 F6 与 Shift F6 切换区域。减弱动态效果下不出现长动画。
 - 从旧配置升级后核对收藏、批注、排版和草稿。取消编辑时原文内容及修改时间不变。
 
@@ -161,12 +161,13 @@ npm run trial:mac -- "/基线目录/墨阅.app" "/候选目录/墨阅.app"
 
 ```sh
 # 准备和记录工具、朗读逻辑
-node --import tsx --test tests/reading-report.test.mjs tests/reading-kit.test.mjs tests/trial.test.mjs tests/trial-report.test.mjs tests/speech.test.ts
+node --import tsx --test tests/reading-cache.test.ts tests/reading-report.test.mjs tests/reading-kit.test.mjs tests/trial.test.mjs tests/trial-report.test.mjs tests/speech.test.ts
 
 # 定向桌面回归示例
 npm run build
 node tests/scale.mjs
 node tests/continuity.mjs
+node tests/note-opens.mjs
 node tests/long-reading.mjs
 node tests/speech.mjs
 
@@ -335,7 +336,7 @@ node tests/reading-tour.mjs
 
 **验收**　首次与回读时，文件开头、中段和末尾的段落高度与坐标一致。滚动时页面不缩短、不跳动。查找、全选、窄窗续读、折叠、打印和导出完整。修改正文或版心后显示新内容与排版。清空记录时释放额外保留的页面。性能阈值仍按 [R02](#r02-长文性能) 在目标 Mac 单独验收。
 
-**入口**　`src/markdown.ts`、`src/render.ts`、`src/pages.ts`、`src/reading.ts` 和 `src/outline.ts`。复跑 `tests/prose.test.ts`、`tests/long-reading.mjs` 和 `tests/scale.mjs`。另见[不同文档的首次打开与回读](PERFORMANCE.md#不同文档的首次打开与回读)。
+**入口**　`src/markdown.ts`、`src/reading-cache.ts`、`src/render.ts`、`src/pages.ts`、`src/reading.ts` 和 `src/outline.ts`。复跑 `tests/prose.test.ts`、`tests/long-reading.mjs` 和 `tests/scale.mjs`。另见[不同文档的首次打开与回读](PERFORMANCE.md#不同文档的首次打开与回读)。
 
 ### R18 分栏独立查找与右栏更新
 

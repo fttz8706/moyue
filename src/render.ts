@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify'
 import {documentBlocks,type Blocks} from './document-blocks'
 import {readingStep} from './reading-profile'
+import type {ImageSizes,ReadingPlan} from './reading-cache'
 import Slugger from 'github-slugger'
 import { parseMarkdown, readingParts, wordCount } from './markdown'
 import { icon, type Icon } from './icons'
@@ -9,7 +10,8 @@ import type { DocumentData } from '../native/shared'
 export type Heading = {element: HTMLElement, title: string, level:number, slug:string}
 export type DocumentView = {
   headings: Heading[], anchors: Map<string,HTMLElement>, words:number,
-  blocks?:Blocks, hasMedia:boolean, loaded: Promise<unknown>, dispose: () => void
+  blocks?:Blocks, hasMedia:boolean, loaded: Promise<unknown>, dispose: () => void,
+  reloadImages?:()=>Promise<unknown>|undefined
 }
 
 const allowedTags = ('p br hr a img strong b i em u s del ins strike small big mark sub sup kbd samp abbr time wbr '+
@@ -21,10 +23,7 @@ const allowedAttrs = ('href name id src alt title align colspan rowspan start re
   'disabled class style aria-hidden encoding mathvariant display viewBox preserveAspectRatio d x1 y1 x2 y2 '+
   'stroke stroke-width fill xmlns stretchy accent columnalign scriptlevel displaystyle').split(' ')
 
-export function sanitized(markdown:string,editLines?:number[]) {
-  readingStep?.('start')
-  const parts=editLines?parseMarkdown(markdown,editLines):readingParts(markdown)
-  readingStep?.('markdown')
+function sanitized(markdown:string,parts:ReadingPlan['parts']) {
   if(typeof parts==='string') return cleanHTML(parts,markdown.includes('<'))
   // These runs are complete top-level Markdown blocks. Group them in one
   // inert sanitizer pass, then unwrap the sections in their original slots.
@@ -98,8 +97,18 @@ function cleanHTML(html:string,raw:boolean) {
 }
 
 const types:Record<string,string> = {svg:'svg+xml',jpg:'jpeg',ico:'x-icon'}
-async function setImage(img:HTMLImageElement, src:string, path:string, urls:string[], live:()=>boolean,guide:boolean) {
+// Only reserve intrinsic sizes for local raster images. Never override
+// authored dimensions, size an SVG, or carry over network consent.
+function localPhoto(img:HTMLImageElement,src:string) {
+  return src.length<=512 && !/^(?:[\/\\]|[\w+-]+:)/.test(src) &&
+    /\.(?:png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(src.split(/[?#]/,1)[0]) &&
+    !img.hasAttribute('width') && !img.hasAttribute('height') && !img.hasAttribute('style')
+}
+
+async function setImage(img:HTMLImageElement, src:string, path:string, urls:string[], live:()=>boolean,guide:boolean,sizes?:ImageSizes) {
   const error = () => {
+    if(!live()) return
+    sizes?.delete(src)
     const text = document.createElement('span')
     text.className = 'img-error'
     text.append(icon('ImageOff',15),img.alt || '图片无法加载')
@@ -107,6 +116,7 @@ async function setImage(img:HTMLImageElement, src:string, path:string, urls:stri
     img.replaceWith(text)
   }
   img.onerror = error
+  const hint=sizes?.get(src)
   if (guide && src === 'mountains.webp') {
     img.className = 'panorama'
     // Keep the guide illustration out of the startup bundle. Retain a data
@@ -125,7 +135,9 @@ async function setImage(img:HTMLImageElement, src:string, path:string, urls:stri
     img.replaceWith(button)
     return
   } else {
-    const bytes = await window.reader.image(path,src)
+    // Constrain the previous size to the current column during the disk read.
+    if(hint) img.setAttribute('style','display:inline-block;visibility:hidden;contain:size;width:'+hint.width+'px;aspect-ratio:'+hint.width+'/'+hint.height)
+    const bytes = await window.reader.image(path,src).catch(()=>null)
     if (!live()) return
     if (!bytes) return error()
     const ext = decodeURIComponent(src.split(/[?#]/)[0]).split('.').pop()!.toLowerCase()
@@ -134,6 +146,13 @@ async function setImage(img:HTMLImageElement, src:string, path:string, urls:stri
     img.src = url
   }
   await img.decode().catch(() => {})
+  if(sizes && live()) {
+    if(hint) img.removeAttribute('style')
+    const {naturalWidth:width,naturalHeight:height}=img
+    if(width && height && width<=16384 && height<=16384 && (sizes.has(src) || sizes.size<64))
+      sizes.set(src,{width,height})
+    else sizes.delete(src)
+  }
 }
 
 async function diagram(pre:HTMLElement, code:string, urls:string[], live:()=>boolean) {
@@ -156,12 +175,14 @@ async function diagram(pre:HTMLElement, code:string, urls:string[], live:()=>boo
   } catch { /* Leave the original highlighted source when the diagram is invalid. */ }
 }
 
-export function renderDocument(article:HTMLElement, file:DocumentData, source:boolean, toast:(s:string)=>void,editLines?:number[],compare=false):DocumentView {
+export function renderDocument(article:HTMLElement, file:DocumentData, source:boolean, toast:(s:string)=>void,editLines?:number[],read?:()=>ReadingPlan):DocumentView {
   const headings:Heading[] = []
   const anchors = new Map<string,HTMLElement>()
   const slugger = new Slugger()
   const urls:string[] = []
   const tasks:Promise<unknown>[] = []
+  const photos:{img:HTMLImageElement,src:string}[]=[]
+  const path=file.path
   let alive = true
   const live = () => alive
   const raw = source || /\.txt$/i.test(file.name)
@@ -169,14 +190,23 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
   const empty=!file.text.trim()
   // Keep the sanitized fragment inert until all media sources have been
   // resolved or removed. Avoid moving every block through a second fragment.
-  const fragment=empty || raw?document.createDocumentFragment():sanitized(file.text,editLines)
+  let fragment:DocumentFragment,sizes:ImageSizes|undefined
+  if(empty || raw) fragment=document.createDocumentFragment()
+  else {
+    readingStep?.('start')
+    const plan=read?.()
+    sizes=plan?.sizes
+    const parts=plan?.parts??(editLines?parseMarkdown(file.text,editLines):readingParts(file.text))
+    readingStep?.('markdown')
+    fragment=sanitized(file.text,parts)
+  }
   let words = 0,blocks:Blocks|undefined
   if (empty) {
     const p = document.createElement('p')
     p.textContent = editLines?'预览会显示在这里':'这份文档是空的'
     p.className = 'empty-doc'
     fragment.append(p)
-    if(compare && !raw) blocks=documentBlocks(fragment,file.text)
+    if(read && !raw) blocks=documentBlocks(fragment,file.text)
   } else if (raw) {
     const pre = document.createElement('pre')
     pre.className = 'raw'
@@ -185,7 +215,7 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
     words = wordCount(file.text)
   } else {
     readingStep?.('sanitize')
-    if(compare) blocks=documentBlocks(fragment,file.text)
+    if(read) blocks=documentBlocks(fragment,file.text)
     readingStep?.('blocks')
     for (const el of fragment.querySelectorAll<HTMLElement>('[id],[name]')) {
       anchors.set(el.id || el.getAttribute('name') || '',el)
@@ -202,7 +232,9 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
     for (const img of fragment.querySelectorAll('img')) {
       const src = img.getAttribute('src') || ''
       img.removeAttribute('src')
-      tasks.push(setImage(img,src,file.path,urls,live,guide))
+      const hints=sizes && localPhoto(img,src)?sizes:undefined
+      if(hints && photos.length<64) photos.push({img,src})
+      tasks.push(setImage(img,src,path,urls,live,guide,hints))
     }
     for (const table of fragment.querySelectorAll('table')) {
       const wrap = document.createElement('div')
@@ -241,8 +273,25 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
   }
   article.replaceChildren(fragment)
   article.classList.toggle('guide',guide)
-  return {headings,anchors,words,blocks,hasMedia:!!tasks.length,loaded:Promise.allSettled(tasks),dispose:() => {
-    alive = false
+  function release() {
     urls.forEach(url => URL.revokeObjectURL(url))
-  }}
+    urls.length=0
+  }
+  // Reopening the visible document can refresh just its photos. Require a
+  // completed batch with every original image still in place. Missing files,
+  // diagrams, pending reads and consent prompts all take the full draw path.
+  let busy=true
+  const ready=()=>{busy=false}
+  function reloadImages() {
+    if(!alive || busy || photos.some(({img,src})=>!img.isConnected || !img.naturalWidth || !sizes?.has(src))) return
+    busy=true
+    release()
+    return Promise.allSettled(photos.map(({img,src})=>{
+      img.removeAttribute('src')
+      return setImage(img,src,path,urls,live,false,sizes)
+    })).then(ready)
+  }
+  return {headings,anchors,words,blocks,hasMedia:!!tasks.length,loaded:Promise.allSettled(tasks).then(ready),
+    reloadImages:photos.length && photos.length===tasks.length?reloadImages:undefined,
+    dispose:()=>{alive=false;release()}}
 }

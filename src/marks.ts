@@ -23,6 +23,29 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
   let pending:Range|undefined
   let operation=0,headings:Heading[]=[]
   let linking:Mark|undefined
+  let draft:Mark|undefined
+  let waiting:{path:string,done:PromiseWithResolvers<string>}|undefined
+  const nextOpen=el('small','','note-open')
+  nextOpen.role='status'
+  function showNextOpen() {
+    nextOpen.textContent=waiting?.path?'保存或取消后打开「'+nameOf(waiting.path)+'」':'保存或取消后继续打开文件'
+  }
+  // Finder can ask to open a file while a modal note has keyboard focus.
+  // Keep composition in the same textarea until the reader dismisses it.
+  const editing=()=>!!draft && dialog.open
+  function deferOpen(target:string) {
+    if(!editing()) return
+    waiting??={path:target,done:Promise.withResolvers<string>()}
+    waiting.path=target
+    showNextOpen()
+    return waiting.done.promise
+  }
+  dialog.addEventListener('close',()=>{
+    if(dialog.open || !waiting) return
+    waiting.done.resolve(waiting.path)
+    waiting=undefined
+    nextOpen.textContent=''
+  })
   const linkBar=el('div')
   linkBar.id='relink'
   linkBar.hidden=true
@@ -112,6 +135,7 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     if(!m) return toast('请先选中要添加书签的文字')
     store(m)
   }
+  const caption=(m:Mark)=>[nameOf(m.path),location(m)?.section||m.section].filter(Boolean).join(' · ')
   function sheet(title:string,m:Mark,kind:'note'|'translation'='note') {
     bar.hidden=true
     dialog.onkeydown=null
@@ -121,7 +145,7 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     const head=el('div','','sheet-head')
     const badge=el('span','','note-badge')
     badge.append(icon(kind==='translation'?'Languages':m.bookmark?'Bookmark':'NotebookPen',17))
-    const name=el('small',[nameOf(m.path),location(m)?.section||m.section].filter(Boolean).join(' · '))
+    const name=el('small',caption(m))
     name.title=name.textContent || ''
     head.append(badge,el('strong',title),name,control('X','关闭',()=>dialog.close(),16))
     const excerpt=el('blockquote',m.quote)
@@ -140,6 +164,7 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
   }
   function edit(mark:Mark) {
     const m={...mark}
+    draft=m
     const existing=marks.some(n=>n.id===m.id)
     sheet(m.bookmark?'编辑书签':existing?'高亮与批注':'写批注',m)
     const input=el('textarea')
@@ -189,7 +214,7 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     if(existing && missing(m)) {
       const warning=el('div','原句待确认，当前不会复制这条反馈。','note-lost')
       retry=el('button','重新关联')
-      retry.onclick=()=>relink(mark)
+      retry.onclick=()=>relink(m)
       warning.append(retry)
       dialog.append(warning)
     }
@@ -205,7 +230,7 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     input.oninput=feedback.onchange=message
     tools.addEventListener('click',message)
     message()
-    dialog.append(input,area,tools)
+    dialog.append(input,area,nextOpen,tools)
     dialog.showModal()
     input.focus()
     dialog.onkeydown=e=>{
@@ -375,7 +400,12 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     }
   })
   // A queued close event could otherwise cancel the next translation.
-  dialog.onbeforetoggle=event=>{if(event.newState==='closed') operation++}
+  dialog.onbeforetoggle=event=>{
+    if(event.newState==='closed') {
+      operation++
+      draft=undefined
+    }
+  }
   function jump(mark:Mark) {
     const range=anchored.get(mark.id)
     if(!range) {
@@ -393,6 +423,15 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     endLink()
     const move=relocated(from,to)
     path=move(path)
+    if(draft) {
+      draft.path=move(draft.path)
+      const title=dialog.querySelector<HTMLElement>('.sheet-head small')!
+      title.title=title.textContent=caption(draft)
+    }
+    if(waiting) {
+      waiting.path=move(waiting.path)
+      showNextOpen()
+    }
     const updated=marks.map(m=>({...m,path:move(m.path)}))
     localStorage.setItem(key,JSON.stringify(updated))
     marks=updated
@@ -414,5 +453,6 @@ export function annotations(main:HTMLElement,article:()=>HTMLElement,indexed:()=
     paint()
     onSave()
   }
-  return {rename,set,paint,bookmark,edit,jump,restored,all:()=>marks,location,missing,relink,endLink,linking:()=>!!linking}
+  return {rename,set,paint,bookmark,edit,jump,restored,all:()=>marks,location,missing,relink,endLink,
+    linking:()=>!!linking,editing,deferOpen}
 }

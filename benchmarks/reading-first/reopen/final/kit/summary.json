@@ -1,0 +1,129 @@
+{
+  "environment": {
+    "os": "linux",
+    "release": "6.8.0-155-generic",
+    "arch": "x64",
+    "cpu": "Intel Xeon Processor (Skylake, IBRS)",
+    "cores": 2,
+    "node": "22.24.0",
+    "runs": 30,
+    "warmup": 3,
+    "experiment": "16cc2de8-a2db-4dce-8f19-8d6cd9b57410",
+    "electron": "42.11.18",
+    "systemVersion": "6.8.0-155-generic",
+    "window": [
+      1220,
+      860
+    ],
+    "scale": 1,
+    "reducedMotion": true
+  },
+  "builds": {
+    "main": {
+      "app": "2.4.3",
+      "sha256": "4c0e9e58bd4346d0de92ed90cc9afbf26fd480a154c00f0675137a9176e389a4"
+    },
+    "candidate": {
+      "app": "2.4.4",
+      "sha256": "3b5c6a12e6b1a21a91d26dc46a60f1ab5884657eb60745d11d9d51c4ba813235"
+    }
+  },
+  "samples": [
+    {
+      "51200": {
+        "median": 200.687,
+        "p95": 295.507
+      },
+      "1048576": {
+        "median": 2160.725,
+        "p95": 2783.869
+      },
+      "id": "main-a",
+      "utc": "2027-01-01T12:02:57.812Z",
+      "startMs": 6303,
+      "load1m": [
+        0.22,
+        0.05
+      ]
+    },
+    {
+      "51200": {
+        "median": 110.225,
+        "p95": 186.086
+      },
+      "1048576": {
+        "median": 1345.415,
+        "p95": 2008.163
+      },
+      "id": "candidate-a",
+      "utc": "2027-01-01T12:04:26.707Z",
+      "startMs": 5898,
+      "load1m": [
+        0.05,
+        2.55
+      ],
+      "refresh": {
+        "median": 897.8945,
+        "p95": 903.91
+      }
+    },
+    {
+      "51200": {
+        "median": 106.8545,
+        "p95": 177.131
+      },
+      "1048576": {
+        "median": 1355.371,
+        "p95": 2192.27
+      },
+      "id": "candidate-b",
+      "utc": "2027-01-01T12:05:58.309Z",
+      "startMs": 6188,
+      "load1m": [
+        2.83,
+        2.78
+      ],
+      "refresh": {
+        "median": 894.9975,
+        "p95": 906.163
+      }
+    },
+    {
+      "51200": {
+        "median": 200.2305,
+        "p95": 283.756
+      },
+      "1048576": {
+        "median": 2086.0425,
+        "p95": 2710.793
+      },
+      "id": "main-b",
+      "utc": "2027-01-01T12:07:31.005Z",
+      "startMs": 6581,
+      "load1m": [
+        2.56,
+        0.81
+      ]
+    }
+  ],
+  "rounds": [
+    {
+      "round": "a",
+      "medianDelta": -37.73316826528132,
+      "p95Delta": -27.864314017649537,
+      "smallP95": 186.086,
+      "updateP95": 903.91,
+      "missed": []
+    },
+    {
+      "round": "b",
+      "medianDelta": -35.026683301035334,
+      "p95Delta": -19.128092775803985,
+      "smallP95": 177.131,
+      "updateP95": 906.163,
+      "missed": []
+    }
+  ],
+  "withinLimits": true,
+  "scope": "非 Mac 诊断，R02 仍待 Mac 验收"
+}

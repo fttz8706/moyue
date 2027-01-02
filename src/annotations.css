@@ -67,6 +67,8 @@ dialog#note::backdrop{background:#172b2630;backdrop-filter:blur(2px)}
   border:0;caret-color:var(--accent);user-select:text;scrollbar-width:thin
 }
 #note textarea::placeholder{color:var(--dim)}
+.note-open{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--secondary);font:13px/1.6 var(--sans);padding-bottom:10px}
+.note-open:empty{display:none}
 .sheet-actions{display:flex;align-items:center;gap:5px;padding-top:13px;border-top:1px solid var(--hair)}
 .sheet-actions button{height:32px;padding:0 10px;font-size:13px;color:var(--secondary);border-radius:9px}
 .sheet-actions .cancel{margin-left:auto}

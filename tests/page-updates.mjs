@@ -122,6 +122,159 @@ try {
   assert.equal(result.kept,220)
   assert.equal(result.whole,20)
   console.log('PASS renderer boundaries and seeded Markdown revisions',result)
+  const layouts=await p.evaluate(()=>{
+    const panel=document.querySelector('#automatic')
+    const deck=comparePages(panel,()=>{},()=>{})
+    const text='山'.repeat(16*1024)
+    const show=(id,body=text,mode='open')=>deck.show({name:id+'.md',path:'/馆/'+id+'.md',text:body},false,mode).article
+    const parked=()=>panel.querySelectorAll('article[aria-hidden=true]').length
+    const result=[]
+    // Cross each compact-layout boundary independently. A larger layout can
+    // never share its space, regardless of the order of the two documents.
+    for(const middle of ['水'.repeat(65536),'水'.repeat(65537),
+      ('沿着河边一直向东走直到过了那座古桥。\n\n').repeat(1024),
+      ('沿着河边一直向东走直到过了那座古桥。\n\n').repeat(1025)]) {
+      const first=show('甲')
+      const second=show('乙',middle)
+      show('丙')
+      result.push(parked())
+      const share=result.at(-1)===2
+      if((show('甲')===first)!==share) throw Error('Incorrect layout retained')
+      if(second.isConnected!==share) throw Error('Mixed small and large layouts')
+      deck.forget('/馆')
+      if(parked()) throw Error('Directory invalidation did not release all layouts')
+      deck.clear()
+    }
+    const first=show('甲'),second=show('乙')
+    show('丙')
+    if(show('乙',text,'refresh')===second || second.isConnected || !first.isConnected)
+      throw Error('A full refresh must replace only its own layout')
+    deck.clear()
+    if(panel.children.length) throw Error('Retained a layout after clearing')
+    return result
+  })
+  assert.deepEqual(layouts,[2,1,2,1])
+  console.log('PASS retained layout bounds and invalidation',layouts)
+  // Check what is present synchronously, while a fresh image read is still
+  // pending. A reserved width is observable only on an exact, eligible hit.
+  const cached=await p.evaluate(async()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=140
+    canvas.height=70
+    const blob=await new Promise(done=>canvas.toBlob(done))
+    const bytes=new Uint8Array(await blob.arrayBuffer())
+    let reads=0,checks=0
+    const urls=new Set()
+    const makeURL=URL.createObjectURL,revoke=URL.revokeObjectURL
+    URL.createObjectURL=blob=>{
+      const url=makeURL(blob)
+      urls.add(url)
+      return url
+    }
+    URL.revokeObjectURL=url=>{
+      urls.delete(url)
+      revoke(url)
+    }
+    window.reader={image:async()=>{reads++;return bytes}}
+    const deck=comparePages(document.querySelector('#automatic'),()=>{},()=>{})
+    const file={path:'/馆/游览.md',name:'游览.md',text:[
+      '# 开馆时间','![地点](map.png)','<img src="map.png" width="80" alt="缩略图">',
+      '<img src="map.png" height="77" alt="侧图">','![网络](https://example.invalid/photo.jpg)',
+      '<details><summary>备注</summary>请勿拍照</details>','<script>window.unwanted=true</script>',
+      '入口在路的尽头。'.repeat(3000)
+    ].join('\n\n')}
+    const check=async(expected,mode='open',doc=file)=>{
+      const previous=reads
+      const {article,view}=deck.show(doc,false,mode)
+      const [img,thumb,side]=article.querySelectorAll('img')
+      if(!!img.style.width!==expected || thumb.style.width || side.style.width ||
+        thumb.getAttribute('width')!=='80' || side.getAttribute('height')!=='77')
+        throw Error('Unexpected dimensions at '+checks)
+      if(article.querySelector('script,details[open],img[src]') || window.unwanted ||
+        !article.querySelector('button.load-image')) throw Error('Unexpected content at '+checks)
+      article.querySelector('details').open=true
+      await view.loaded
+      if(reads-previous!==3 || img.naturalWidth!==140 || img.hasAttribute('style'))
+        throw Error('Image did not finish at '+checks)
+      checks++
+    }
+    await check(false)
+    await check(true)
+    await check(false,'refresh')
+    await check(true)
+    await check(false,'update')
+    await check(false,'open',{...file,text:file.text.replace('入口','南门')})
+    await check(false)
+    deck.forget('/馆外')
+    await check(true)
+    deck.forget('/馆')
+    await check(false)
+    await check(true)
+    deck.forget(file.path)
+    await check(false)
+    deck.clear()
+    await check(false)
+    deck.clear()
+    if(urls.size) throw Error('Unreleased images after closing the mixed article')
+    const album={...file,text:'![图](map.png)\n\n'+'公园里的石桥。'.repeat(3000)}
+    const first=deck.show(album,false)
+    await first.view.loaded
+    const reopen=deck.show(album,false)
+    if(reopen.article!==first.article || urls.size) throw Error('Expected a new photo in the current article')
+    const newer=deck.show(album,false)
+    if(newer.article===first.article) throw Error('Expected a fresh draw while a photo is pending')
+    await Promise.all([newer.view.loaded,reopen.view.loaded])
+    if(urls.size!==1 || !urls.has(newer.article.querySelector('img').src)) throw Error('Stale image after rapid opens')
+    deck.forget(file.path)
+    const forgotten=deck.show(album,false)
+    if(forgotten.article===newer.article || forgotten.article.querySelector('img').style.width)
+      throw Error('Kept a forgotten article or dimensions')
+    await forgotten.view.loaded
+    window.reader.image=async()=>{reads++;throw Error('read failed')}
+    const missing=deck.show(album,false)
+    await missing.view.loaded
+    if(!missing.article.querySelector('.img-error') || urls.size) throw Error('Missing local image fallback')
+    window.reader.image=async()=>{reads++;return bytes}
+    const restored=deck.show(album,false)
+    await restored.view.loaded
+    if(restored.article.querySelector('img')?.naturalHeight!==70) throw Error('Failed to reopen a repaired image')
+    deck.clear()
+    // Bound the number of images separately from the number of distinct
+    // filenames. Every read gets a fresh blob, even for a repeated filename.
+    const boundaries=[]
+    const batch=async(sources,reuse,reserved)=>{
+      const doc={...album,text:sources.map(src=>'![图]('+src+')').join('\n\n')+'\n\n'+'公园里的石桥。'.repeat(3000)}
+      const original=deck.show(doc,false)
+      await original.view.loaded
+      const old=[...urls]
+      if(old.length!==sources.filter(src=>!src.startsWith('data:')).length) throw Error('Missing blob URLs')
+      const again=deck.show(doc,false)
+      const photos=Array.from(again.article.querySelectorAll('img'))
+      if((original.article===again.article)!==reuse || photos.length!==sources.length ||
+        photos.filter(img=>img.style.width).length!==reserved || old.some(url=>urls.has(url)))
+        throw Error('Unexpected image reuse for batch '+boundaries.length)
+      await again.view.loaded
+      if(photos.some(img=>!img.naturalWidth || img.hasAttribute('style')) || urls.size!==old.length)
+        throw Error('Image batch did not finish')
+      deck.clear()
+      if(urls.size) throw Error('Image batch left live URLs')
+      boundaries.push(photos.length)
+    }
+    const maps=Array.from({length:65},(_,i)=>i+'.png')
+    await batch(maps.slice(0,64),true,64)
+    await batch(maps,false,64)
+    await batch(Array(65).fill('map.png'),false,65)
+    await batch(['map.png',canvas.toDataURL()],false,1)
+    const svg=new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="14" height="7"/>')
+    window.reader.image=async()=>{reads++;return svg}
+    await batch(['map.svg'],false,0)
+    URL.createObjectURL=makeURL
+    URL.revokeObjectURL=revoke
+    return {reads,checks,boundaries,live:urls.size}
+  })
+  assert.deepEqual(cached,{reads:434,checks:12,boundaries:[64,65,65,2,1],live:0})
+  assert.deepEqual(issues,[])
+  console.log('PASS repeated local reads, sanitization, consent and cache lifetime',cached)
 } finally {
   await browser?.close()
   await rm(scratch,{recursive:true,force:true})

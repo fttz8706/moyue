@@ -483,11 +483,17 @@ function draw(place:Place|number,hash='',mode:PageMode='open',edit?:OwnEdit) {
 
 const normalized=(text:string)=>text.replace(/\r\n?/g,'\n')
 type Destination={index?:number,refresh?:boolean,hash?:string,place?:Place,written?:{text:string,clean:boolean}}
-async function navigate(target:string | OpenRequest | File,{index,refresh=false,hash='',written,place}:Destination={}) {
+async function navigate(target:string | OpenRequest | File,{index,refresh=false,hash='',written,place}:Destination={}):Promise<void> {
   if(startingEditor || composer && (refresh || !await composer.finish())) return
-  const request:OpenRequest | File = typeof target === 'string'
+  let request:OpenRequest | File = typeof target === 'string'
     ? (target ? {kind:'path',path:target} : {kind:'guide'}) : target
   const id = ++opening
+  const pending=marks.deferOpen(request instanceof File?request.name:'path' in request?request.path:'')
+  if(pending) {
+    const next=await pending
+    if(id!==opening) return
+    if(!(request instanceof File) && 'path' in request) request={...request,path:next}
+  }
   const result = await (request instanceof File ? bridge.drop(request) : bridge.open(request))
   if (id !== opening || !result) return
   if ('error' in result) {
@@ -509,6 +515,9 @@ async function navigate(target:string | OpenRequest | File,{index,refresh=false,
     folders.add(result.folders)
     return
   }
+  // A slow read may have started before the note was opened. When the
+  // reader finishes, read the chosen path again in case it changed meanwhile.
+  if(marks.editing()) return navigate(result.file.path,{index,refresh,hash,written,place})
   if (!refresh) home.hide()
   review.stop()
   const previous = position.save()

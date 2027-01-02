@@ -3,14 +3,13 @@ import {renderDocument,type DocumentView} from './render'
 import {enhance} from './reading'
 import {textSource,type TextIndex} from './text-index'
 import {differences} from './block-diff'
+import {longText,readingCache} from './reading-cache'
 
 export type PageMode='open'|'refresh'|'update'
 type Page={
   article:HTMLElement,view:DocumentView,path:string,text:string,
-  indexed:()=>TextIndex,retain:boolean
+  indexed:()=>TextIndex,retain:boolean,small:boolean
 }
-
-const long=(text:string)=>text.length>=16*1024 && text.length<=1024*1024
 
 // The new version has already been parsed, sanitized and enhanced in full.
 // Use block alignment only to find candidates. Never trust a fingerprint
@@ -18,7 +17,7 @@ const long=(text:string)=>text.length>=16*1024 && text.length<=1024*1024
 function updateParagraphs(active:Page,next:Page) {
   const old=active.view.blocks,fresh=next.view.blocks
   if(!old || !fresh || old.snapshot.coarse || fresh.snapshot.coarse ||
-    !long(active.text) || !long(next.text)) return false
+    !longText(active.text) || !longText(next.text)) return false
   const changes=differences(old.snapshot,fresh.snapshot)
   if(!changes) return false
   const from=old.targets,to=fresh.targets
@@ -68,42 +67,71 @@ function updateParagraphs(active:Page,next:Page) {
   return true
 }
 
-// Keep at most one previous, expensive layout. The disk read and exact text
-// comparison still happen on every switch. Pages with image/chart resources
-// always re-resolve their dependencies on activation.
+// Keep one previous large layout, or two small ones within the same bounds.
+// Every switch still reads the file and checks the entire source. Pages with
+// images and charts always resolve their resources again on activation.
 export function readingPages(main:HTMLElement,toast:(s:string)=>void,refresh:()=>void) {
-  let active:Page|undefined,previous:Page|undefined
+  const plans=readingCache()
+  const previous=new Map<string,Page>()
+  let active:Page|undefined
   function discard(page:Page) {
     page.view.dispose()
     page.article.remove()
   }
+  function evict(page:Page) {
+    previous.delete(page.path)
+    discard(page)
+  }
+  function park(page:Page) {
+    for(const old of previous.values()) {
+      if(previous.size===1 && old.small && page.small) break
+      evict(old)
+    }
+    page.article.setAttribute('aria-hidden','true')
+    previous.set(page.path,page)
+  }
   function forget(path?:string) {
     const matches=(name:string)=>path===undefined || name===path || !!path && name.startsWith(path+'/')
-    if(active && matches(active.path)) active.retain=false
-    if(previous && matches(previous.path)) {discard(previous);previous=undefined}
+    plans.forget(matches)
+    if(active && matches(active.path)) {
+      active.retain=false
+      active.view.reloadImages=undefined
+    }
+    for(const page of previous.values()) if(matches(page.path)) evict(page)
   }
-  function create(file:DocumentData,source:boolean) {
+  function create(file:DocumentData,source:boolean,force:boolean) {
     const article=document.createElement('article')
-    const view=renderDocument(article,file,source,toast,undefined,!!file.path && !source)
+    if(source || !file.text.trim() || /\.txt$/i.test(file.name)) plans.forget(path=>path===file.path)
+    const read=file.path && !source?()=>plans.read(file.path,file.text,force):undefined
+    const view=renderDocument(article,file,source,toast,undefined,read)
     enhance(article,refresh)
-    const retain=!!file.path && !source && !view.hasMedia && long(file.text) && article.querySelectorAll('*').length<=40000
+    const eligible=file.path && !source && !view.hasMedia && longText(file.text)
+    const elements=eligible?article.querySelectorAll('*').length:Infinity
+    const retain=elements<=40000,small=elements<=1024 && file.text.length<=64*1024
     // The application can rename its current file in place. Remember the
     // actual path and text that produced the layout, independently of it.
-    return {article,path:file.path,text:file.text,view,retain,indexed:textSource(article)}
+    return {article,path:file.path,text:file.text,view,retain,small,indexed:textSource(article)}
   }
   function show(file:DocumentData,source:boolean,mode:PageMode='open') {
     const force=mode!=='open'
     // Finder and the tab bar can both request the already visible file.
     // Leave its selection, folds and line boxes intact on an exact match.
-    if(!force && !source && active?.retain && active.path===file.path && active.text===file.text)
-      return active
-    let next:Page|undefined
-    if(previous?.path===file.path && !source) {
-      if(!force && previous.text===file.text) next=previous
-      else discard(previous)
-      previous=undefined
+    if(!force && !source && active?.path===file.path && active.text===file.text) {
+      if(active.retain) return active
+      const loaded=active.view.reloadImages?.()
+      if(loaded) {
+        active.view={...active.view,loaded}
+        return active
+      }
     }
-    next??=create(file,source)
+    let next:Page|undefined
+    const saved=!source && previous.get(file.path)
+    if(saved) {
+      previous.delete(file.path)
+      if(!force && saved.text===file.text) next=saved
+      else discard(saved)
+    }
+    next??=create(file,source,force)
     if(!active) main.replaceChildren()
     else {
       if(main.contains(document.activeElement)) main.focus({preventScroll:true})
@@ -113,11 +141,8 @@ export function readingPages(main:HTMLElement,toast:(s:string)=>void,refresh:()=
         selection.removeAllRanges()
       if(mode==='update' && active.path===file.path && updateParagraphs(active,next)) {
         active.view.dispose()
-      } else if(active.retain && (active.path!==file.path || source)) {
-        if(previous) discard(previous)
-        previous=active
-        previous.article.setAttribute('aria-hidden','true')
-      } else discard(active)
+      } else if(active.retain && (active.path!==file.path || source)) park(active)
+      else discard(active)
     }
     if(next.article.isConnected) next.article.removeAttribute('aria-hidden')
     else main.append(next.article)
@@ -125,9 +150,9 @@ export function readingPages(main:HTMLElement,toast:(s:string)=>void,refresh:()=
     return next
   }
   function clear() {
+    forget()
     if(active) discard(active)
-    if(previous) discard(previous)
-    active=previous=undefined
+    active=undefined
   }
   return {show,forget,clear}
 }

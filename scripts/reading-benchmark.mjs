@@ -26,6 +26,23 @@ async function cpuSampler(p) {
     return Object.fromEntries(metrics.map(({name,value})=>[name,value]))
   }
 }
+// A parked article skips Markdown and sanitization. Require proof that the
+// same article previously displayed this exact path before accepting fewer
+// marks. Probe only in diagnostic builds and outside the measured interval.
+async function renderSteps(p,path) {
+  const {marks,reused}=await p.evaluate(path=>{
+    const article=document.querySelector('main article:not([aria-hidden])')
+    const reused=article.profilePath===path
+    article.profilePath=path
+    const marks=performance.getEntriesByType('mark')
+      .filter(m=>m.name.startsWith('reading:')).map(m=>[m.name.slice(8),m.startTime])
+    return {marks,reused}
+  },path)
+  const parsed=reused?[]:['start','markdown','sanitize','blocks']
+  assert.deepEqual(marks.map(([name])=>name),[...parsed,'prepare','layout','restore','navigation'],
+    'Build the candidate with VITE_READING_PROFILE=1 and check the rendering steps')
+  return {marks,reused}
+}
 try {
   await copyFile('src/mountains.webp',join(root,'venue.webp'))
   const details={id:process.env.READING_RUN,load1m:[loadavg()[0]]}
@@ -50,7 +67,7 @@ try {
     const paths=[0,1,2].map(i=>join(root,size+'-'+i+'.md'))
     const body=documentOf(size)
     for(const path of paths) await writeFile(path,body)
-    const times=[],steps={},cpuMs={ThreadTime:[],LayoutDuration:[],RecalcStyleDuration:[]}
+    const times=[],steps={},reusedLayouts=[],cpuMs={ThreadTime:[],LayoutDuration:[],RecalcStyleDuration:[]}
     for(let i=0;i<runs+3;i++){
       const path=paths[i%3]
       if(profile) await p.evaluate(()=>performance.clearMarks())
@@ -60,6 +77,7 @@ try {
       await p.waitForFunction(path=>document.querySelector('#filename')?.title===path && document.querySelector('main').scrollHeight>innerHeight,path)
       await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
       if(i<3) {
+        if(profile) await renderSteps(p,path)
         if(i===0 && !profile)
           assert.equal(await p.evaluate(()=>performance.getEntriesByName('reading:start').length),0,
             'Use a normal production build for comparisons')
@@ -88,11 +106,8 @@ try {
           const main=document.querySelector('main')
           return Math.abs(main.scrollTop/(main.scrollHeight-main.clientHeight)-.5)<.02
         }),'The saved reading position was not restored')
-        const marks=await p.evaluate(()=>performance.getEntriesByType('mark')
-          .filter(m=>m.name.startsWith('reading:')).map(m=>[m.name.slice(8),m.startTime]))
-        assert.deepEqual(marks.map(([name])=>name),
-          ['start','markdown','sanitize','blocks','prepare','layout','restore','navigation'],
-          'Build the candidate with VITE_READING_PROFILE=1 and check the rendering steps')
+        const {marks,reused}=await renderSteps(p,path)
+        if(reused) reusedLayouts.push(times.length)
         for(let j=1;j<marks.length;j++) {
           const [name,time]=marks[j]
           ;(steps[name]??=[]).push(+(time-marks[j-1][1]).toFixed(1))
@@ -107,6 +122,8 @@ try {
     }
     if(profile) {
       details[size].steps=steps
+      details[size].reusedLayouts=reusedLayouts
+      console.log('reused layouts (sample numbers)',reusedLayouts)
       console.log('steps (ms)',steps)
     }
     if(size===50*1024 && await p.locator('#changes').count() && process.env.SKIP_UPDATES!=='1') {
