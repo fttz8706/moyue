@@ -1,0 +1,287 @@
+{
+  "utc": "2027-01-02T02:51:18.347Z",
+  "system": [
+    "linux",
+    "x64",
+    "6.8.0-155-generic",
+    2
+  ],
+  "asarSha256": "0bb4ba93026c8847dad4873681814e74b4e2d7515eee741ec1bb71c0638f8afa",
+  "load1m": [
+    7.01
+  ],
+  "browser": {
+    "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) 墨阅/2.4.4 Chrome/148.0.7778.280 Electron/42.11.18 Safari/537.36",
+    "window": [
+      1220,
+      860
+    ],
+    "scale": 1
+  },
+  "census": [
+    {
+      "stage": "initial",
+      "tabs": 1,
+      "buttons": 11,
+      "documents": 5,
+      "nodes": 8429,
+      "jsBytes": 8107816,
+      "jsEventListeners": 229,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 1,
+        "auxclick": 1,
+        "dragstart": 1,
+        "dragover": 1,
+        "dragleave": 1,
+        "dragend": 1,
+        "drop": 1,
+        "click": 3
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "round-1-3",
+      "tabs": 4,
+      "buttons": 41,
+      "documents": 5,
+      "nodes": 8853,
+      "jsBytes": 12552316,
+      "jsEventListeners": 259,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 4,
+        "auxclick": 4,
+        "dragstart": 4,
+        "dragover": 4,
+        "dragleave": 4,
+        "dragend": 4,
+        "drop": 4,
+        "click": 12
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "round-1-6",
+      "tabs": 7,
+      "buttons": 71,
+      "documents": 5,
+      "nodes": 8496,
+      "jsBytes": 12745576,
+      "jsEventListeners": 289,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 7,
+        "auxclick": 7,
+        "dragstart": 7,
+        "dragover": 7,
+        "dragleave": 7,
+        "dragend": 7,
+        "drop": 7,
+        "click": 21
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "round-1-15",
+      "tabs": 16,
+      "buttons": 161,
+      "documents": 5,
+      "nodes": 8985,
+      "jsBytes": 13356940,
+      "jsEventListeners": 379,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 16,
+        "auxclick": 16,
+        "dragstart": 16,
+        "dragover": 16,
+        "dragleave": 16,
+        "dragend": 16,
+        "drop": 16,
+        "click": 48
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "round-1-30",
+      "tabs": 31,
+      "buttons": 311,
+      "documents": 5,
+      "nodes": 8760,
+      "jsBytes": 12852940,
+      "jsEventListeners": 529,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 31,
+        "auxclick": 31,
+        "dragstart": 31,
+        "dragover": 31,
+        "dragleave": 31,
+        "dragend": 31,
+        "drop": 31,
+        "click": 93
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "closed-1",
+      "tabs": 1,
+      "buttons": 11,
+      "documents": 5,
+      "nodes": 8513,
+      "jsBytes": 8891396,
+      "jsEventListeners": 247,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 1,
+        "auxclick": 1,
+        "dragstart": 1,
+        "dragover": 1,
+        "dragleave": 1,
+        "dragend": 1,
+        "drop": 1,
+        "click": 3
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "round-2-3",
+      "tabs": 4,
+      "buttons": 41,
+      "documents": 5,
+      "nodes": 8937,
+      "jsBytes": 12923056,
+      "jsEventListeners": 277,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 4,
+        "auxclick": 4,
+        "dragstart": 4,
+        "dragover": 4,
+        "dragleave": 4,
+        "dragend": 4,
+        "drop": 4,
+        "click": 12
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "round-2-6",
+      "tabs": 7,
+      "buttons": 71,
+      "documents": 5,
+      "nodes": 8580,
+      "jsBytes": 12928964,
+      "jsEventListeners": 307,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 7,
+        "auxclick": 7,
+        "dragstart": 7,
+        "dragover": 7,
+        "dragleave": 7,
+        "dragend": 7,
+        "drop": 7,
+        "click": 21
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "round-2-15",
+      "tabs": 16,
+      "buttons": 161,
+      "documents": 5,
+      "nodes": 9069,
+      "jsBytes": 13017192,
+      "jsEventListeners": 397,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 16,
+        "auxclick": 16,
+        "dragstart": 16,
+        "dragover": 16,
+        "dragleave": 16,
+        "dragend": 16,
+        "drop": 16,
+        "click": 48
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "round-2-30",
+      "tabs": 30,
+      "buttons": 301,
+      "documents": 5,
+      "nodes": 8833,
+      "jsBytes": 13060308,
+      "jsEventListeners": 537,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 30,
+        "auxclick": 30,
+        "dragstart": 30,
+        "dragover": 30,
+        "dragleave": 30,
+        "dragend": 30,
+        "drop": 30,
+        "click": 90
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "closed-2",
+      "tabs": 1,
+      "buttons": 11,
+      "documents": 5,
+      "nodes": 8513,
+      "jsBytes": 8952976,
+      "jsEventListeners": 247,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 1,
+        "auxclick": 1,
+        "dragstart": 1,
+        "dragover": 1,
+        "dragleave": 1,
+        "dragend": 1,
+        "drop": 1,
+        "click": 3
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    }
+  ]
+}

@@ -1,0 +1,197 @@
+{
+  "utc": "2027-01-02T02:55:35.133Z",
+  "system": [
+    "linux",
+    "x64",
+    "6.8.0-155-generic",
+    2
+  ],
+  "asarSha256": "0bb4ba93026c8847dad4873681814e74b4e2d7515eee741ec1bb71c0638f8afa",
+  "load1m": [
+    3.33
+  ],
+  "browser": {
+    "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) 墨阅/2.4.4 Chrome/148.0.7778.280 Electron/42.11.18 Safari/537.36",
+    "window": [
+      1220,
+      860
+    ],
+    "scale": 1
+  },
+  "census": [
+    {
+      "stage": "initial",
+      "tabs": 1,
+      "buttons": 11,
+      "documents": 5,
+      "nodes": 8429,
+      "jsBytes": 8097216,
+      "jsEventListeners": 229,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 1,
+        "auxclick": 1,
+        "dragstart": 1,
+        "dragover": 1,
+        "dragleave": 1,
+        "dragend": 1,
+        "drop": 1,
+        "click": 3
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "round-1-3",
+      "tabs": 4,
+      "buttons": 41,
+      "documents": 5,
+      "nodes": 8853,
+      "jsBytes": 12571816,
+      "jsEventListeners": 259,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 4,
+        "auxclick": 4,
+        "dragstart": 4,
+        "dragover": 4,
+        "dragleave": 4,
+        "dragend": 4,
+        "drop": 4,
+        "click": 12
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "closed-1",
+      "tabs": 1,
+      "buttons": 11,
+      "documents": 5,
+      "nodes": 8903,
+      "jsBytes": 8689588,
+      "jsEventListeners": 247,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 1,
+        "auxclick": 1,
+        "dragstart": 1,
+        "dragover": 1,
+        "dragleave": 1,
+        "dragend": 1,
+        "drop": 1,
+        "click": 3
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "round-2-3",
+      "tabs": 3,
+      "buttons": 31,
+      "documents": 5,
+      "nodes": 8926,
+      "jsBytes": 11478040,
+      "jsEventListeners": 267,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 3,
+        "auxclick": 3,
+        "dragstart": 3,
+        "dragover": 3,
+        "dragleave": 3,
+        "dragend": 3,
+        "drop": 3,
+        "click": 9
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "closed-2",
+      "tabs": 1,
+      "buttons": 11,
+      "documents": 5,
+      "nodes": 8903,
+      "jsBytes": 8850780,
+      "jsEventListeners": 247,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 1,
+        "auxclick": 1,
+        "dragstart": 1,
+        "dragover": 1,
+        "dragleave": 1,
+        "dragend": 1,
+        "drop": 1,
+        "click": 3
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "probe-remove-items",
+      "tabs": 1,
+      "buttons": 11,
+      "documents": 5,
+      "nodes": 8858,
+      "jsBytes": 8849180,
+      "jsEventListeners": 240,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 1,
+        "auxclick": 1,
+        "dragstart": 1,
+        "dragover": 1,
+        "dragleave": 1,
+        "dragend": 1,
+        "drop": 1,
+        "click": 3
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    },
+    {
+      "stage": "probe-remove-open-state-hook",
+      "tabs": 1,
+      "buttons": 11,
+      "documents": 5,
+      "nodes": 8845,
+      "jsBytes": 8848196,
+      "jsEventListeners": 229,
+      "tabHandlers": {
+        "scroll": 1,
+        "contextmenu": 1,
+        "auxclick": 1,
+        "dragstart": 1,
+        "dragover": 1,
+        "dragleave": 1,
+        "dragend": 1,
+        "drop": 1,
+        "click": 3
+      },
+      "articles": 1,
+      "loaded": true,
+      "map": 1,
+      "keeps": true
+    }
+  ],
+  "menu": {
+    "buttons": 7,
+    "popover": false,
+    "toggle": true,
+    "actions": 7
+  }
+}

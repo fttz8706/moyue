@@ -1,0 +1,322 @@
+{
+  "utc": "2027-01-02T01:38:55.134Z",
+  "system": [
+    "linux",
+    "x64",
+    "6.8.0-155-generic",
+    2
+  ],
+  "asarSha256": "3b5c6a12e6b1a21a91d26dc46a60f1ab5884657eb60745d11d9d51c4ba813235",
+  "load1m": [
+    1.13,
+    0.63
+  ],
+  "visits": [
+    {
+      "id": 1,
+      "kind": "first",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 2221.94,
+      "cpuMs": {
+        "ThreadTime": 1513.09,
+        "LayoutDuration": 600.85,
+        "RecalcStyleDuration": 110.08
+      },
+      "height": 283812
+    },
+    {
+      "id": 2,
+      "kind": "first",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 1880.51,
+      "cpuMs": {
+        "ThreadTime": 1372.42,
+        "LayoutDuration": 430.71,
+        "RecalcStyleDuration": 101.75
+      },
+      "height": 283812
+    },
+    {
+      "id": 3,
+      "kind": "first",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1693.87,
+      "cpuMs": {
+        "ThreadTime": 1110.54,
+        "LayoutDuration": 471.23,
+        "RecalcStyleDuration": 237.44
+      },
+      "height": 283812
+    },
+    {
+      "id": 1,
+      "kind": "return",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1127.16,
+      "cpuMs": {
+        "ThreadTime": 1050.83,
+        "LayoutDuration": 576.71,
+        "RecalcStyleDuration": 105.28
+      },
+      "height": 283812
+    },
+    {
+      "id": 2,
+      "kind": "return",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 1036.34,
+      "cpuMs": {
+        "ThreadTime": 888.19,
+        "LayoutDuration": 417.04,
+        "RecalcStyleDuration": 100.59
+      },
+      "height": 283812
+    },
+    {
+      "id": 3,
+      "kind": "return",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1566.07,
+      "cpuMs": {
+        "ThreadTime": 1213.14,
+        "LayoutDuration": 515.16,
+        "RecalcStyleDuration": 102.84
+      },
+      "height": 283812
+    },
+    {
+      "id": 4,
+      "kind": "first",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 1877.59,
+      "cpuMs": {
+        "ThreadTime": 1175.2,
+        "LayoutDuration": 571.77,
+        "RecalcStyleDuration": 86.08
+      },
+      "height": 283812
+    },
+    {
+      "id": 5,
+      "kind": "first",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1813.51,
+      "cpuMs": {
+        "ThreadTime": 1272.59,
+        "LayoutDuration": 643.42,
+        "RecalcStyleDuration": 102.47
+      },
+      "height": 283812
+    },
+    {
+      "id": 6,
+      "kind": "first",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 1714.26,
+      "cpuMs": {
+        "ThreadTime": 1035.17,
+        "LayoutDuration": 419.7,
+        "RecalcStyleDuration": 103.98
+      },
+      "height": 283812
+    },
+    {
+      "id": 4,
+      "kind": "return",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 1075.8,
+      "cpuMs": {
+        "ThreadTime": 872.76,
+        "LayoutDuration": 420.29,
+        "RecalcStyleDuration": 97.54
+      },
+      "height": 283812
+    },
+    {
+      "id": 5,
+      "kind": "return",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1497.38,
+      "cpuMs": {
+        "ThreadTime": 1307.95,
+        "LayoutDuration": 516.33,
+        "RecalcStyleDuration": 183.61
+      },
+      "height": 283812
+    },
+    {
+      "id": 6,
+      "kind": "return",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 1695.82,
+      "cpuMs": {
+        "ThreadTime": 1438.34,
+        "LayoutDuration": 679.57,
+        "RecalcStyleDuration": 184.99
+      },
+      "height": 283812
+    }
+  ],
+  "browser": {
+    "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) 墨阅/2.4.4 Chrome/148.0.7778.280 Electron/42.11.18 Safari/537.36",
+    "window": [
+      1220,
+      860
+    ],
+    "scale": 1
+  },
+  "warm": {
+    "documents": 5,
+    "nodes": 8429,
+    "jsEventListeners": 227,
+    "jsBytes": 8032128
+  },
+  "after": {
+    "documents": 5,
+    "nodes": 8497,
+    "jsEventListeners": 287,
+    "jsBytes": 11809260
+  },
+  "scroll": {
+    "pxPerFrame": 64,
+    "frames": [
+      83.3,
+      16.7,
+      83.3,
+      16.7,
+      33.3,
+      66.7,
+      16.6,
+      50.1,
+      16.6,
+      16.6,
+      16.7,
+      66.7,
+      16.6,
+      16.7,
+      16.6,
+      50.1,
+      16.6,
+      16.7,
+      66.6,
+      16.7,
+      16.7,
+      50,
+      16.7,
+      16.6,
+      16.7,
+      50,
+      16.6,
+      16.8,
+      16.6,
+      66.7,
+      16.7,
+      66.6,
+      33.3,
+      66.7,
+      16.6,
+      16.8,
+      16.6,
+      16.7,
+      33.3,
+      16.6,
+      16.7,
+      83.3,
+      100.1,
+      16.6,
+      83.4,
+      16.6,
+      83.3,
+      16.7,
+      66.7,
+      16.6,
+      16.7,
+      66.7,
+      16.7,
+      16.6,
+      66.7,
+      16.7,
+      16.6,
+      16.7,
+      50,
+      16.6,
+      16.7,
+      16.6,
+      66.7,
+      16.6,
+      83.4,
+      100,
+      100,
+      16.7,
+      16.7,
+      66.6,
+      16.6,
+      83.4,
+      83.3,
+      16.7,
+      16.6,
+      83.3,
+      16.8,
+      83.3,
+      16.6,
+      83.4,
+      16.6,
+      83.3,
+      100.1,
+      100,
+      16.6,
+      83.3,
+      16.8,
+      16.6,
+      33.3,
+      33.4,
+      16.6,
+      16.7,
+      50,
+      16.7,
+      16.7,
+      16.6,
+      50,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      50.1,
+      16.6,
+      16.7,
+      50,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      50,
+      16.7,
+      16.7,
+      50,
+      16.6,
+      16.7,
+      16.7,
+      50,
+      16.7,
+      16.6,
+      66.7
+    ],
+    "cpuMs": {
+      "ThreadTime": 1576,
+      "LayoutDuration": 4.84,
+      "RecalcStyleDuration": 88.54
+    }
+  }
+}

@@ -1,3 +1,229 @@
+# 第十一轮连续换稿与图文续读
+
+读到长文中间时，外部保存已经可以保留未改动的普通段落和标题。沿用正文时，文字索引只需要一个变化监听器。本地图片重新从磁盘读取，解码完成后按实际位置决定是否重画缩略导航。
+
+本轮在 2027 年 1 月 2 日用双核 Linux x86-64、Electron 42.11.18、1,220 × 860 窗口测量。采用默认版心、减弱动态效果和独立配置。Linux Electron 加载各个预览包的 `app.asar`。**R02 仍待 Mac 实测。**
+
+本轮初版 `0bb4ba93026c` 在[关闭标签检查](#第十一轮关闭标签)中发现旧按钮仍被引用，按 Esc 也会丢失键盘焦点。修复后重新生成[Apple 芯片版与复测工具包](TESTING.md#第十一轮-apple-芯片预览包)。下文使用修订版 `2169f9e06537`，[初版两批记录](#第十一轮初版对照记录)单列保存。
+
+## 第十一轮换稿规则
+
+- **保留可核对的正文节点**　只在同一文件自动载入新稿时尝试[局部替换](src/pages.ts)。两稿均须为 16,384 至 1,048,576 个 UTF-16 码元，并能按顺序逐块对齐。先重新解析、净化和增强新稿。只取正文第一层没有属性、节点结构和内容完全相同的普通段落和纯文字标题。标题可以带墨阅生成的折叠按钮。至少保留 64 个普通段落，连同符合条件的标题，须分别覆盖两稿各一半以上的对比块。达不到条件时重建整页。
+- **重算链接与更新位置**　插入同名标题可能改变锚点后缀。沿用的是页面中的节点，新锚点、章节列表和更新标记均按新稿重新关联。含链接或行内样式的标题、表格、列表及媒体照常重新生成。按 ⌘ R 会强制重建。
+- **正文索引按需建立**　之前每次局部替换都会在同一篇正文上再注册一个文本变化监听器。[新实现](src/text-index.ts)首次读取文字索引时才开始监听。保留正文容器时继续用同一个索引入口。即使在换稿的同一段同步代码里查询，也会先取出待处理的变化，必要时重建索引。
+- **沿用上次尺寸**　在[图文回读条件](#图文回读的边界)内，只有同一篇当前文章的上一稿图片都已读取成功，才可按完全相同的本地来源临时留出位置。新稿创建空的尺寸记录并重新读盘。删除后又插回的图片、上一稿仍在读取、主动清除或手动刷新时，不沿用旧尺寸。
+- **按实际位置更新缩略导航**　[缩略导航](src/reading.ts)同时检查正文高度及各张本地图片的纵向位置和高度。图片解码完成时，如果当前布局已经绘制，就直接沿用画布。即使总高度相同，两张图的位置变化也会触发新绘制，并刷新鼠标所在章节。图表、混合媒体和读图失败仍执行完整重画。
+
+## 第十一轮同机对照
+
+这里保留两种测法。下表按 [R02](TODO.md#r02-长文性能) 的固定基线 `7938214`（`4c0e9e58bd43`）和本轮修订版比较。后面的换稿、同页重开和多篇切换单独对比第十轮 `b233691`（`3b5c6a12e6b1`）与本轮，用于判断这次改动的影响。
+
+从交接 ZIP 解出 `mac-comparison`，核对应用资源及脚本后执行 `npm test`。每批按「基线 A → 候选 A → 候选 B → 基线 B」运行，三条路径轮换。每种大小预热 3 次，计时 30 次。仅候选测 50 KiB 保存到提示可用。50 KiB 打开与保存的 P95 上限分别为 400 和 2,000 毫秒。1 MiB 打开的中位数和 P95 分别与同轮基线比较，退步上限均为 10%。表内耗时以毫秒计，1 MiB 两项依次为中位数和 P95。
+
+| 原始报告 | 50 KiB 打开 P95 | 1 MiB 基线 | 1 MiB 本轮 | 1 MiB 变化 | 保存 P95 | 判定 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| [首批 A](benchmarks/reading-first/live-updates/final/first/report.md) | 185.556 | 2094.831 / 2794.912 | 1304.3985 / 1998.499 | -37.73% / -28.50% | 908.006 | 达标 |
+| [首批 B](benchmarks/reading-first/live-updates/final/first/report.md) | 173.9 | 1954.4535 / 2781.217 | 1305.5195 / 1894.421 | -33.20% / -31.89% | 904.239 | 达标 |
+| [复测 A](benchmarks/reading-first/live-updates/final/repeat/report.md) | 208.58 | 2796.093 / 3795.709 | 2296.952 / 2994.19 | -17.85% / -21.12% | 1203.397 | 达标 |
+| [复测 B](benchmarks/reading-first/live-updates/final/repeat/report.md) | 877.371 | 3854.524 / 5909.693 | 2799.481 / 4196.893 | -27.37% / -28.98% | 1382.713 | 50 KiB P95 |
+| [复核 A](benchmarks/reading-first/live-updates/final/kit/report.md) | 202.82 | 2311.9585 / 3180.723 | 1503.619 / 2300.364 | -34.96% / -27.68% | 906.115 | 达标 |
+| [复核 B](benchmarks/reading-first/live-updates/final/kit/report.md) | 197.654 | 2251.918 / 3210.535 | 1397.86 / 1899.591 | -37.93% / -40.83% | 931.101 | 达标 |
+
+**三批共六轮，五轮全部达标。** 第二批 B 轮的 50 KiB 打开 P95 为 877.371 毫秒，同轮基线为 895.526 毫秒。50 KiB 按绝对时间判断，仍记超标。同一对资源完成第三批复核，A、B 两轮分别为 202.82 和 197.654 毫秒。[短文分段检查](#第十一轮小文档检查)保留了空操作和实际打开的等待时间。
+
+六轮中，1 MiB 打开中位时间相对固定基线缩短 17.85%～37.93%，P95 缩短 21.12%～40.83%。50 KiB 保存到提示 P95 为 904.239～1,382.713 毫秒。与固定基线的差异包含此前的改进。评估本轮换稿改动请看[和第十轮的直接对照](#第十一轮图文换稿)。
+
+每批保留四份原始 JSON、`summary.json` 和 `report.md`。重算输出与原报告逐字节一致。从上一项结束至 1 MiB 测量结束，Linux 虚拟 CPU 等待调度的时间占比在[首批](benchmarks/reading-first/live-updates/final/first-host.json)为 52.99%～54.41%，[第二批](benchmarks/reading-first/live-updates/final/repeat-host.json)为 68.14%～74.90%，[第三批](benchmarks/reading-first/live-updates/final/kit-host.json)为 58.75%～65.88%。采样只覆盖长文测量区间，无法据此推算短文单次耗时。未校正或剔除样本。
+
+### 第十一轮保存分段
+
+在正式对照之外，用[同页脚本](scripts/reading-active.mjs)另测 [30 次 50 KiB 重开和保存](benchmarks/reading-first/live-updates/final/active.json)。30 次重开都保留了正文，重开的中位耗时 / P95 为 95.5155 / 105.044 毫秒。保存到提示为 895.5 / 962 毫秒。其中收到变化通知为 75 / 94 毫秒，等待文件写入稳定为 800 / 801 毫秒，读入与绘制为 12 / 24 毫秒。各项分别统计，分位数不能直接相加。为避免连续写入时过早载入，本轮保留了原有等待时间。
+
+## 第十一轮监听器与缩略导航
+
+[换稿脚本](scripts/reading-revisions.mjs)加 `--observe` 单独运行。打开 1 MiB 图文，滚到第 1111 段，每次改一级标题和另一处正文，交替在前面插入或去掉一段。包含 3 次预热，共 33 次保存。只用弱引用跟踪正文文字监听器，主动回收后逐个计数。另核对仍沿用初始节点的二级标题，并统计替换缩略图画布的次数。主动回收会改变耗时，本节的文件只用于计数。
+
+| 保存次数 | [第十轮](benchmarks/reading-first/live-updates/observers/before.json)存活监听器 | [修订版](benchmarks/reading-first/live-updates/final/observers.json)存活监听器 | 第十轮保留标题 | 修订版保留标题 | 第十轮累计换画布 | 修订版累计换画布 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 1 | 1 | 274 | 274 | 4 | 3 |
+| 3 | 4 | 1 | 0 | 274 | 16 | 6 |
+| 10 | 11 | 1 | 0 | 274 | 44 | 13 |
+| 20 | 21 | 1 | 0 | 274 | 82 | 23 |
+| 30 | 31 | 1 | 0 | 274 | 121 | 33 |
+| 33 | 34 | 1 | 0 | 274 | 133 | 36 |
+
+扣除首次打开，33 次换稿合计从 129 次换画布降到 33 次。第十轮累计注册了 67 个文本监听器，回收后仍有 34 个存活。修订版只建了 1 个。[本轮初版](benchmarks/reading-first/live-updates/observers/candidate.json)也只建了 1 个，换画布 33 次。这里仅统计当前正文的文本变化监听器。
+
+```sh
+# 在解压后的 mac-comparison 目录分别执行，保留两份结果
+node scripts/reading-revisions.mjs candidate.asar --observe
+node scripts/reading-revisions.mjs candidate.asar
+```
+
+## 第十一轮关闭标签
+
+多篇轮换期间，窗口的 DOM 事件监听数随打开的标签增多。这里另用相同的 30 篇临时图文核对关闭行为。前面的正文监听器是 `MutationObserver`，本节统计的是 DOM 事件监听器，两组计数不能相加。
+
+先用一篇预热文档打开窗口，再依次打开 30 篇图文。右键当前标签，选择「关闭其他标签页」。不重启，重复打开同一组文章并再次关闭其他标签。第二次开始时已打开组内最后一篇，峰值少一个标签。每次采样前主动回收，读取 Chromium 的 `Memory.getDOMCounters`，另用 `DOMDebugger.getEventListeners` 统计 `#tabs` 和全部子元素。原始 JSON 的 `buttons` 为标签栏事件监听数。
+
+| 阶段 | 标签数 | 标签栏监听数 | [初版窗口总数](benchmarks/reading-first/live-updates/tabs/initial.json) | [修订版窗口总数](benchmarks/reading-first/live-updates/tabs/candidate.json) | 修订版堆 MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 首次打开 | 1 | 11 | 229 | 229 | 7.73 |
+| 第一轮打开后 | 31 | 311 | 529 | 529 | 12.38 |
+| 第一轮关闭后 | 1 | 11 | 247 | 229 | 8.47 |
+| 第二轮打开后 | 30 | 301 | 537 | 519 | 12.47 |
+| 第二轮关闭后 | 1 | 11 | 247 | 229 | 8.52 |
+
+初版每次关闭后都多 18 个事件监听器，没有逐轮累积。在[单独的三篇诊断](benchmarks/reading-first/live-updates/tabs/probe.json)中，清掉已隐藏菜单里的七个按钮，窗口计数从 247 降至 240。再解除菜单状态处理函数对旧标签的引用，计数回到 229。[修订版](src/library.ts)在收起菜单时清理这两处引用。两次关闭都保留了当前正文，图片仍能正常显示。进程总内存和解码缓存仍须另测。
+
+## 第十一轮图文换稿
+
+接下来三组诊断均按第十轮 A、本轮 A、本轮 B、第十轮 B 的顺序分别启动。计时以毫秒计，表内成对数值依次为中位数和 P95。渲染线程 CPU 来自 Chromium 的线程计时，布局 CPU 是其中一部分。
+
+使用上面的 1 MiB 样稿和同一套改稿步骤，关闭监听器检查。每次写入完成后开始计时，等到新标题、已加载的图片和更新提示同时可见。再等两帧核对原阅读段落和新内容。每组去掉 3 次预热后保留 30 次。列出超过 2 秒的次数，R02 的 2 秒门槛只适用于 50 KiB 保存。
+
+| 原始样本 | 保存到提示 | 渲染线程 CPU | 布局 CPU | 超过 2 秒 |
+| --- | ---: | ---: | ---: | ---: |
+| [第十轮 A](benchmarks/reading-first/live-updates/final/updates/before-a.json) | 1916.9985 / 2498.484 | 1093.536 / 1404.726 | 101.2935 / 178.724 | 12 |
+| [修订版 A](benchmarks/reading-first/live-updates/final/updates/candidate-a.json) | 1491.682 / 1795.64 | 706.6835 / 1105.788 | 98.86 / 188.682 | 0 |
+| [修订版 B](benchmarks/reading-first/live-updates/final/updates/candidate-b.json) | 1499.86 / 1695.653 | 689.0415 / 924.682 | 94.919 / 249.64 | 0 |
+| [第十轮 B](benchmarks/reading-first/live-updates/final/updates/before-b.json) | 1803.776 / 2084.597 | 1031.999 / 1355.13 | 101.703 / 182.451 | 2 |
+
+相比第十轮，修订版两轮保存到提示的中位耗时分别缩短 **22.19% 和 16.85%**，P95 分别缩短 28.13% 和 18.66%。渲染线程 CPU 中位耗时分别减少 35.38% 和 33.23%。布局 CPU 的 P95 仍有上升，B 轮从 182.451 增至 249.64 毫秒。每版各计时 60 次，第十轮有 14 次超过 2 秒，修订版没有超过 2 秒的记录。
+
+两版共 120 次都沿用了第 1111 段的原节点，最大偏移 0.40625 像素。页面随前文增减在 374,540 和 374,587 像素之间切换，后文的改动也与当次写入一致。
+
+## 第十一轮同页图文
+
+[同页脚本](scripts/reading-active.mjs)加 `--images`。对同一篇 1 MiB 图文触发 `open-file`，等到新图片地址、解码完成和两帧绘制。每组 3 次预热、30 次记录。
+
+| 原始样本 | 打开全程 | 渲染线程 CPU | 布局 CPU |
+| --- | ---: | ---: | ---: |
+| [首批第十轮 A](benchmarks/reading-first/live-updates/final/images/before-a.json) | 694.1695 / 998.394 | 283.566 / 431.959 | 95.5725 / 251.22 |
+| [首批修订版 A](benchmarks/reading-first/live-updates/final/images/candidate-a.json) | 693.561 / 1379.745 | 280.493 / 600.592 | 53.555 / 176.442 |
+| [首批修订版 B](benchmarks/reading-first/live-updates/final/images/candidate-b.json) | 613.73 / 881.045 | 284.9685 / 393.295 | 90.448 / 180.888 |
+| [首批第十轮 B](benchmarks/reading-first/live-updates/final/images/before-b.json) | 691.476 / 894.457 | 302.676 / 560.742 | 95.607 / 176.11 |
+| [复测第十轮 A](benchmarks/reading-first/live-updates/final/images-repeat/before-a.json) | 810.664 / 1496.368 | 307.621 / 585.993 | 22.986 / 169.517 |
+| [复测修订版 A](benchmarks/reading-first/live-updates/final/images-repeat/candidate-a.json) | 694.4105 / 989.508 | 295.963 / 521.713 | 93.636 / 170.33 |
+| [复测修订版 B](benchmarks/reading-first/live-updates/final/images-repeat/candidate-b.json) | 693.2715 / 901.35 | 288.1135 / 467.074 | 96.945 / 175.853 |
+| [复测第十轮 B](benchmarks/reading-first/live-updates/final/images-repeat/before-b.json) | 684.4435 / 995.571 | 292.8775 / 544.621 | 82.334 / 107.929 |
+
+两批合计 240 次重开，全部沿用原正文并加载了新的本地图片地址。每次页面高度都是 374,540 像素。
+
+- **首批**　修订版的中位耗时分别缩短 0.09% 和 11.24%。A 轮第 17、20 次分别耗时 1,683.743 和 1,379.745 毫秒，P95 比第十轮增加 38.20%。B 轮 P95 缩短 1.50%。
+- **复测**　按原顺序完整重测两轮。修订版 P95 分别缩短 33.87% 和 9.46%。A 轮中位耗时缩短 14.34%，B 轮增加 1.29%。两批的变化方向不一致，暂不判定为稳定提速。另见[图片解码与缩略导航检查](TESTING.md#第十一轮图片与缩略导航)。
+
+## 第十一轮不同文章轮换
+
+[轮换脚本](scripts/reading-cycle.mjs)写入 30 篇不同的图文，每三篇一组，按原顺序切回。每份资源每轮各有 30 次首读和 30 次切回。结束后主动回收，记录 JavaScript 堆和 DOM 节点数，再逐帧滚动 64 像素，共 120 帧。堆大小只反映渲染线程中的 JavaScript 对象。
+
+| 原始样本 | 首读 | 切回 | 切回渲染线程 CPU | 回收后堆 MiB | 节点数 | 滚动帧间隔 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [第十轮 A](benchmarks/reading-first/live-updates/final/cycle/before-a.json) | 1959.185 / 2603.8 | 1201.495 / 1787.96 | 996.285 / 1386.85 | 11.20 | 8761 | 16.7 / 83.3 |
+| [修订版 A](benchmarks/reading-first/live-updates/final/cycle/candidate-a.json) | 1887.62 / 2379.57 | 1166.715 / 1578.76 | 917.585 / 1160.33 | 11.20 | 8760 | 16.7 / 83.4 |
+| [修订版 B](benchmarks/reading-first/live-updates/final/cycle/candidate-b.json) | 1895.36 / 2322.92 | 1137.685 / 1588.24 | 987.805 / 1355.45 | 10.58 | 8760 | 16.7 / 83.3 |
+| [第十轮 B](benchmarks/reading-first/live-updates/final/cycle/before-b.json) | 1803.525 / 2195.72 | 1174.74 / 1801.01 | 1055.135 / 1360.86 | 12.37 | 8761 | 16.7 / 66.7 |
+
+修订版切回的中位耗时分别缩短 **2.89% 和 3.15%**，P95 分别缩短 11.70% 和 11.81%。首读中位耗时在 A 轮缩短 3.65%，B 轮增加 5.09%。[初版 30 篇](#初版多篇轮换)的切回中位时间则有小幅上升。两份候选分别与第十轮做同机对照，不能把跨批差异归因于菜单清理。
+
+修订版回收后堆大小为 11.20 和 10.58 MiB，两轮滚动帧间隔的中位数都是 16.7 毫秒。P95 仍为 83.4 和 83.3 毫秒，须在 Mac 上核对触控板连续滚动时的停顿。
+
+```sh
+# 在 mac-comparison 中复测单个候选。对照另一份资源时替换路径，分开保存输出
+node scripts/reading-active.mjs candidate.asar --images
+TEST_ASAR="$PWD/candidate.asar" RUNS=30 METRICS="cycle-$(date +%Y%m%d-%H%M%S).json" node scripts/reading-cycle.mjs
+```
+
+## 第十一轮小文档检查
+
+第二批 B 轮的 50 KiB 打开 P95 超过 400 毫秒。用相同的候选单独做[空操作对照](scripts/reading-latency.mjs)。实际打开按三条路径轮换。空操作向主进程发送无人处理的事件，保留同样的页面检查和两帧等待。每批 30 对，交替先后。表内为中位数 / P95，单位毫秒。
+
+| 原始记录 | 操作 | 发出事件 | 正文就绪 | 等待两帧 | 全程 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [第二批后](benchmarks/reading-first/live-updates/final/repeat-latency.json) | 空操作 | 3.396 / 76.45 | 12.939 / 106.192 | 84.391 / 193.55 | 101.45 / 218.216 |
+| [第二批后](benchmarks/reading-first/live-updates/final/repeat-latency.json) | 打开 | 5.968 / 78.942 | 107.043 / 385.864 | 90.2385 / 103.949 | 203.0025 / 482.781 |
+| [第三批后](benchmarks/reading-first/live-updates/final/kit-latency.json) | 空操作 | 1.8975 / 3.927 | 4.7955 / 84.986 | 27.4215 / 92.321 | 52.619 / 101.903 |
+| [第三批后](benchmarks/reading-first/live-updates/final/kit-latency.json) | 打开 | 2.7515 / 66.059 | 73.8235 / 190.414 | 84.42 / 102.048 | 117.3245 / 297.554 |
+
+再用[短文轮换](scripts/reading-tabs.mjs)检查同一标签回到前台时是否还在用原正文。每批依次轮换 2、3、3、2 篇，各预热 6 次、计时 30 次。
+
+| 原始记录 | 篇数 | 复用次数 | 打开全程 | 渲染线程 CPU | 布局 CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [第二批后](benchmarks/reading-first/live-updates/final/repeat-tabs.json) | 2 | 30 / 30 | 194.3595 / 385.911 | 84.301 / 92.729 | 1.062 / 2.061 |
+| [第二批后](benchmarks/reading-first/live-updates/final/repeat-tabs.json) | 3 | 30 / 30 | 132.027 / 208.392 | 50.822 / 88.355 | 0.8925 / 1.187 |
+| [第二批后](benchmarks/reading-first/live-updates/final/repeat-tabs.json) | 3 | 30 / 30 | 129.265 / 393.592 | 83.916 / 145.323 | 0.9395 / 69.205 |
+| [第二批后](benchmarks/reading-first/live-updates/final/repeat-tabs.json) | 2 | 30 / 30 | 120.0125 / 303.916 | 72.7095 / 91.487 | 0.93 / 67.29 |
+| [第三批后](benchmarks/reading-first/live-updates/final/kit-tabs.json) | 2 | 30 / 30 | 163.8485 / 289.803 | 71.566 / 87.865 | 0.8305 / 1.117 |
+| [第三批后](benchmarks/reading-first/live-updates/final/kit-tabs.json) | 3 | 30 / 30 | 340.0115 / 610.828 | 88.351 / 175.692 | 0.949 / 1.658 |
+| [第三批后](benchmarks/reading-first/live-updates/final/kit-tabs.json) | 3 | 30 / 30 | 300.604 / 692.013 | 14.7865 / 91.503 | 0.9395 / 1.397 |
+| [第三批后](benchmarks/reading-first/live-updates/final/kit-tabs.json) | 2 | 30 / 30 | 405.6505 / 705.377 | 50.6755 / 236.851 | 0.917 / 76.055 |
+
+共 240 次切换，240 次沿用了原正文。第二批后的空操作 P95 为 218.216 毫秒，实际打开为 482.781 毫秒，正文就绪阶段为 385.864 毫秒。这个阶段包括等待应用和测试驱动返回，无法单独推算文件读取耗时。各分段的分位数也不能直接相加或相减。保留超标记录，在目标 Mac 优先看最慢几次切换。
+
+## 第十一轮初版对照记录
+
+以下记录来自加入标签菜单清理之前的初版 `0bb4ba93026c`，保留用于追溯。正式对照和附加诊断沿用上文各自的测法。初版与修订版分别从头测量，未拼接两批样本。
+
+### 初版同机对照
+
+| 原始报告 | 50 KiB 打开 P95 | 1 MiB 基线 | 1 MiB 初版 | 1 MiB 变化 | 保存 P95 | 判定 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| [首批 A](benchmarks/reading-first/live-updates/first/report.md) | 168.623 | 1951.6525 / 2808.56 | 1309.4545 / 1991.014 | -32.91% / -29.11% | 918.876 | 达标 |
+| [首批 B](benchmarks/reading-first/live-updates/first/report.md) | 170.374 | 1953.3335 / 2605.524 | 1209.7525 / 1791.53 | -38.07% / -31.24% | 916.29 | 达标 |
+| [复测 A](benchmarks/reading-first/live-updates/repeat/report.md) | 182.233 | 1983.293 / 2596.874 | 1208.899 / 1687.692 | -39.05% / -35.01% | 915.947 | 达标 |
+| [复测 B](benchmarks/reading-first/live-updates/repeat/report.md) | 158.576 | 2002.6395 / 2416.445 | 1210.542 / 1908.778 | -39.55% / -21.01% | 902.381 | 达标 |
+
+每批都保留四份原始 JSON、`summary.json` 和 `report.md`。重算后的两份输出与命令行原始结果逐字节一致。测量程序输出 1 MiB 结果前后的 Linux 计数另存于[首批记录](benchmarks/reading-first/live-updates/first-host.json)和[复测记录](benchmarks/reading-first/live-updates/repeat-host.json)。从前一项结束到 1 MiB 测量结束，虚拟 CPU 等待调度的时间占比分别为 52.30%～55.86% 和 53.43%～55.66%。这些计数只描述该区间的环境，未用于修正或剔除样本。
+
+在正式对照之外，用[同页脚本](scripts/reading-active.mjs)另测 [30 次 50 KiB 重开和保存](benchmarks/reading-first/live-updates/active.json)。30 次重开都保留正文，耗时中位数 / P95 为 92.835 / 111.284 毫秒。保存到提示为 893 / 996 毫秒。其中收到变化通知为 75 / 95 毫秒，等待文件写入稳定为 800 / 801 毫秒，读入与绘制为 9 / 39 毫秒。各项分别统计，分位数不能直接相加。为避免连续写入时过早载入，本轮保留了原有等待时间。
+
+### 初版图文换稿
+
+| 原始样本 | 保存到提示 | 渲染线程 CPU | 布局 CPU | 超过 2 秒 |
+| --- | ---: | ---: | ---: | ---: |
+| [第十轮 A](benchmarks/reading-first/live-updates/updates/before-a.json) | 1689.9845 / 1901.03 | 897.6175 / 1255.204 | 94.576 / 176.437 | 1 |
+| [初版 A](benchmarks/reading-first/live-updates/updates/candidate-a.json) | 1398.9355 / 1593.516 | 605.378 / 789.309 | 88.739 / 170.462 | 0 |
+| [初版 B](benchmarks/reading-first/live-updates/updates/candidate-b.json) | 1389.309 / 1697.918 | 564.4795 / 906.787 | 86.0535 / 167.655 | 0 |
+| [第十轮 B](benchmarks/reading-first/live-updates/updates/before-b.json) | 1708.643 / 1999.92 | 926.078 / 1107.542 | 99.3605 / 174.609 | 1 |
+
+两轮保存到提示的中位耗时分别缩短 **17.22% 和 18.69%**，P95 分别缩短 16.18% 和 15.10%。渲染线程 CPU 中位耗时分别减少 32.56% 和 39.05%。初版共 60 次，全部在 2 秒内出现提示。第十轮有 2 次超过 2 秒。
+
+两版合计 120 次都沿用了第 1111 段的原节点，最大偏移 0.40625 像素。页面随前文增减在 374,540 和 374,587 像素之间切换，后文的改动也与当次写入一致。
+
+### 初版同页重开
+
+| 原始样本 | 打开全程 | 渲染线程 CPU | 布局 CPU |
+| --- | ---: | ---: | ---: |
+| [首批第十轮 A](benchmarks/reading-first/live-updates/images/before-a.json) | 596.419 / 797.024 | 260.096 / 380.956 | 89.1305 / 158.487 |
+| [首批初版 A](benchmarks/reading-first/live-updates/images/candidate-a.json) | 603.9305 / 898.284 | 262.24 / 410.462 | 89.786 / 167.955 |
+| [首批初版 B](benchmarks/reading-first/live-updates/images/candidate-b.json) | 596.666 / 795.044 | 212.465 / 438.551 | 52.998 / 163.148 |
+| [首批第十轮 B](benchmarks/reading-first/live-updates/images/before-b.json) | 596.156 / 796.664 | 210.372 / 483.146 | 25.182 / 152.112 |
+| [复测第十轮 A](benchmarks/reading-first/live-updates/images-repeat/before-a.json) | 646.599 / 912.731 | 293.5895 / 575.202 | 91.068 / 171.19 |
+| [复测初版 A](benchmarks/reading-first/live-updates/images-repeat/candidate-a.json) | 526.7745 / 796.825 | 209.5925 / 526.989 | 90.7825 / 229.441 |
+| [复测初版 B](benchmarks/reading-first/live-updates/images-repeat/candidate-b.json) | 595.211 / 730.323 | 204.238 / 371.39 | 18.975 / 166.958 |
+| [复测第十轮 B](benchmarks/reading-first/live-updates/images-repeat/before-b.json) | 611.349 / 877.296 | 284.674 / 538.589 | 27.6835 / 166.781 |
+
+两批共 240 次重开都保留了原正文，重新读取图片，页面高度均为 374,540 像素。首批 A、B 两轮中位时间分别增加 1.26% 和 0.09%。A 轮 P95 增加 12.70%，B 轮缩短 0.20%。由于第一轮尾部耗时上升，使用同一对资源重新做了完整对照。复测 A、B 两轮的 P95 分别缩短 12.70% 和 16.75%。方向不一致，暂不把同页重开计为稳定提速。
+
+### 初版多篇轮换
+
+[轮换脚本](scripts/reading-cycle.mjs)写入不同的图文，每三篇一组，按原顺序切回。首批每份资源每轮各有 6 次首读和 6 次切回，P95 取该组最大值。为降低单个慢样本的影响，复测时设定 `RUNS=30`，各做 30 次首读和 30 次切回。结束后主动回收，记录 JavaScript 堆和 DOM 节点数，再逐帧滚动 64 像素。堆大小只反映渲染线程中的 JavaScript 对象。
+
+| 原始样本 | 首读 | 切回 | 切回渲染线程 CPU | 回收后堆 MiB | 节点数 | 滚动帧间隔 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [首批第十轮 A](benchmarks/reading-first/live-updates/cycle/before-a.json) | 1845.55 / 2221.94 | 1312.27 / 1695.82 | 1131.985 / 1438.34 | 11.26 | 8497 | 16.7 / 83.4 |
+| [首批初版 A](benchmarks/reading-first/live-updates/cycle/candidate-a.json) | 2113.525 / 2314.29 | 1295.565 / 1495.57 | 1060.31 / 1427.38 | 11.22 | 8496 | 16.7 / 66.7 |
+| [首批初版 B](benchmarks/reading-first/live-updates/cycle/candidate-b.json) | 1798.51 / 2209.11 | 1297.405 / 1514.12 | 1016.895 / 1419.3 | 11.27 | 8496 | 16.7 / 83.2 |
+| [首批第十轮 B](benchmarks/reading-first/live-updates/cycle/before-b.json) | 1690.775 / 2209.27 | 1034.845 / 1415.7 | 975.65 / 1361.41 | 11.26 | 8497 | 16.7 / 66.7 |
+| [复测第十轮 A](benchmarks/reading-first/live-updates/cycle-repeat/before-a.json) | 1744.96 / 2095.04 | 1095.695 / 1567.38 | 963.705 / 1279.05 | 11.20 | 8761 | 16.7 / 66.7 |
+| [复测初版 A](benchmarks/reading-first/live-updates/cycle-repeat/candidate-a.json) | 1785.845 / 2197.85 | 1170.66 / 1505.95 | 990.455 / 1289.2 | 12.33 | 8760 | 16.7 / 66.7 |
+| [复测初版 B](benchmarks/reading-first/live-updates/cycle-repeat/candidate-b.json) | 1721.32 / 2401.66 | 1126.315 / 1493.97 | 929.35 / 1298.26 | 11.19 | 8760 | 16.7 / 83.3 |
+| [复测第十轮 B](benchmarks/reading-first/live-updates/cycle-repeat/before-b.json) | 1710.01 / 2274.17 | 1114.21 / 1463.92 | 967.935 / 1258.5 | 12.37 | 8761 | 16.7 / 66.7 |
+
+首批每组只有 6 次切回，中位耗时在 A 轮缩短 1.27%，B 轮增加 25.37%。扩大到每组 30 篇后，初版首读中位时间分别增加 2.34% 和 0.66%，**切回中位时间分别增加 6.84% 和 1.09%**。切回 P95 在 A 轮缩短 3.92%，B 轮增加 2.05%。这是换不同文章的代价，连续改稿的提速不能推广到跨文档切换。
+
+---
+
 # 第十轮图文回读与同页重开
 
 这一轮分别检查三种操作。切回标签要先核对磁盘原文，重新打开眼前的文章要保留正在读的段落，收到外部改稿时要读到最新内容。正式 R02 仍用三条路径轮换的固定样稿。下面的同页重开、不同文章轮换和换稿诊断各有自己的样本。

@@ -365,6 +365,7 @@ try {
     const line=await marker.elementHandle()
     await writeFile(plan,report('南岸简报'))
     await expectText(article+' h1','南岸简报')
+    await expectText('#map span','南岸简报')
     await painted()
     assert.equal(await p.locator(article).evaluate(el=>el.offsetHeight),height)
     await label('南岸简报',50)
@@ -494,6 +495,27 @@ try {
     assert.equal(await picture.count(),0)
     assert.equal(await readFile(album,'utf8'),report)
   })
+  await step('reopening a scaled WebP reloads the bytes without replacing an unchanged minimap',async()=>{
+    const view=join(root,'沿岸山色.md')
+    await writeFile(join(root,'hills.webp'),await readFile('src/mountains.webp'))
+    await writeFile(view,report.replace('观鸟记录','沿岸山色').replace('湖面.png','hills.webp'))
+    await f.open(view)
+    await expectText(article+' h1','沿岸山色')
+    const ready=old=>wait(old=>{
+      const image=document.querySelector('main article:not([aria-hidden]) img[alt="水鸟"]')
+      return image?.naturalWidth>image?.offsetWidth && image.src!==old && !image.hasAttribute('style')
+    },old)
+    await ready('')
+    await f.see('#map')
+    await painted()
+    const old=await picture.getAttribute('src')
+    const canvas=await p.locator('#map canvas').elementHandle()
+    await f.open(view)
+    await ready(old)
+    await painted()
+    assert.ok(await canvas.evaluate(el=>el.isConnected))
+    await canvas.dispose()
+  })
   await step('a late image keeps its space across widths and stale replies cannot resize the active article',async()=>{
     // Control only the timing of replies after exercising the real disk path.
     await f.app.evaluate(({ipcMain},images)=>{
@@ -539,6 +561,72 @@ try {
     await release(0,1)
     await decoded(211)
     await resize(1220,860)
+  })
+  const guide=join(root,'双图路书.md')
+  const booklet=title=>['# '+title,'![起点](start.png)','## 中途码头','![终点](end.png)','## 乘船提示',
+    ...Array.from({length:180},(_,i)=>'注意事项 '+i+'。'+'请沿台阶走到候船室。'.repeat(11))].join('\n\n')
+  const geometryOfPair=()=>p.locator(article).evaluate(el=>{
+    const top=el.getBoundingClientRect().top
+    return {height:el.closest('main').scrollHeight,chapter:el.querySelector('h2').getBoundingClientRect().top-top,
+      photos:Array.from(el.querySelectorAll('img'),img=>img.getBoundingClientRect().height)}
+  })
+  const waitingPair=async()=>{
+    await wait(()=>document.querySelectorAll('main article:not([aria-hidden]) img:not([src])').length===2)
+    await painted()
+    assert.equal(await f.app.evaluate(()=>globalThis.waiting.length),2)
+  }
+  const deliverPair=async flip=>{
+    await f.app.evaluate((_,flip)=>{
+      const files=flip?[...globalThis.photos].reverse():globalThis.photos
+      globalThis.waiting.splice(0).forEach((ready,i)=>ready(files[i]))
+    },flip)
+    await wait(()=>document.querySelectorAll('main article:not([aria-hidden]) img[src]:not([style])').length===2)
+    await painted()
+  }
+  await step('live saves reserve both photos and an unchanged decode keeps the current minimap',async()=>{
+    const tall=await png(210,1600)
+    await f.app.evaluate((_,data)=>{globalThis.photos[0]=Buffer.from(data,'base64')},tall.toString('base64'))
+    await writeFile(guide,booklet('北岸渡口'))
+    await f.open(guide)
+    await expectText(article+' h1','北岸渡口')
+    await waitingPair()
+    await deliverPair(false)
+    await f.see('#map')
+    const first=await geometryOfPair()
+    assert.deepEqual(first.photos,[1600,96])
+    const old=await p.locator(article+' img').evaluateAll(list=>list.map(img=>img.src))
+    await writeFile(guide,booklet('南岸渡口'))
+    await expectText(article+' h1','南岸渡口')
+    await waitingPair()
+    assert.deepEqual(await geometryOfPair(),first)
+    const canvas=await p.locator('#map canvas').elementHandle()
+    await deliverPair(false)
+    assert.deepEqual(await geometryOfPair(),first)
+    assert.equal(await canvas.evaluate(el=>el.isConnected),true)
+    await canvas.dispose()
+    assert.ok(await p.locator(article+' img').evaluateAll((list,old)=>list.every(img=>!old.includes(img.src)),old))
+  })
+  await step('swapping two photo heights updates a stationary map label even when total height is unchanged',async()=>{
+    await writeFile(guide,booklet('西岸渡口'))
+    await expectText(article+' h1','西岸渡口')
+    await waitingPair()
+    const before=await geometryOfPair()
+    assert.deepEqual(before.photos,[1600,96])
+    const y=await p.locator('#map').evaluate((map,h)=>Math.round(900/h*map.clientHeight),before.height)
+    await p.locator('#map').hover({position:{x:8,y}})
+    await expectText('#map span','西岸渡口')
+    await deliverPair(true)
+    const after=await geometryOfPair()
+    assert.equal(after.height,before.height)
+    assert.deepEqual(after.photos,[96,1600])
+    assert.equal(before.chapter-after.chapter,1504)
+    await expectText('#map span','中途码头')
+    await shortcut('r')
+    await waitingPair()
+    assert.equal(await p.locator(article+' img[style]').count(),0)
+    await deliverPair(true)
+    assert.deepEqual(await geometryOfPair(),after)
+    assert.equal(await readFile(guide,'utf8'),booklet('西岸渡口'))
   })
   await f.stop()
   f.done()

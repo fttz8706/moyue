@@ -75,6 +75,9 @@ export function outline(main:HTMLElement) {
   const markedRows=new Map<number,Row>()
   let chosen:{index:number,at:number}|undefined
 
+  // While the reader browses the outline by keyboard, following a distant
+  // scroll position would unmount the focused button from a windowed list.
+  const browsing=()=>nav.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')
   function sync() {
     const top=main.scrollTop,max=main.scrollHeight-main.clientHeight
     if(dirty) {
@@ -117,7 +120,7 @@ export function outline(main:HTMLElement) {
     if(old) indicate(old,false)
     selected=next
     if(next.visible<0 || !nav.offsetHeight) return
-    const el=viewport.reveal(next.visible)
+    const el=browsing()?viewport.row(next.visible):viewport.reveal(next.visible)
     if(!el) return
     const distance=from===undefined?0:from-el.getBoundingClientRect().top
     el.style.setProperty('--from',Math.max(-72,Math.min(72,distance))+'px')
@@ -128,6 +131,11 @@ export function outline(main:HTMLElement) {
   }
   function resize() {dirty=true;schedule()}
   const observer=new ResizeObserver(resize)
+  function follow() {
+    if(!selected || browsing() || !nav.offsetHeight) return
+    const row=viewport.reveal(selected.visible)
+    if(row) indicate(row,true)
+  }
   function mountRows() {
     if(!nav.offsetHeight) return
     const mount=deferred
@@ -135,13 +143,13 @@ export function outline(main:HTMLElement) {
       deferred=false
       viewport.reset(visible.length)
     }
-    if(selected && (mount || !nav.querySelector('[aria-current]'))) {
-      const row=viewport.reveal(selected.visible)
-      if(row) indicate(row,true)
-    }
+    if(mount || !nav.querySelector('[aria-current]')) follow()
   }
   const onShow=new ResizeObserver(mountRows)
   onShow.observe(nav)
+  nav.addEventListener('focusout',e=>{
+    if(e.relatedTarget instanceof Node && !nav.contains(e.relatedTarget)) requestAnimationFrame(follow)
+  })
   main.addEventListener('scroll',schedule)
   function indicate(row:HTMLElement,active:boolean) {
     row.ariaCurrent=active?'location':null
@@ -192,8 +200,38 @@ export function outline(main:HTMLElement) {
     }
     return row
   }
-  function focusItem(index:number) {
-    viewport.reveal(index)?.querySelector<HTMLButtonElement>('.toc-link')?.focus({preventScroll:true})
+  function focusItem(index:number,control='.toc-link') {
+    const row=viewport.reveal(index)
+    const target=row?.querySelector<HTMLButtonElement>(control)??row?.querySelector<HTMLButtonElement>('.toc-link')
+    target?.focus({preventScroll:true})
+  }
+  // A reload rebuilds the rows and then attaches the new change markers.
+  // Resolve the old keyboard destination only after both steps. Generated
+  // slug suffixes and row numbers can change when headings are inserted.
+  function rememberFocus() {
+    const button=document.activeElement
+    if(!(button instanceof HTMLButtonElement)) return
+    const inOutline=nav.contains(button)
+    const item=inOutline?visible[Number(button.closest<HTMLElement>('.toc-row')?.dataset.index)]:
+      button.matches('main .section-toggle')?rows.find(row=>row.heading.element===button.parentElement):undefined
+    if(!item) return
+    const {title,level}=item.heading
+    const same=(row:Row)=>row.heading.title===title && row.heading.level===level
+    const unique=rows.filter(same).length===1
+    const control=button.matches('.twist')?'.twist':button.matches('.toc-change')?'.toc-change':'.toc-link'
+    return ()=>{
+      const matches=unique?rows.filter(same):[]
+      const target=matches.length===1?matches[0]:undefined
+      if(inOutline && visible.length && nav.offsetHeight) {
+        if(!target) focusCurrent()
+        else if(target.parent) focusItem(target.parent.visible)
+        else focusItem(target.visible,control)
+        return
+      }
+      const fold=!inOutline && target?.heading.element.querySelector<HTMLButtonElement>(':scope > .section-toggle')
+      if(fold && fold.checkVisibility()) fold.focus({preventScroll:true})
+      else main.focus({preventScroll:true})
+    }
   }
   function focusCurrent() {
     mountRows()
@@ -310,6 +348,6 @@ export function outline(main:HTMLElement) {
     chosen=index===undefined?undefined:{index,at:main.scrollTop}
     resize()
   }
-  return {set,resize,mark,review,focusCurrent,changeSection:(index:number)=>markedRows.get(index)?.heading.title,
+  return {set,resize,mark,review,focusCurrent,rememberFocus,changeSection:(index:number)=>markedRows.get(index)?.heading.title,
     current:()=>{sync();return current}}
 }

@@ -106,5 +106,5 @@ export function rowWindow(host:HTMLElement, create:(index:number)=>HTMLElement,
     if(focused && host.contains(focused)) focused.scrollIntoView({block:'nearest'})
     render()
   }
-  return {reset,reveal}
+  return {reset,reveal,row:(index:number)=>mounted.get(index)}
 }

@@ -149,7 +149,125 @@ try {
     await hide('#focus-tools')
     await focus('F6','.change-entry')
   })
+  let route=join(f.root,'江上行.md')
+  const routeIntro='# 江上行\n\n第一节导语。'
+  const stops=Array.from({length:520},(_,i)=>'## 第 '+(i+1)+' 站\n\n'+
+    '沿江两公里，经过市集。'.repeat(5)+'\n\n请留意站牌 '+i+'。').join('\n\n')
+  const painted=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+  const saveRoute=async(text,notice)=>{
+    await writeFile(route,text)
+    await f.expectText('main article:not([aria-hidden])',notice)
+    await painted()
+  }
+  await step('a stable outline destination survives inserted headings and the next keyboard command',async()=>{
+    await writeFile(route,routeIntro+'\n\n'+stops)
+    await f.open(route)
+    await f.expectText('main article:not([aria-hidden]) h1','江上行')
+    await click('#toggle-outline')
+    await see('#outline.windowed')
+    await p.focus('main')
+    await focus('F6',link('江上行'))
+    await focus('End',link('第 520 站'))
+    await saveRoute(routeIntro+'\n\n## 前言\n\n换乘安排。\n\n'+stops,'换乘安排。')
+    await active(link('第 520 站'))
+    assert.match((await ax('.toc-link:focus')).description,/第 522 项，共 522 项/)
+    assert.equal(await top(),0)
+    await focus('ArrowUp',link('第 519 站'))
+    await focus('ArrowDown',link('第 520 站'))
+  })
+  await step('scrolling the article keeps the focused outline row mounted until Escape',async()=>{
+    await resize(665,480)
+    await p.locator('main').evaluate(el=>el.scrollTop=el.scrollHeight/3)
+    await wait(()=>document.querySelector('main').ariaDescription?.includes('站'))
+    await painted()
+    await active(link('第 520 站'))
+    assert.ok(await p.locator('.toc-link').count()<100)
+    assert.ok(await p.locator('.toc-link:focus').evaluate(el=>{
+      const box=el.closest('nav').getBoundingClientRect(),r=el.getBoundingClientRect()
+      return r.top>=box.top-1 && r.bottom<=box.bottom+1
+    }))
+    await f.screen('outline-keyboard-update')
+    const at=await top()
+    await focus('Escape','main')
+    await wait(()=>{
+      const current=document.querySelector('#outline [aria-current] .toc-link')
+      return current && '当前章节，'+current.title===document.querySelector('main').ariaDescription
+    })
+    assert.ok(Math.abs(await top()-at)<2)
+    await resize(1220,860)
+  })
+  await step('shorter outlines resume following the article without blurring a retained fold button',async()=>{
+    const current=routeIntro+'\n\n'+stops.split('## 第 261 站')[0]+'终点在这里。'
+    await saveRoute(current,'终点在这里。')
+    await hide('#outline.windowed')
+    await p.locator('main').evaluate(el=>el.scrollTop=0)
+    await wait(()=>document.querySelector('main').ariaDescription==='当前章节，江上行')
+    await p.focus('main')
+    await focus('F6',link('江上行'))
+    await focus('End',link('第 260 站'))
+    await p.locator('main').evaluate(el=>el.scrollTop=el.scrollHeight/3)
+    await wait(()=>document.querySelector('main').ariaDescription.includes('站'))
+    await active(link('第 260 站'))
+    await focus('Escape','main')
+    await wait(()=>{
+      const row=document.querySelector('#outline [aria-current]')?.getBoundingClientRect()
+      const nav=document.querySelector('#outline').getBoundingClientRect()
+      return row && row.top>=nav.top-1 && row.bottom<=nav.bottom+1
+    })
+    const button=p.locator('main article:not([aria-hidden]) h1 .section-toggle')
+    await button.focus()
+    const original=await button.elementHandle()
+    await original.evaluate(el=>el.addEventListener('blur',()=>{el.lost=true},{once:true}))
+    await saveRoute(current.replace('第一节导语','新的导语'),'新的导语。')
+    assert.ok(await original.evaluate(el=>el===document.activeElement && !el.lost))
+    await original.dispose()
+  })
+  await step('markers and fold controls keep focus, with safe fallbacks for ambiguous and missing chapters',async()=>{
+    route=join(f.root,'渡船.md')
+    const small=routeIntro+'\n\n## 换乘\n\n东岸站。\n\n### 班次\n\n七点开船。'
+    await writeFile(route,small)
+    await f.open(route)
+    await f.expectText('main article:not([aria-hidden])','七点开船。')
+    await p.locator('main').evaluate(el=>el.scrollTop=0)
+    const twist='#outline .twist[aria-label="折叠或展开 换乘"]'
+    await p.focus(twist)
+    const later=small.replace('东岸站','西岸站')
+    await saveRoute(later,'西岸站。')
+    await active(twist)
+    const marker='.toc-change[title^="换乘，"]'
+    await p.focus(marker)
+    const latest=small.replace('东岸站','南岸站')
+    await saveRoute(latest,'南岸站。')
+    await active(marker)
+    await saveRoute(small,'东岸站。')
+    await active(link('换乘'))
+    const oldLink=await p.locator(link('换乘')).elementHandle()
+    await shortcut('r')
+    await wait(el=>!el.isConnected,oldLink)
+    await oldLink.dispose()
+    await active(link('换乘'))
+    await saveRoute(latest+'\n\n## 换乘\n\n第二处换乘。','第二处换乘。')
+    await active(link('江上行'))
+    await saveRoute('临时通知，今天停航。','今天停航。')
+    await active('main')
+    await click('#toggle-outline')
+  })
+  await step('a focused fold button stays usable when reloading a closed chapter',async()=>{
+    const original=routeIntro+'\n\n## 换乘\n\n第一班船。\n\n## 返程\n\n原路返回。'
+    await saveRoute(original,'第一班船。')
+    const fold='main article:not([aria-hidden]) h2 .section-toggle'
+    await p.locator(fold).first().focus()
+    await focus('Enter',fold+'[aria-expanded=false]')
+    await saveRoute(original.replace('第一班','第二班'),'第二班船。')
+    await active(fold+'[aria-expanded=false]')
+    assert.match((await ax('main .section-toggle:focus')).description,/2 级标题，换乘/)
+    await focus('Enter',fold+'[aria-expanded=true]')
+    await see('main p:text-is("第二班船。")')
+    await saveRoute(routeIntro+'\n\n## 返程\n\n末班车。','末班车。')
+    await active('main')
+  })
   await step('row labels track the sticky header in a wide table, without covering wide or merged cells',async()=>{
+    await resize(665,480)
     const tablePath=join(f.root,'明细.md')
     const labels=['站点','人数','预约','借出','归还','到站时间','剩余件数','最后班次','结算金额','确认人员']
     const columns=cells=>'| '+cells.join(' | ')+' |'

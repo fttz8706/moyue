@@ -165,14 +165,17 @@ function pinTable(wrap:HTMLElement,expanded=false) {
   return size
 }
 
-export function enhance(article:HTMLElement,refresh:()=>void) {
+export function enhance(article:HTMLElement,headings:Heading[],refresh:()=>void) {
   // One handler per article, including the reusable reference pane. Each
   // heading still has its own focusable, labelled native button.
   const toggle=el('button','','section-toggle')
   toggle.ariaLabel=toggle.title='折叠或展开章节'
   toggle.ariaExpanded='true'
-  for(const h of article.querySelectorAll<HTMLElement>(':scope > :is(h1,h2,h3,h4,h5,h6)'))
-    if(h.nextElementSibling) h.prepend(toggle.cloneNode())
+  for(const {element,title,level} of headings) {
+    if(element.parentElement!==article || !element.nextElementSibling) continue
+    toggle.ariaDescription=level+' 级标题，'+title
+    element.prepend(toggle.cloneNode())
+  }
   article.onclick=e=>{
     const button=e.target
     if(!(button instanceof HTMLButtonElement) || !button.classList.contains('section-toggle')) return
@@ -348,6 +351,13 @@ export function minimap(main:HTMLElement) {
   type Preview={key:string,canvas:HTMLCanvasElement,sections:Section[]}
   const cache=new WeakMap<HTMLElement,Preview>()
   let article:HTMLElement,sections:Section[]=[],scale=0
+  let photos:HTMLImageElement[]|undefined,pointerY:number|undefined
+  function describe(clientY:number) {
+    const y=clientY-map.getBoundingClientRect().top,at=y/map.clientHeight
+    label.textContent=sectionAt(sections,at)?.title || Math.round(at*100)+'%'
+    label.style.top=y+'px'
+    return at
+  }
   function sync() {
     if(map.hidden) return
     thumb.style.transform='translateY('+main.scrollTop*scale+'px)'
@@ -358,10 +368,18 @@ export function minimap(main:HTMLElement) {
     map.hidden=!prefs.map || height<main.clientHeight*2.35 || main.clientWidth<770
     if(map.hidden || !map.clientHeight) return
     const {size,font,spacing}=readingLayout(prefs)
-    const key=[height,article.clientWidth,map.clientHeight,document.documentElement.dataset.theme,size,font,spacing].join('/')
+    // A ResizeObserver can already have drawn the final layout by the time
+    // image.decode() resolves. Two changed heights can cancel out while
+    // shifting the chapter in between. Only vertical geometry affects the
+    // map. A scaled photo can differ from its placeholder by 1/32 px in width.
+    const top=main.getBoundingClientRect().top-main.scrollTop
+    const boxes=photos?.map(img=>{
+      const rect=img.getBoundingClientRect()
+      return [rect.top-top,rect.height]
+    })
+    const key=[height,article.clientWidth,map.clientHeight,document.documentElement.dataset.theme,size,font,spacing,boxes].join('/')
     let preview=cache.get(article)
     if(preview?.key!==key) {
-      const top=main.getBoundingClientRect().top-main.scrollTop
       const canvas=el('canvas')
       canvas.width=60
       canvas.height=map.clientHeight*2
@@ -404,21 +422,22 @@ export function minimap(main:HTMLElement) {
     scale=map.clientHeight/height
     thumb.style.height=main.clientHeight/height*100+'%'
     sync()
+    if(pointerY!==undefined && map.matches(':hover')) describe(pointerY)
   }
   main.addEventListener('scroll',sync)
   const observer=new ResizeObserver(draw)
   new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-map']})
   map.onpointermove=e=>{
-    const y=e.clientY-map.getBoundingClientRect().top
-    const at=y/map.clientHeight
-    label.textContent=sectionAt(sections,at)?.title || Math.round(at*100)+'%'
-    label.style.top=y+'px'
+    pointerY=e.clientY
+    const at=describe(pointerY)
     if(map.hasPointerCapture(e.pointerId)) main.scrollTop=main.scrollHeight*at-main.clientHeight*.4
   }
+  map.onpointerleave=()=>{pointerY=undefined}
   map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);map.onpointermove!(e)}
   return {
-    set(next:HTMLElement,refresh=false) {
+    set(next:HTMLElement,refresh=false,images?:HTMLImageElement[]) {
       article=next
+      photos=images
       // An external edit can preserve the article and its dimensions
       // while changing the heading shown under the pointer.
       if(refresh) cache.delete(article)
@@ -427,6 +446,10 @@ export function minimap(main:HTMLElement) {
       observer.observe(main)
       observer.observe(map)
     },
-    redraw(){cache.delete(article);draw()}
+    redraw(){cache.delete(article);draw()},
+    mediaLoaded(){
+      if(!photos || photos.some(img=>!img.isConnected || !img.naturalWidth)) cache.delete(article)
+      draw()
+    }
   }
 }

@@ -205,14 +205,19 @@ export type TextIndex=ReturnType<typeof indexText>
 
 export function textSource(article:HTMLElement) {
   let current:TextIndex|undefined
+  let observer:MutationObserver|undefined
   const invalidate=(records:MutationRecord[])=>{
     if(current && records.some(r=>!(r.target as Element).closest?.('button,.code-head'))) current=undefined
   }
-  const observer=new MutationObserver(invalidate)
-  observer.observe(article,{childList:true,subtree:true,characterData:true})
   return ()=>{
+    // A revision may contribute nodes to an existing page without ever
+    // needing an index of its own. Observe only once there is text to cache.
+    if(!observer) {
+      observer=new MutationObserver(invalidate)
+      observer.observe(article,{childList:true,subtree:true,characterData:true})
+    }
     // Synchronous draw/line numbering can be followed by a query in this very task.
-    invalidate(observer.takeRecords())
+    else invalidate(observer.takeRecords())
     return current??=indexText(article)
   }
 }

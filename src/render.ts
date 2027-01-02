@@ -11,7 +11,10 @@ export type Heading = {element: HTMLElement, title: string, level:number, slug:s
 export type DocumentView = {
   headings: Heading[], anchors: Map<string,HTMLElement>, words:number,
   blocks?:Blocks, hasMedia:boolean, loaded: Promise<unknown>, dispose: () => void,
-  reloadImages?:()=>Promise<unknown>|undefined
+  photos?:{
+    images:HTMLImageElement[],dimensions:()=>ImageSizes|undefined,
+    reload:()=>Promise<unknown>|undefined
+  }
 }
 
 const allowedTags = ('p br hr a img strong b i em u s del ins strike small big mark sub sup kbd samp abbr time wbr '+
@@ -105,7 +108,8 @@ function localPhoto(img:HTMLImageElement,src:string) {
     !img.hasAttribute('width') && !img.hasAttribute('height') && !img.hasAttribute('style')
 }
 
-async function setImage(img:HTMLImageElement, src:string, path:string, urls:string[], live:()=>boolean,guide:boolean,sizes?:ImageSizes) {
+async function setImage(img:HTMLImageElement, src:string, path:string, urls:string[], live:()=>boolean,guide:boolean,
+  sizes?:ImageSizes,previous?:ImageSizes) {
   const error = () => {
     if(!live()) return
     sizes?.delete(src)
@@ -116,7 +120,7 @@ async function setImage(img:HTMLImageElement, src:string, path:string, urls:stri
     img.replaceWith(text)
   }
   img.onerror = error
-  const hint=sizes?.get(src)
+  const hint=sizes && (sizes.get(src)??previous?.get(src))
   if (guide && src === 'mountains.webp') {
     img.className = 'panorama'
     // Keep the guide illustration out of the startup bundle. Retain a data
@@ -175,7 +179,8 @@ async function diagram(pre:HTMLElement, code:string, urls:string[], live:()=>boo
   } catch { /* Leave the original highlighted source when the diagram is invalid. */ }
 }
 
-export function renderDocument(article:HTMLElement, file:DocumentData, source:boolean, toast:(s:string)=>void,editLines?:number[],read?:()=>ReadingPlan):DocumentView {
+export function renderDocument(article:HTMLElement, file:DocumentData, source:boolean, toast:(s:string)=>void,
+  editLines?:number[],read?:()=>ReadingPlan,previous?:ImageSizes):DocumentView {
   const headings:Heading[] = []
   const anchors = new Map<string,HTMLElement>()
   const slugger = new Slugger()
@@ -234,7 +239,7 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
       img.removeAttribute('src')
       const hints=sizes && localPhoto(img,src)?sizes:undefined
       if(hints && photos.length<64) photos.push({img,src})
-      tasks.push(setImage(img,src,path,urls,live,guide,hints))
+      tasks.push(setImage(img,src,path,urls,live,guide,hints,previous))
     }
     for (const table of fragment.querySelectorAll('table')) {
       const wrap = document.createElement('div')
@@ -282,8 +287,12 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
   // diagrams, pending reads and consent prompts all take the full draw path.
   let busy=true
   const ready=()=>{busy=false}
-  function reloadImages() {
+  function dimensions() {
     if(!alive || busy || photos.some(({img,src})=>!img.isConnected || !img.naturalWidth || !sizes?.has(src))) return
+    return sizes
+  }
+  function reload() {
+    if(!dimensions()) return
     busy=true
     release()
     return Promise.allSettled(photos.map(({img,src})=>{
@@ -292,6 +301,6 @@ export function renderDocument(article:HTMLElement, file:DocumentData, source:bo
     })).then(ready)
   }
   return {headings,anchors,words,blocks,hasMedia:!!tasks.length,loaded:Promise.allSettled(tasks).then(ready),
-    reloadImages:photos.length && photos.length===tasks.length?reloadImages:undefined,
+    photos:photos.length && photos.length===tasks.length?{images:photos.map(p=>p.img),dimensions,reload}:undefined,
     dispose:()=>{alive=false;release()}}
 }

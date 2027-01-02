@@ -1,0 +1,946 @@
+{
+  "utc": "2027-01-02T01:56:16.533Z",
+  "system": [
+    "linux",
+    "x64",
+    "6.8.0-155-generic",
+    2
+  ],
+  "asarSha256": "0bb4ba93026c8847dad4873681814e74b4e2d7515eee741ec1bb71c0638f8afa",
+  "load1m": [
+    0.46,
+    0.42
+  ],
+  "visits": [
+    {
+      "id": 1,
+      "kind": "first",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 2197.85,
+      "cpuMs": {
+        "ThreadTime": 1645.72,
+        "LayoutDuration": 673.43,
+        "RecalcStyleDuration": 106.59
+      },
+      "height": 283812
+    },
+    {
+      "id": 2,
+      "kind": "first",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 2319.57,
+      "cpuMs": {
+        "ThreadTime": 1604.69,
+        "LayoutDuration": 550.57,
+        "RecalcStyleDuration": 174.12
+      },
+      "height": 283812
+    },
+    {
+      "id": 3,
+      "kind": "first",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 2012.58,
+      "cpuMs": {
+        "ThreadTime": 1377.28,
+        "LayoutDuration": 498.58,
+        "RecalcStyleDuration": 114.03
+      },
+      "height": 283812
+    },
+    {
+      "id": 1,
+      "kind": "return",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1090.18,
+      "cpuMs": {
+        "ThreadTime": 903.61,
+        "LayoutDuration": 412.18,
+        "RecalcStyleDuration": 104.93
+      },
+      "height": 283812
+    },
+    {
+      "id": 2,
+      "kind": "return",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 1028.68,
+      "cpuMs": {
+        "ThreadTime": 982.55,
+        "LayoutDuration": 421.83,
+        "RecalcStyleDuration": 178.8
+      },
+      "height": 283812
+    },
+    {
+      "id": 3,
+      "kind": "return",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1600.01,
+      "cpuMs": {
+        "ThreadTime": 1266.85,
+        "LayoutDuration": 585.59,
+        "RecalcStyleDuration": 100.59
+      },
+      "height": 283812
+    },
+    {
+      "id": 4,
+      "kind": "first",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 1884.27,
+      "cpuMs": {
+        "ThreadTime": 1281.84,
+        "LayoutDuration": 319.78,
+        "RecalcStyleDuration": 175.35
+      },
+      "height": 283812
+    },
+    {
+      "id": 5,
+      "kind": "first",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1824.6,
+      "cpuMs": {
+        "ThreadTime": 1165.24,
+        "LayoutDuration": 404.86,
+        "RecalcStyleDuration": 102.35
+      },
+      "height": 283812
+    },
+    {
+      "id": 6,
+      "kind": "first",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 1902.03,
+      "cpuMs": {
+        "ThreadTime": 1373.57,
+        "LayoutDuration": 306.97,
+        "RecalcStyleDuration": 178.83
+      },
+      "height": 283812
+    },
+    {
+      "id": 4,
+      "kind": "return",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 873.04,
+      "cpuMs": {
+        "ThreadTime": 767.53,
+        "LayoutDuration": 402.2,
+        "RecalcStyleDuration": 89.93
+      },
+      "height": 283812
+    },
+    {
+      "id": 5,
+      "kind": "return",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1101.76,
+      "cpuMs": {
+        "ThreadTime": 900.41,
+        "LayoutDuration": 413.01,
+        "RecalcStyleDuration": 104.37
+      },
+      "height": 283812
+    },
+    {
+      "id": 6,
+      "kind": "return",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 902.31,
+      "cpuMs": {
+        "ThreadTime": 714.46,
+        "LayoutDuration": 405.64,
+        "RecalcStyleDuration": 81.09
+      },
+      "height": 283812
+    },
+    {
+      "id": 7,
+      "kind": "first",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1997.7,
+      "cpuMs": {
+        "ThreadTime": 1760.25,
+        "LayoutDuration": 581.98,
+        "RecalcStyleDuration": 108.01
+      },
+      "height": 283812
+    },
+    {
+      "id": 8,
+      "kind": "first",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 1584.83,
+      "cpuMs": {
+        "ThreadTime": 1085.32,
+        "LayoutDuration": 553.54,
+        "RecalcStyleDuration": 100.15
+      },
+      "height": 283812
+    },
+    {
+      "id": 9,
+      "kind": "first",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1990.92,
+      "cpuMs": {
+        "ThreadTime": 1461.32,
+        "LayoutDuration": 574.47,
+        "RecalcStyleDuration": 114.89
+      },
+      "height": 283812
+    },
+    {
+      "id": 7,
+      "kind": "return",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1093.79,
+      "cpuMs": {
+        "ThreadTime": 907.47,
+        "LayoutDuration": 410.89,
+        "RecalcStyleDuration": 110.93
+      },
+      "height": 283812
+    },
+    {
+      "id": 8,
+      "kind": "return",
+      "bytes": 873438,
+      "units": 307571,
+      "ms": 1305.92,
+      "cpuMs": {
+        "ThreadTime": 1165.82,
+        "LayoutDuration": 659.75,
+        "RecalcStyleDuration": 178.33
+      },
+      "height": 283812
+    },
+    {
+      "id": 9,
+      "kind": "return",
+      "bytes": 876038,
+      "units": 308871,
+      "ms": 1482.55,
+      "cpuMs": {
+        "ThreadTime": 1160.11,
+        "LayoutDuration": 398.31,
+        "RecalcStyleDuration": 93.08
+      },
+      "height": 283812
+    },
+    {
+      "id": 10,
+      "kind": "first",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1691.3,
+      "cpuMs": {
+        "ThreadTime": 1265.27,
+        "LayoutDuration": 570.32,
+        "RecalcStyleDuration": 106.11
+      },
+      "height": 283812
+    },
+    {
+      "id": 11,
+      "kind": "first",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1988.41,
+      "cpuMs": {
+        "ThreadTime": 1346.45,
+        "LayoutDuration": 566.33,
+        "RecalcStyleDuration": 197.99
+      },
+      "height": 283812
+    },
+    {
+      "id": 12,
+      "kind": "first",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1415.44,
+      "cpuMs": {
+        "ThreadTime": 989.41,
+        "LayoutDuration": 403.59,
+        "RecalcStyleDuration": 100.56
+      },
+      "height": 283812
+    },
+    {
+      "id": 10,
+      "kind": "return",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 975.95,
+      "cpuMs": {
+        "ThreadTime": 864.7,
+        "LayoutDuration": 399.89,
+        "RecalcStyleDuration": 95.57
+      },
+      "height": 283812
+    },
+    {
+      "id": 11,
+      "kind": "return",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1140.6,
+      "cpuMs": {
+        "ThreadTime": 1066.91,
+        "LayoutDuration": 418.23,
+        "RecalcStyleDuration": 100.22
+      },
+      "height": 283812
+    },
+    {
+      "id": 12,
+      "kind": "return",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1505.95,
+      "cpuMs": {
+        "ThreadTime": 1271.18,
+        "LayoutDuration": 435.51,
+        "RecalcStyleDuration": 259.47
+      },
+      "height": 283812
+    },
+    {
+      "id": 13,
+      "kind": "first",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1703.16,
+      "cpuMs": {
+        "ThreadTime": 1371.64,
+        "LayoutDuration": 413.74,
+        "RecalcStyleDuration": 93.09
+      },
+      "height": 283812
+    },
+    {
+      "id": 14,
+      "kind": "first",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1494.62,
+      "cpuMs": {
+        "ThreadTime": 993.23,
+        "LayoutDuration": 404.36,
+        "RecalcStyleDuration": 102.22
+      },
+      "height": 283812
+    },
+    {
+      "id": 15,
+      "kind": "first",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1900.24,
+      "cpuMs": {
+        "ThreadTime": 1291.15,
+        "LayoutDuration": 521.01,
+        "RecalcStyleDuration": 106.94
+      },
+      "height": 283812
+    },
+    {
+      "id": 13,
+      "kind": "return",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1285.5,
+      "cpuMs": {
+        "ThreadTime": 1018.61,
+        "LayoutDuration": 514,
+        "RecalcStyleDuration": 109.46
+      },
+      "height": 283812
+    },
+    {
+      "id": 14,
+      "kind": "return",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1402.17,
+      "cpuMs": {
+        "ThreadTime": 1276.98,
+        "LayoutDuration": 518.23,
+        "RecalcStyleDuration": 109.77
+      },
+      "height": 283812
+    },
+    {
+      "id": 15,
+      "kind": "return",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1402.45,
+      "cpuMs": {
+        "ThreadTime": 1212.17,
+        "LayoutDuration": 512.99,
+        "RecalcStyleDuration": 184.48
+      },
+      "height": 283812
+    },
+    {
+      "id": 16,
+      "kind": "first",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1726.45,
+      "cpuMs": {
+        "ThreadTime": 1197.12,
+        "LayoutDuration": 406.96,
+        "RecalcStyleDuration": 102.06
+      },
+      "height": 283812
+    },
+    {
+      "id": 17,
+      "kind": "first",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1572.03,
+      "cpuMs": {
+        "ThreadTime": 1004.71,
+        "LayoutDuration": 399.45,
+        "RecalcStyleDuration": 27.74
+      },
+      "height": 283812
+    },
+    {
+      "id": 18,
+      "kind": "first",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1699.99,
+      "cpuMs": {
+        "ThreadTime": 1176.68,
+        "LayoutDuration": 559.21,
+        "RecalcStyleDuration": 181.25
+      },
+      "height": 283812
+    },
+    {
+      "id": 16,
+      "kind": "return",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1204.02,
+      "cpuMs": {
+        "ThreadTime": 1019.54,
+        "LayoutDuration": 519.94,
+        "RecalcStyleDuration": 183.95
+      },
+      "height": 283812
+    },
+    {
+      "id": 17,
+      "kind": "return",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1409.32,
+      "cpuMs": {
+        "ThreadTime": 1340.74,
+        "LayoutDuration": 497.22,
+        "RecalcStyleDuration": 178.28
+      },
+      "height": 283812
+    },
+    {
+      "id": 18,
+      "kind": "return",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 999.29,
+      "cpuMs": {
+        "ThreadTime": 884.35,
+        "LayoutDuration": 405.88,
+        "RecalcStyleDuration": 171.84
+      },
+      "height": 283812
+    },
+    {
+      "id": 19,
+      "kind": "first",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1786.14,
+      "cpuMs": {
+        "ThreadTime": 954.17,
+        "LayoutDuration": 482.58,
+        "RecalcStyleDuration": 104.92
+      },
+      "height": 283812
+    },
+    {
+      "id": 20,
+      "kind": "first",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1507.73,
+      "cpuMs": {
+        "ThreadTime": 1011.48,
+        "LayoutDuration": 413.97,
+        "RecalcStyleDuration": 177.94
+      },
+      "height": 283812
+    },
+    {
+      "id": 21,
+      "kind": "first",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1782.49,
+      "cpuMs": {
+        "ThreadTime": 1458.4,
+        "LayoutDuration": 386.11,
+        "RecalcStyleDuration": 103.61
+      },
+      "height": 283812
+    },
+    {
+      "id": 19,
+      "kind": "return",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 953.14,
+      "cpuMs": {
+        "ThreadTime": 876.21,
+        "LayoutDuration": 479.43,
+        "RecalcStyleDuration": 23.62
+      },
+      "height": 283812
+    },
+    {
+      "id": 20,
+      "kind": "return",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1311.21,
+      "cpuMs": {
+        "ThreadTime": 894.79,
+        "LayoutDuration": 497.09,
+        "RecalcStyleDuration": 99.97
+      },
+      "height": 283812
+    },
+    {
+      "id": 21,
+      "kind": "return",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1200.72,
+      "cpuMs": {
+        "ThreadTime": 998.36,
+        "LayoutDuration": 571.85,
+        "RecalcStyleDuration": 101.43
+      },
+      "height": 283812
+    },
+    {
+      "id": 22,
+      "kind": "first",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 2002.09,
+      "cpuMs": {
+        "ThreadTime": 1299.75,
+        "LayoutDuration": 582.99,
+        "RecalcStyleDuration": 111.63
+      },
+      "height": 283812
+    },
+    {
+      "id": 23,
+      "kind": "first",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1987.03,
+      "cpuMs": {
+        "ThreadTime": 1648.57,
+        "LayoutDuration": 488.01,
+        "RecalcStyleDuration": 105.7
+      },
+      "height": 283812
+    },
+    {
+      "id": 24,
+      "kind": "first",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1711.21,
+      "cpuMs": {
+        "ThreadTime": 1265.91,
+        "LayoutDuration": 644.49,
+        "RecalcStyleDuration": 176.48
+      },
+      "height": 283812
+    },
+    {
+      "id": 22,
+      "kind": "return",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 983.82,
+      "cpuMs": {
+        "ThreadTime": 799.39,
+        "LayoutDuration": 406.35,
+        "RecalcStyleDuration": 98.39
+      },
+      "height": 283812
+    },
+    {
+      "id": 23,
+      "kind": "return",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1094.36,
+      "cpuMs": {
+        "ThreadTime": 895.84,
+        "LayoutDuration": 410.62,
+        "RecalcStyleDuration": 101.16
+      },
+      "height": 283812
+    },
+    {
+      "id": 24,
+      "kind": "return",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1481.63,
+      "cpuMs": {
+        "ThreadTime": 1195.56,
+        "LayoutDuration": 685.13,
+        "RecalcStyleDuration": 196.49
+      },
+      "height": 283812
+    },
+    {
+      "id": 25,
+      "kind": "first",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 2096.44,
+      "cpuMs": {
+        "ThreadTime": 1590.13,
+        "LayoutDuration": 413.53,
+        "RecalcStyleDuration": 104.45
+      },
+      "height": 283812
+    },
+    {
+      "id": 26,
+      "kind": "first",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1611.61,
+      "cpuMs": {
+        "ThreadTime": 1023.45,
+        "LayoutDuration": 409.53,
+        "RecalcStyleDuration": 177.64
+      },
+      "height": 283812
+    },
+    {
+      "id": 27,
+      "kind": "first",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1917.06,
+      "cpuMs": {
+        "ThreadTime": 1544.19,
+        "LayoutDuration": 835.56,
+        "RecalcStyleDuration": 104.72
+      },
+      "height": 283812
+    },
+    {
+      "id": 25,
+      "kind": "return",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 923.54,
+      "cpuMs": {
+        "ThreadTime": 809.59,
+        "LayoutDuration": 410.34,
+        "RecalcStyleDuration": 99.47
+      },
+      "height": 283812
+    },
+    {
+      "id": 26,
+      "kind": "return",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 999.78,
+      "cpuMs": {
+        "ThreadTime": 852.16,
+        "LayoutDuration": 403.47,
+        "RecalcStyleDuration": 89.59
+      },
+      "height": 283812
+    },
+    {
+      "id": 27,
+      "kind": "return",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1212.02,
+      "cpuMs": {
+        "ThreadTime": 1078.6,
+        "LayoutDuration": 485.79,
+        "RecalcStyleDuration": 174.17
+      },
+      "height": 283812
+    },
+    {
+      "id": 28,
+      "kind": "first",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1785.55,
+      "cpuMs": {
+        "ThreadTime": 1207.89,
+        "LayoutDuration": 403.85,
+        "RecalcStyleDuration": 107.95
+      },
+      "height": 283812
+    },
+    {
+      "id": 29,
+      "kind": "first",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1402.12,
+      "cpuMs": {
+        "ThreadTime": 918.36,
+        "LayoutDuration": 465.2,
+        "RecalcStyleDuration": 27.68
+      },
+      "height": 283812
+    },
+    {
+      "id": 30,
+      "kind": "first",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1526.41,
+      "cpuMs": {
+        "ThreadTime": 1072.96,
+        "LayoutDuration": 400.56,
+        "RecalcStyleDuration": 101.17
+      },
+      "height": 283812
+    },
+    {
+      "id": 28,
+      "kind": "return",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 968.4,
+      "cpuMs": {
+        "ThreadTime": 706.91,
+        "LayoutDuration": 329.4,
+        "RecalcStyleDuration": 99.39
+      },
+      "height": 283812
+    },
+    {
+      "id": 29,
+      "kind": "return",
+      "bytes": 878239,
+      "units": 311072,
+      "ms": 1492.09,
+      "cpuMs": {
+        "ThreadTime": 1203.66,
+        "LayoutDuration": 493.73,
+        "RecalcStyleDuration": 88.74
+      },
+      "height": 283812
+    },
+    {
+      "id": 30,
+      "kind": "return",
+      "bytes": 875639,
+      "units": 309772,
+      "ms": 1305.97,
+      "cpuMs": {
+        "ThreadTime": 1289.2,
+        "LayoutDuration": 593.33,
+        "RecalcStyleDuration": 106.34
+      },
+      "height": 283812
+    }
+  ],
+  "browser": {
+    "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) 墨阅/2.4.4 Chrome/148.0.7778.280 Electron/42.11.18 Safari/537.36",
+    "window": [
+      1220,
+      860
+    ],
+    "scale": 1
+  },
+  "warm": {
+    "documents": 5,
+    "nodes": 8429,
+    "jsEventListeners": 229,
+    "jsBytes": 8062764
+  },
+  "after": {
+    "documents": 5,
+    "nodes": 8760,
+    "jsEventListeners": 529,
+    "jsBytes": 12930684
+  },
+  "scroll": {
+    "pxPerFrame": 64,
+    "frames": [
+      16.6,
+      16.8,
+      66.6,
+      16.7,
+      16.6,
+      16.7,
+      50,
+      16.7,
+      16.6,
+      66.7,
+      16.6,
+      16.7,
+      16.7,
+      50,
+      16.6,
+      16.7,
+      16.7,
+      49.9,
+      16.7,
+      16.7,
+      16.7,
+      50,
+      16.7,
+      16.6,
+      66.7,
+      16.6,
+      16.7,
+      66.7,
+      16.6,
+      16.7,
+      16.6,
+      50.1,
+      16.7,
+      16.6,
+      16.7,
+      66.6,
+      16.7,
+      66.7,
+      16.7,
+      16.6,
+      16.7,
+      50,
+      16.6,
+      16.7,
+      66.7,
+      16.7,
+      16.6,
+      16.7,
+      50,
+      16.6,
+      16.7,
+      66.7,
+      16.6,
+      16.7,
+      16.6,
+      50,
+      16.7,
+      16.7,
+      16.7,
+      50,
+      16.6,
+      16.7,
+      66.6,
+      16.7,
+      16.6,
+      16.8,
+      50,
+      16.6,
+      16.6,
+      66.8,
+      16.6,
+      83.3,
+      16.7,
+      16.7,
+      66.6,
+      16.6,
+      16.7,
+      16.7,
+      50.1,
+      16.6,
+      16.7,
+      16.6,
+      66.7,
+      16.6,
+      66.7,
+      16.6,
+      16.7,
+      16.7,
+      50,
+      16.7,
+      16.6,
+      66.7,
+      16.7,
+      16.7,
+      66.6,
+      16.6,
+      16.7,
+      16.7,
+      50,
+      16.6,
+      16.8,
+      66.6,
+      33.3,
+      66.7,
+      16.6,
+      16.7,
+      16.7,
+      49.9,
+      16.8,
+      16.6,
+      66.7,
+      16.7,
+      16.6,
+      66.7,
+      16.6,
+      16.7,
+      16.7,
+      49.9,
+      16.8,
+      16.6
+    ],
+    "cpuMs": {
+      "ThreadTime": 1446.21,
+      "LayoutDuration": 9.34,
+      "RecalcStyleDuration": 290.4
+    }
+  }
+}

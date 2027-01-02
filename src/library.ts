@@ -162,7 +162,17 @@ export function library(actions:{
     menu.append(el('hr'))
     item(tab.pin?'取消固定':'固定标签页',tab.pin?'PinOff':'Pin',()=>togglePin(tab))
     item('重新打开关闭的标签页','History',reopen,!closed.length)
-    menu.onbeforetoggle=event=>{link.ariaExpanded=String(event.newState==='open')}
+    menu.onbeforetoggle=event=>{
+      const open=event.newState==='open'
+      link.ariaExpanded=String(open)
+      if(open) return
+      // A manual popover does not return keyboard focus on Escape. Drop
+      // the actions and opener before a tab command can replace the bar.
+      const focused=menu.contains(document.activeElement)
+      menu.onbeforetoggle=null
+      menu.replaceChildren()
+      if(focused) link.focus({preventScroll:true})
+    }
     link.focus({preventScroll:true})
     popup.show(e)
     menu.querySelector('button')!.focus({preventScroll:true})

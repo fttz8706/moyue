@@ -49,9 +49,18 @@ TEST_ASAR="$PWD/candidate.asar" METRICS="cycle-$(date +%Y%m%d-%H%M%S).json" node
 
 # 1 MiB 图文中段续读，前后同时换稿
 node scripts/reading-revisions.mjs candidate.asar
+
+# 连续换稿后单独检查正文监听器和二级标题
+node scripts/reading-revisions.mjs candidate.asar --observe
 ```
 
 两种同页测量分别生成新的 `active.json`。图文模式每次都核对本地图片地址已经更新，等图片解码完成后再等两帧，只记录打开耗时。命令输出的「复用当前正文」指原有正文节点仍在页面中。选区、章节折叠、同名换图和延迟返回另由下方的长文回归检查。
+
+普通换稿计时保存在 `revisions.json`。加 `--observe` 后另存为 `observers.json`，检查首次打开、预热结束、每十次换稿和最后一次换稿。主动回收会影响耗时，性能比较请用普通模式。单独检查 `checks` 里的三项记录。
+
+- `live` 是主动回收后仍存活的正文文本监听器数，应保持为 1。
+- `original` 是仍沿用首次打开时节点的二级标题数，应等于 `headings`。本样稿只改一级标题和正文。
+- `canvases` 是缩略图画布的累计替换次数。用最后一次减去首次打开的值，观察连续换稿是否有重复绘制。
 
 ## 可选桌面回归
 

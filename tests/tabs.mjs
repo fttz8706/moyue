@@ -18,6 +18,12 @@ async function choose(i,label) {
   await context(i)
   await click(item(label))
   await hide('#tab-actions')
+  await released()
+}
+async function released() {
+  assert.ok(await test.p.locator('#tab-actions').evaluate(el=>
+    !el.matches(':popover-open') && !el.childElementCount && !el.onbeforetoggle
+  ),'closed menu kept its actions or the original tab button')
 }
 async function checkTabs(order,active) {
   const paths=order.map(i=>files[i])
@@ -33,6 +39,27 @@ try {
   for(const [i,path] of files.entries()) await writeFile(path,'# 文档 '+i)
   await launch(files[0])
   for(const i of [1,2,3]) {await open(files[i]);await title(i)}
+  await step('closing the tab menu releases its actions and keeps keyboard focus on the opener',async()=>{
+    const first=tab(0)+' button:nth-child(2)'
+    await context(0)
+    await see(first+'[aria-expanded=true]')
+    await key('Escape')
+    await hide('#tab-actions')
+    assert.ok(await test.p.locator(first+'[aria-expanded=false]:focus').count(),'Escape should return focus to the menu opener')
+    await released()
+    // Another context menu can open before the previous toggle event fires.
+    await test.p.evaluate(()=>{
+      for(const link of document.querySelectorAll('#tabs .tab > button:nth-child(2)'))
+        link.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))
+    })
+    await see('#tab-actions:popover-open button:focus')
+    await see(tab(3)+' button[aria-expanded=true]')
+    assert.equal(await test.p.locator('#tabs [aria-expanded=true]').count(),1)
+    await key('Escape')
+    await see(tab(3)+' button[aria-expanded=false]:focus')
+    await released()
+    await checkTabs([0,1,2,3],3)
+  })
   await step('right click targets a background tab without activating it, dismissal and keyboard navigation',async()=>{
     await context(0)
     await title(3)
@@ -47,6 +74,7 @@ try {
     await screen('tab-menu')
     await click('main h1')
     await hide('#tab-actions')
+    await released()
     await checkTabs([0,1,2,3],3)
     await choose(1,'关闭当前标签页')
     await checkTabs([0,2,3],3)
@@ -81,7 +109,12 @@ try {
     await checkTabs([1],1)
     await context(1)
     for(const side of ['其他','左侧','右侧']) assert.ok(await test.p.isDisabled(item('关闭'+side+'标签页')))
+    await key('Escape')
+    await see('#filename[aria-expanded=false]:focus')
+    await released()
+    await context(1)
     await click(item('重新打开关闭的标签页'))
+    await released()
     await checkTabs([2,1],2)
     await choose(1,'关闭所有标签页')
     await checkTabs([])

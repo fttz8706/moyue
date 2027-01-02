@@ -275,7 +275,7 @@ function showReference(data:DocumentData,place:Place,folds?:ReturnType<typeof re
   paired?.dispose()
   referenceFile=data
   paired=renderDocument(content,data,false,toast)
-  enhance(content,()=>{if(referenceFind.visible()) referenceFind.refresh()})
+  enhance(content,paired.headings,()=>{if(referenceFind.visible()) referenceFind.refresh()})
   folds?.(content,paired.headings)
   referencePosition.restore(place,true)
   if(referenceFind.visible()) referenceFind.refresh()
@@ -440,6 +440,7 @@ function draw(place:Place|number,hash='',mode:PageMode='open',edit?:OwnEdit) {
   picker.close()
   const refresh=mode!=='open'
   const point=typeof place==='number'?{ratio:place}:place
+  const restoreFocus=refresh?toc.rememberFocus():undefined
   const folds=refresh && view?rememberFolds(article,view.headings):undefined
   if(!refresh) document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
   workspace.activate(file.path)
@@ -467,7 +468,8 @@ function draw(place:Place|number,hash='',mode:PageMode='open',edit?:OwnEdit) {
   passage.set(source?undefined:article)
   toc.set(article,view.headings,source || /\.txt$/i.test(file.name),jump,refresh,view.words)
   review.set(file.path,article,view,edit)
-  map.set(article,refresh)
+  restoreFocus?.()
+  map.set(article,refresh,current.photos?.images)
   readingStep?.('navigation')
   if (find.visible()) find.search()
   const initial = main.scrollTop
@@ -477,7 +479,7 @@ function draw(place:Place|number,hash='',mode:PageMode='open',edit?:OwnEdit) {
       if (hash) anchor(hash,false)
       else if (current.hasMedia && point.ratio) position.restore(point)
     }
-    if(current.hasMedia) {toc.resize();map.redraw();marks.paint();review.highlight()}
+    if(current.hasMedia) {toc.resize();map.mediaLoaded();marks.paint();review.highlight()}
   })
 }
 

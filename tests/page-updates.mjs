@@ -122,6 +122,61 @@ try {
   assert.equal(result.kept,220)
   assert.equal(result.whole,20)
   console.log('PASS renderer boundaries and seeded Markdown revisions',result)
+  const continuous=await p.evaluate(async()=>{
+    const panel=document.querySelector('#automatic')
+    const deck=comparePages(panel,()=>{},()=>{})
+    const observers=new Set()
+    const observe=MutationObserver.prototype.observe
+    MutationObserver.prototype.observe=function(node,options) {
+      if(node.nodeName==='ARTICLE' && options?.characterData) observers.add(this)
+      return observe.call(this,node,options)
+    }
+    const check=(condition,label)=>{if(!condition) throw Error(label)}
+    const lines=Array.from({length:140},(_,i)=>'## 第 '+i+' 节\n\n'+'沿江步道向前，左侧是码头。'.repeat(10)+i)
+    const article=n=>({path:'/馆/步道.md',name:'步道.md',text:[
+      '# 第 '+n+' 稿',...(n%2?['## 第 6 节','临时提示。']:[]),...lines,
+      '## **加粗标题**','末尾校对 '+n+' 次。'
+    ].join('\n\n')})
+    try {
+      const first=deck.show(article(0),false)
+      const title=first.view.headings[56].element
+      const button=title.firstElementChild
+      const initialIndex=first.indexed()
+      let kept=0
+      for(let n=1;n<=100;n++) {
+        const next=deck.show(article(n),false,'update')
+        check(first.article===next.article,'unexpected full redraw')
+        const current=next.view.headings[56+n%2]
+        if(current.element===title) kept++
+        check(current.element.isConnected && current.title==='第 55 节','wrong heading')
+        check(next.view.anchors.get(current.slug)===current.element,'remapped anchor')
+        check(next.view.blocks.targets.includes(current.element),'review heading')
+        const duplicate=next.view.headings[7+n%2]
+        check(duplicate.title==='第 6 节' && next.view.anchors.get(duplicate.slug)===duplicate.element &&
+          duplicate.slug===(n%2?'第-6-节-1':'第-6-节'),'duplicate slug')
+        check(next.view.headings.at(-1).element.querySelector('strong')?.isConnected,'rich heading')
+        if(n%2) await Promise.resolve()
+        const index=next.indexed()
+        const found=index.matches(/末尾校对 \d+ 次。/g,2)
+        check(index!==initialIndex && found.length===1 && found[0].toString()==='末尾校对 '+n+' 次。','stale text index')
+      }
+      check(title.isConnected && title.firstElementChild===button,'detached plain heading')
+      button.click()
+      check(title.nextElementSibling.classList.contains('folded'),'fold lost')
+      button.click()
+      check(!title.nextElementSibling.classList.contains('folded'),'unfold lost')
+      const old=observers.size
+      const refreshed=deck.show(article(100),false,'refresh')
+      check(!title.isConnected && refreshed.article!==first.article,'forced refresh')
+      refreshed.indexed()
+      return {kept,observers:old,afterRefresh:observers.size}
+    } finally {
+      MutationObserver.prototype.observe=observe
+      deck.clear()
+    }
+  })
+  assert.deepEqual(continuous,{kept:100,observers:1,afterRefresh:2})
+  console.log('PASS continuous saves, heading identity, index lifetime and forced refresh',continuous)
   const layouts=await p.evaluate(()=>{
     const panel=document.querySelector('#automatic')
     const deck=comparePages(panel,()=>{},()=>{})
@@ -239,6 +294,32 @@ try {
     await restored.view.loaded
     if(restored.article.querySelector('img')?.naturalHeight!==70) throw Error('Failed to reopen a repaired image')
     deck.clear()
+    // A live update may borrow the last decoded dimensions for the same
+    // local path. Never carry a source that disappeared from the last draft.
+    let revisions=0
+    const reserve=async(expected,source='map.png',mode='update',path=album.path)=>{
+      const text=album.text.replace('map.png',source)+'\n\n第 '+(++revisions)+' 稿'
+      const page=deck.show({...album,path,text},false,mode)
+      const img=page.article.querySelector('img')
+      if(!!img.style.width!==expected || img.hasAttribute('src') || urls.size)
+        throw Error('Stale photo or wrong size on revision '+revisions)
+      await page.view.loaded
+      if(page.article.isConnected && (img.naturalWidth!==140 || img.hasAttribute('style') || urls.size!==1))
+        throw Error('Updated image not ready on revision '+revisions)
+    }
+    await reserve(false,'map.png','open')
+    await reserve(true)
+    await reserve(false,'new.png')
+    await reserve(false)
+    await reserve(false,'map.png','refresh')
+    await reserve(true)
+    await reserve(false,'map.png','update','/分馆/游览.md')
+    await reserve(false)
+    await reserve(false,'map.png','open')
+    await Promise.all([reserve(true),reserve(false)])
+    deck.forget('/馆')
+    await reserve(false)
+    deck.clear()
     // Bound the number of images separately from the number of distinct
     // filenames. Every read gets a fresh blob, even for a repeated filename.
     const boundaries=[]
@@ -270,9 +351,9 @@ try {
     await batch(['map.svg'],false,0)
     URL.createObjectURL=makeURL
     URL.revokeObjectURL=revoke
-    return {reads,checks,boundaries,live:urls.size}
+    return {reads,checks,revisions,boundaries,live:urls.size}
   })
-  assert.deepEqual(cached,{reads:434,checks:12,boundaries:[64,65,65,2,1],live:0})
+  assert.deepEqual(cached,{reads:446,checks:12,revisions:12,boundaries:[64,65,65,2,1],live:0})
   assert.deepEqual(issues,[])
   console.log('PASS repeated local reads, sanitization, consent and cache lifetime',cached)
 } finally {

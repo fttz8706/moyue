@@ -1,10 +1,10 @@
 # 墨阅待办与开发交接
 
-更新于 2027 年 1 月 1 日 · 沿用 `feature/reading-first` · 第十轮基于 `2283bfd` · 应用版本 `2.4.4`
+更新于 2027 年 1 月 2 日 · 沿用 `feature/reading-first` · 第十一轮基于 `b233691` · 应用版本 `2.4.4`
 
 **下一步先在同一台 Mac 上跑 [R02 性能对照](#r02-长文性能)。** R01～R20 已完成 18 项。R02 已做优化，R13 已有系统朗读，均待实机验证。另有 4 项验收与发布工作。目前没有排定的新增功能。
 
-[第十轮回归](TESTING.md#第十轮图文回读与批注保护)覆盖三篇轮转、图文切换、重开当前文章、同名换图和组词时保护批注。使用[本轮 Apple 芯片预览包与复测工具包](TESTING.md#第十轮-apple-芯片预览包)，设备表填写修订版 `3b5c6a12e6b1`。它与初版 `e9a6bc5ec31b`、[第九轮](TESTING.md#第九轮-apple-芯片预览包)的 `2fe5128f16db` 同为 `2.4.4`，请按应用资源摘要区分。重新打包后使用新摘要。
+[第十一轮回归](TESTING.md#第十一轮连续换稿与键盘续读)覆盖连续外部保存、同名标题和锚点、读图期间的占位、缩略导航与键盘焦点。使用[本轮 Apple 芯片预览包与复测工具包](TESTING.md#第十一轮-apple-芯片预览包)，设备表填写 `2169f9e06537`。它与本轮初版 `0bb4ba93026c`、[第十轮](TESTING.md#第十轮-apple-芯片预览包)的 `3b5c6a12e6b1` 同为 `2.4.4`。重新打包后按实际资源摘要填写。
 
 [准备候选包和手册](#开发与交接) · [交接记录模板](#交接记录模板) · [暂缓事项](#暂缓事项) · [已完成任务](#已完成任务) · [产品目标](PRODUCT.md) · [功能与快捷键](README.md)
 
@@ -57,11 +57,11 @@ python3 tests/package.py --directory "$PREVIEW" --arch arm64 --compare-dist
 
 ### R02 长文性能
 
-**本轮进展**　[图文回读](PERFORMANCE.md#图文回读的边界)会重读原文和本地图片。切换[三篇较短的纯文字文章](TESTING.md#第十轮三篇文档切换)时可同时保留两篇后台排版。路径相同且内容逐字一致时，可沿用解析结果，并按上次图片尺寸预留位置。重复打开当前文章时，符合条件的图文保留选文、折叠和段落坐标。手动刷新和外部换稿均重新解析。[30 次图文换稿](PERFORMANCE.md#第十轮图文换稿)均保留阅读段落，3 次提示超过 2 秒。
+**本轮进展**　[连续外部保存](PERFORMANCE.md#第十一轮换稿规则)时，同一篇正文只建立一次文本监听，保留经核对的普通段落和标题。每稿重新读图，尽量留出上次的尺寸。缩略导航按实际布局更新。手动刷新重建全文。另见[三篇短文切换](TESTING.md#第十轮三篇文档切换)和[同页选文保护](TESTING.md#第十轮图文回归)。
 
-**风险依据**　[第十轮 Linux 对照](PERFORMANCE.md#第十轮同机对照)中，修订版首批 50 KiB 打开 P95 为 611 / 712 毫秒，超过 400 毫秒。相同资源完整复测，打开 P95 为 283 / 308 毫秒，更新 P95 为 1,195 / 1,098 毫秒，1 MiB 中位数和 P95 也都在阈值内。再用最终工具包复核，两轮均达标，50 KiB 打开 P95 为 186 / 177 毫秒。三批记录均保留。Mac 实测时优先核对小文档的最慢几次打开、[同页图文](PERFORMANCE.md#第十轮同页图文)的本地图片重读与[多篇轮换](PERFORMANCE.md#第十轮不同文章轮换)后的内存和滚动。
+**风险依据**　[第十一轮 Linux 同机对照](PERFORMANCE.md#第十一轮同机对照)三批共六轮，五轮全部达标。第二批 B 轮的 50 KiB 打开 P95 为 877 毫秒，超过 400 毫秒。第三批两轮为 203 和 198 毫秒。另测 [1 MiB 连续换稿](PERFORMANCE.md#第十一轮图文换稿)，相对第十轮两组中位耗时分别缩短 22.19% 和 16.85%，60 次都保留了原段落。在目标 Mac 先跑固定基线对照，再复核[短文等待时间](PERFORMANCE.md#第十一轮小文档检查)、[同页重开](PERFORMANCE.md#第十一轮同页图文)、[轮换 30 篇图文](PERFORMANCE.md#第十一轮不同文章轮换)时的触控板滚动和[批量关闭标签](PERFORMANCE.md#第十一轮关闭标签)后的内存。Linux 结果不计入 Mac 验收。
 
-**使用配套工具包**　在[第十轮复测工具包](TESTING.md#第十轮-apple-芯片预览包)内按说明校验摘要，进入 `mac-comparison` 后运行 `npm ci`、`npm test`。项目根目录的 `npm test` 执行全量功能回归。保留结果目录并按下文复核。
+**使用配套工具包**　在[第十一轮复测工具包](TESTING.md#第十一轮-apple-芯片预览包)内按说明校验摘要，进入 `mac-comparison` 后运行 `npm ci`、`npm test`。项目根目录的 `npm test` 执行全量功能回归。保留结果目录并按下文复核。
 
 **自备构建**　也可以按以下步骤直接运行或生成配套工具包。
 
@@ -85,9 +85,15 @@ npm run trial:mac -- "/基线目录/墨阅.app" "/候选目录/墨阅.app"
 | 1 MiB 热打开 | 中位数、P95 相对同轮基线各自退步 ≤ 10% |
 | 50 KiB 最后一次稳定保存到提示可用 | 候选 P95 ≤ 2,000 毫秒 |
 
-**未达标时**　50 KiB 超标时按[小文档诊断](PERFORMANCE.md#第十轮小文档诊断)做空操作对照，并按[短文轮换](PERFORMANCE.md#第十轮短文轮换)检查两篇、三篇文件的排版复用。1 MiB 超标时可先看[渲染线程计时](PERFORMANCE.md#第十轮渲染线程计时)。再按[分段定位](PERFORMANCE.md#分段定位)区分解析、布局和恢复位置的耗时。结束正式计时后，可运行 `node scripts/reading-active.mjs "/候选目录/墨阅.app"`，按[同页与保存分段](PERFORMANCE.md#第八轮同页与保存分段)核对重复打开、文件监视、等待稳定和换稿耗时。对大文件换稿运行 `node scripts/reading-revisions.mjs "/候选目录/墨阅.app"`，按[图文中段续读](PERFORMANCE.md#第十轮图文换稿)核对阅读位置和布局耗时。用 [同页图文诊断](PERFORMANCE.md#第十轮同页图文)区分正文复用与图片读取。检查 `native/files.ts`、`native/renames.ts`、`src/reload.ts`、`src/markdown.ts`、`src/reading-cache.ts`、`src/render.ts`、`src/document-blocks.ts`、`src/pages.ts`、`src/places.ts`。保留原文校验、选区和原处续读。修复后复跑 `tests/document-watch.test.ts`、`tests/renames.test.ts`、`tests/scale.mjs`、`tests/continuity.mjs`、`tests/long-reading.mjs` 及同机对照。
+**未达标时**　先核对[本轮两种测法](PERFORMANCE.md#第十一轮同机对照)和机器负载，保留每一批结果，再按超标项排查。
 
-**历史参考**　[第九轮 Linux 对照](PERFORMANCE.md#第九轮同机对照) · [第八轮 Linux 对照](PERFORMANCE.md#第八轮同机对照) · [第七轮 Linux 对照](PERFORMANCE.md#第七轮同机对照) · [同一候选再测](benchmarks/reading-first/active-reading/previous/report.md) · [第五轮 Linux 对照](PERFORMANCE.md#第五轮同机对照) · [第四轮首次对照](benchmarks/reading-first/acceptance/report.md) · [同一候选复测](benchmarks/reading-first/acceptance/repeat/report.md) · [早期 Linux 对照](PERFORMANCE.md#本轮同机对照) · [分段测量](PERFORMANCE.md#分段定位) · [长文回读结果](PERFORMANCE.md#长文回读结果)
+- **50 KiB 打开**　按[小文档诊断](PERFORMANCE.md#第十轮小文档诊断)做空操作对照，按[短文轮换](PERFORMANCE.md#第十轮短文轮换)检查两篇、三篇文件的排版复用。
+- **1 MiB 打开**　按[渲染线程计时](PERFORMANCE.md#第十轮渲染线程计时)和[分段定位](PERFORMANCE.md#分段定位)区分解析、布局、恢复位置。分别核对[同页重开](PERFORMANCE.md#第十一轮同页图文)与[多篇切换](PERFORMANCE.md#第十一轮不同文章轮换)。
+- **保存到提示**　结束正式计时后，运行 `node scripts/reading-active.mjs "/候选目录/墨阅.app"`，按[保存分段](PERFORMANCE.md#第八轮同页与保存分段)区分监视、等待稳定和换稿。另用[图文换稿](PERFORMANCE.md#第十一轮图文换稿)检查大文件续读。若越读越慢，再单独加 `--observe` [检查监听器和缩略导航](PERFORMANCE.md#第十一轮监听器与缩略导航)。带主动回收的计时不参与对照。
+
+**相关代码**　文件变化看 `native/files.ts`、`native/renames.ts` 和 `src/reload.ts`。排版和续读看 `src/markdown.ts`、`src/reading-cache.ts`、`src/render.ts`、`src/document-blocks.ts`、`src/pages.ts`、`src/text-index.ts`、`src/reading.ts`、`src/places.ts`。保留原文校验、选区和原处续读。修复后复跑 `tests/document-watch.test.ts`、`tests/renames.test.ts`、`tests/page-updates.mjs`、`tests/scale.mjs`、`tests/continuity.mjs`、`tests/long-reading.mjs` 及同机对照。
+
+**历史参考**　[第十轮 Linux 对照](PERFORMANCE.md#第十轮同机对照) · [第九轮 Linux 对照](PERFORMANCE.md#第九轮同机对照) · [第八轮 Linux 对照](PERFORMANCE.md#第八轮同机对照) · [第七轮 Linux 对照](PERFORMANCE.md#第七轮同机对照) · [同一候选再测](benchmarks/reading-first/active-reading/previous/report.md) · [第五轮 Linux 对照](PERFORMANCE.md#第五轮同机对照) · [第四轮首次对照](benchmarks/reading-first/acceptance/report.md) · [同一候选复测](benchmarks/reading-first/acceptance/repeat/report.md) · [早期 Linux 对照](PERFORMANCE.md#本轮同机对照) · [分段测量](PERFORMANCE.md#分段定位) · [长文回读结果](PERFORMANCE.md#长文回读结果)
 
 ### R13 macOS 原生朗读
 
@@ -106,7 +112,7 @@ npm run trial:mac -- "/基线目录/墨阅.app" "/候选目录/墨阅.app"
 
 - Finder 冷启动与热打开直达指定正文，空格 Quick Look 预览不写最近记录。
 - 真实中文输入法组词时外部保存，分别提交与取消。再从 Finder 重开原文、连续打开其他文件，核对[批注输入保护](TESTING.md#第十轮批注输入保护)、待打开文件名与输入焦点。横滑可从脚注返回，宽表横滑不误退，捏合后原句仍在附近。
-- 用 VoiceOver 核对章节、更新类型、序号、总数、待确认原因和复制结果。用 F6 与 Shift F6 切换区域。减弱动态效果下不出现长动画。
+- 用 VoiceOver 核对章节、更新类型、序号、总数、待确认原因和复制结果。用 F6 与 Shift F6 切换区域。在[长大纲](TESTING.md#第十一轮键盘续读)按 End，外部插入一节并滚动正文。核对焦点仍在原章节，按 Esc 回到正文，大纲跟随当前阅读位置。在[标签菜单](TESTING.md#第十一轮标签菜单)按 Esc，检查焦点是否回到原来的标签或文件名。再听一次正文折叠按钮的级别、标题与展开状态。减弱动态效果下不出现长动画。
 - 从旧配置升级后核对收藏、批注、排版和草稿。取消编辑时原文内容及修改时间不变。
 
 **R18～R20 补测**　用[独立的同名样稿](trials/README.md#分栏备份与对比)按设备表最后三项逐一记录。R18 右栏提示更新期间保留选文和查找，确认后才载入。R19 用原生对话框导出、取消恢复、处理冲突并重启，核对原件和记录。R20 选择不同目录的同名文件，并试一次两栏对比，退出后保留位置和本轮核对进度。
